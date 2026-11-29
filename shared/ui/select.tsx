@@ -78,7 +78,7 @@ const SelectItem = React.forwardRef<
       "text-muted-foreground hover:text-foreground",
       "data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
       "data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground",
-      "data-[state=checked]:bg-primary/10 data-[state=checked]:text-primary",
+      "data-[state=checked]:bg-primary/10 data-[state=checked]:text-foreground",
       className,
     )}
     {...props}

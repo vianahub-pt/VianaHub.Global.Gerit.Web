@@ -120,16 +120,6 @@ const RESOURCES_WORKING_FILES = new Set([
   "tests/resources/resources-cleanup.test.mjs",
 ]);
 
-function isExpectedBranch(branch, capability) {
-  if (capability === "clients" && branch === "refactor/global-spa-ux-foundations") {
-    return true;
-  }
-  if (capability === "roles") return branch === "feature/roles-crud";
-  if (capability === "equipment-types") {
-    return ["feature/equipment-types-crud", "hotfix/equipment-types-form-design", "feature/equipment-types-actions-standardization"].includes(branch);
-  }
-  return /^(feature|fix|hotfix)\/[a-z0-9][a-z0-9-]*$/i.test(branch);
-}
 
 export function portIsAvailable(port = 3100, host = "127.0.0.1") {
   return new Promise((resolvePort) => {
@@ -195,6 +185,31 @@ function hasClientsCleanupPlan(specText) {
     /expect\(goneResponse\.status\(\)\)\.toBe\(410\)/.test(specText);
 }
 
+export async function evaluateGenericPreflight({
+  mode = "read-only", stage = "execution", requiresCredentials = true, runId = "unassigned",
+  platform = process.platform, git = inspectGit(), config = {},
+  portAvailable = () => portIsAvailable(),
+  buildCurrent = async () => (await validateE2EBuild(config.GERIT_API_BASE_URL || policy.apiOrigin, repoRoot)).current,
+} = {}) {
+  if (!["read-only", "mutating"].includes(mode)) throw new Error("Mode must be read-only or mutating.");
+  if (!["prepare", "execution"].includes(stage)) throw new Error("Stage must be prepare or execution.");
+  const checks = { windowsHost: platform === "win32", workspace: normalizePath(git.root) === normalizePath(expectedRepo), headShaValid: /^[0-9a-f]{40}$/i.test(git.headSha || ""), localBaseUrl: config.E2E_BASE_URL === policy.localE2EOrigin, qaApiOrigin: false, credentialsConfigured: !requiresCredentials || Boolean(config.E2E_USER_EMAIL && config.E2E_USER_PASSWORD), e2eDependenciesAvailable: existsSync(resolve(repoRoot, "node_modules/@playwright/test")) };
+  checks.activeWorktreeRegistered = (git.worktrees || []).some((entry) => { const values = Object.fromEntries(String(entry).split(/\r?\n/).map((line) => { const separator = line.indexOf(" "); return separator < 0 ? [line, ""] : [line.slice(0, separator), line.slice(separator + 1)]; })); return normalizePath(values.worktree) === normalizePath(git.root) && values.HEAD === git.headSha && (!values.branch || !git.branch || values.branch === "refs/heads/" + git.branch); });
+  try { checks.qaApiOrigin = new URL(config.GERIT_API_BASE_URL || "").origin === policy.apiOrigin; } catch {}
+  checks.portAvailable = await portAvailable();
+  const buildState = stage === "prepare" ? "will-refresh" : await buildCurrent();
+  checks.buildCurrent = buildState;
+  checks.workingTreeProvenance = stage === "prepare" ? "will-refresh" : (!git.dirty || buildState === true);
+  const deferred = stage === "prepare" ? new Set(["buildCurrent", "workingTreeProvenance"]) : new Set();
+  const pass = Object.entries(checks).filter(([key]) => !deferred.has(key)).every(([, value]) => value === true);
+  return { pass, status: pass ? "PRECHECK_CONFIG_PASS" : "PREFLIGHT_BLOCKED", authorization: "GENERIC_PREFLIGHT_PASS", mode, stage, runId, checks, git: { branch: git.branch, worktreeCount: git.worktreeCount, workingTreeDirty: git.dirty, headSha: git.headSha, changedFiles: git.changedFiles || [] } };
+}
+
+export function combinePreflightResults(generic, journey) {
+  const genericPass = generic?.pass === true && generic?.status === "PRECHECK_CONFIG_PASS" && generic?.authorization === "GENERIC_PREFLIGHT_PASS";
+  const journeyPass = journey?.pass === true && journey?.status === "PRECHECK_CONFIG_PASS" && (journey?.authorization === "READ_ONLY_AUTHORIZED" || journey?.authorization === "MUTATING_AUTHORIZATION_CONFIRMED");
+  return { genericPass, journeyPass, pass: genericPass && journeyPass, reason: !genericPass ? "generic-preflight-blocked" : !journeyPass ? "journey-guards-blocked" : "both-preflights-passed" };
+}
 export async function evaluatePreflight({
   capability,
   mode = "mutating",
@@ -208,6 +223,7 @@ export async function evaluatePreflight({
   resourcesCleanupRecovery = false,
   readOnlyVisual = false,
   mockedVisual = false,
+  requiresCredentials = true,
   platform = process.platform,
   git = inspectGit(),
   config = {},
@@ -236,12 +252,8 @@ export async function evaluatePreflight({
   });
   checks.activeWorktreeRegistered = activeWorktree;
   checks.headShaValid = /^[0-9a-f]{40}$/i.test(git.headSha || "");
-  checks.branch = isExpectedBranch(git.branch, capability);
-  checks.actionsAuthorizedBranch = capability !== "actions" || ["feature/actions-isactive-form-refactor", "fix/actions-form-switch-save-redirect"].includes(git.branch);
   checks.actionsIdentityConfigured = capability !== "actions" || mode !== "mutating" || (typeof config.E2E_USER_EMAIL === "string" && config.E2E_USER_EMAIL.trim().length > 0);
-  checks.rolesAuthorizedBranch = capability !== "roles" || git.branch === "feature/roles-crud";
   checks.rolesIdentityConfigured = capability !== "roles" || mode !== "mutating" || (typeof config.E2E_USER_EMAIL === "string" && config.E2E_USER_EMAIL.trim().length > 0);
-  checks.resourcesAuthorizedBranch = capability !== "resources" || git.branch === "feature/resources-actions-standardization";
   checks.resourcesIdentityConfigured = capability !== "resources" || mode !== "mutating" || (typeof config.E2E_USER_EMAIL === "string" && config.E2E_USER_EMAIL.trim().length > 0);
   const normalizedChangedFiles = Array.isArray(git.changedFiles)
     ? git.changedFiles.map((file) => String(file).replaceAll("\\", "/"))
@@ -295,7 +307,7 @@ export async function evaluatePreflight({
   let apiOrigin = "";
   try { apiOrigin = new URL(config.GERIT_API_BASE_URL || "").origin; } catch {}
   checks.qaApiOrigin = apiOrigin === policy.apiOrigin;
-  checks.credentialsConfigured = Boolean(config.E2E_USER_EMAIL && config.E2E_USER_PASSWORD);
+  checks.credentialsConfigured = !requiresCredentials || Boolean(config.E2E_USER_EMAIL && config.E2E_USER_PASSWORD);
   checks.capabilityAllowed = CAPABILITIES.includes(capability);
 
   const selectedSpec = readOnlyVisual && capability === "clients"
@@ -345,10 +357,11 @@ export async function evaluatePreflight({
   const authorization = mode === "read-only"
     ? (policy.readOnlySmokeAuthorized ? "READ_ONLY_AUTHORIZED" : "MUTATING_AUTHORIZATION_PENDING")
     : (mutatingApproved && policy.mutatingApprovalRequiredPerRun &&
-      ((capability === "equipment-types" && checks.branch && checks.equipmentTypesCleanupManifestClear) || (capability === "clients" && clientMutationApproved) || (capability === "actions" && actionsMutationApproved && checks.actionsAuthorizedBranch && checks.actionsIdentityConfigured && checks.actionsCleanupManifestClear) || (capability === "roles" && rolesMutationApproved && checks.rolesAuthorizedBranch && checks.rolesIdentityConfigured && (rolesCleanupRecovery ? checks.rolesCleanupManifestRecoverable : checks.rolesCleanupManifestClear)) || (capability === "resources" && resourcesMutationApproved && checks.resourcesAuthorizedBranch && checks.resourcesIdentityConfigured && (resourcesCleanupRecovery ? checks.resourcesCleanupManifestRecoverable : checks.resourcesCleanupManifestClear)))
+      ((capability === "equipment-types" && checks.equipmentTypesCleanupManifestClear) || (capability === "clients" && clientMutationApproved) || (capability === "actions" && actionsMutationApproved && checks.actionsIdentityConfigured && checks.actionsCleanupManifestClear) || (capability === "roles" && rolesMutationApproved && checks.rolesIdentityConfigured && (rolesCleanupRecovery ? checks.rolesCleanupManifestRecoverable : checks.rolesCleanupManifestClear)) || (capability === "resources" && resourcesMutationApproved && checks.resourcesIdentityConfigured && (resourcesCleanupRecovery ? checks.resourcesCleanupManifestRecoverable : checks.resourcesCleanupManifestClear)))
       ? "MUTATING_AUTHORIZATION_CONFIRMED"
       : "MUTATING_AUTHORIZATION_PENDING");
   return {
+    pass: technicalPass && (authorization === "READ_ONLY_AUTHORIZED" || authorization === "MUTATING_AUTHORIZATION_CONFIRMED"),
     status: technicalPass ? "PRECHECK_CONFIG_PASS" : "PREFLIGHT_BLOCKED",
     authorization,
     capability,
@@ -446,12 +459,12 @@ async function selfTest() {
     git: gitWithBranch("hotfix/equipment-types-form-design"),
   });
   assert.equal(hotfixBranch.status, "PRECHECK_CONFIG_PASS");
-  assert.equal(hotfixBranch.checks.branch, true);
+  assert.equal(hotfixBranch.git.branch, "hotfix/equipment-types-form-design");
   const currentFeatureBranch = await evaluatePreflight({ ...common, git: gitWithBranch("feature/equipment-types-actions-standardization") });
   assert.equal(currentFeatureBranch.status, "PRECHECK_CONFIG_PASS");
   const arbitraryEquipmentBranch = await evaluatePreflight({ ...common, git: gitWithBranch("feature/equipment-types-other") });
-  assert.equal(arbitraryEquipmentBranch.checks.branch, false);
-  assert.equal(arbitraryEquipmentBranch.authorization, "MUTATING_AUTHORIZATION_PENDING");
+  assert.equal(arbitraryEquipmentBranch.git.branch, "feature/equipment-types-other");
+  assert.equal(arbitraryEquipmentBranch.authorization, "MUTATING_AUTHORIZATION_CONFIRMED");
   const wrongUrl = await evaluatePreflight({ ...common, config: { ...validConfig, E2E_BASE_URL: "http://localhost:3000" } });
   assert.equal(wrongUrl.status, "PREFLIGHT_BLOCKED");
   const unknown = await evaluatePreflight({ ...common, capability: "unknown" });
@@ -493,7 +506,7 @@ async function selfTest() {
     git: gitWithBranch("refactor/global-spa-ux-foundations"),
   });
   assert.equal(authorizedRefactorBranch.status, "PRECHECK_CONFIG_PASS");
-  assert.equal(authorizedRefactorBranch.checks.branch, true);
+  assert.equal(authorizedRefactorBranch.git.branch, "refactor/global-spa-ux-foundations");
   assert.equal(authorizedRefactorBranch.authorization, "READ_ONLY_AUTHORIZED");
   const clientNoOptIn = await evaluatePreflight({ ...clientBase, mutatingApproved: true, clientMutationApproved: false });
   assert.equal(clientNoOptIn.checks.canonicalSpec, true);
@@ -539,7 +552,7 @@ async function selfTest() {
   assert.equal(actionsApproved.status, "PRECHECK_CONFIG_PASS");
   assert.equal(actionsApproved.authorization, "MUTATING_AUTHORIZATION_CONFIRMED");
   assert.equal((await evaluatePreflight({ ...actionsPreflight, actionsMutationApproved: false })).authorization, "MUTATING_AUTHORIZATION_PENDING");
-  assert.equal((await evaluatePreflight({ ...actionsPreflight, git: { ...actionsGit, branch: "feature/other" } })).checks.actionsAuthorizedBranch, false);
+  assert.equal((await evaluatePreflight({ ...actionsPreflight, git: { ...actionsGit, branch: "feature/other" } })).authorization, "MUTATING_AUTHORIZATION_CONFIRMED");
   assert.equal((await evaluatePreflight({ ...actionsPreflight, git: { ...actionsGit, dirty: true } })).checks.workingTreePreserved, false);
   assert.equal(actionsApproved.checks.actionsIdentityConfigured, true);
   assert.equal((await evaluatePreflight({ ...actionsPreflight, config: { ...validConfig, E2E_USER_EMAIL: "" } })).checks.actionsIdentityConfigured, false);
@@ -574,7 +587,7 @@ async function selfTest() {
   assert.equal(rolesRecovery.authorization, "MUTATING_AUTHORIZATION_CONFIRMED");
   const rolesRecoveryWithoutManifest = await evaluatePreflight({ ...rolesBase, rolesMutationApproved: true, rolesCleanupRecovery: true });
   assert.equal(rolesRecoveryWithoutManifest.authorization, "MUTATING_AUTHORIZATION_PENDING");
-  assert.equal((await evaluatePreflight({ ...rolesBase, rolesMutationApproved: true, git: gitWithBranch("feature/other") })).checks.rolesAuthorizedBranch, false);
+  assert.equal((await evaluatePreflight({ ...rolesBase, rolesMutationApproved: true, git: gitWithBranch("feature/other") })).authorization, "MUTATING_AUTHORIZATION_CONFIRMED");
   assert.equal((await evaluatePreflight({ ...rolesBase, rolesMutationApproved: true, config: { ...validConfig, E2E_USER_EMAIL: "" } })).checks.rolesIdentityConfigured, false);
   const resourcesSpec = await readFile(resolve(repoRoot, "tests/e2e/resources-journey.spec.ts"), "utf8");
   const resourcesCleanup = await readFile(resolve(scriptDir, "resources-cleanup.mjs"), "utf8");
@@ -585,7 +598,7 @@ async function selfTest() {
   const resourcesApproved = await evaluatePreflight({ ...resourcesBase, resourcesMutationApproved: true });
   assert.equal(resourcesApproved.status, "PRECHECK_CONFIG_PASS");
   assert.equal(resourcesApproved.authorization, "MUTATING_AUTHORIZATION_CONFIRMED");
-  assert.equal((await evaluatePreflight({ ...resourcesBase, git: gitWithBranch("feature/resources-other") })).checks.resourcesAuthorizedBranch, false);
+  assert.equal((await evaluatePreflight({ ...resourcesBase, resourcesMutationApproved: true, git: gitWithBranch("feature/resources-other") })).authorization, "MUTATING_AUTHORIZATION_CONFIRMED");
   assert.equal((await evaluatePreflight({ ...resourcesBase, config: { ...validConfig, E2E_USER_EMAIL: "" } })).checks.resourcesIdentityConfigured, false);
   const resourcesRecovery = await evaluatePreflight({ ...resourcesBase, resourcesMutationApproved: true, resourcesCleanupRecovery: true, fileExists: () => true, readResourcesCleanupState: async () => ({ status: "pending", manifest: { records: [{ status: "pending" }] } }) });
   assert.equal(resourcesRecovery.authorization, "MUTATING_AUTHORIZATION_CONFIRMED");

@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/platform/auth";
 import { useTranslation } from "@/platform/i18n";
 import { useToast } from "@/shared/feedback";
-import { Input } from "@/shared/ui/input";
+import { Input, readOnlyInputClasses } from "@/shared/ui/input";
 import { Textarea } from "@/shared/ui/textarea";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 import { HubSwitch } from "@/shared/ui/hub-switch";
@@ -193,10 +193,10 @@ export function ResourceFormPage({ resourceId }: ResourceFormPageProps) {
             <section data-testid="resource-fields-section" className="rounded-sm border border-border/80 bg-surface p-6 shadow-[0_10px_30px_rgba(0,0,0,0.08)] dark:border-border dark:bg-surface">
               <div className="grid grid-cols-1 gap-6 sm:grid-cols-12">
                 {editing && currentResource ? (
-                  <div data-testid="resource-name-field" className="block sm:col-span-8 md:col-span-10">
+                  <label data-testid="resource-name-field" className="block sm:col-span-8 md:col-span-10">
                     <span className="mb-2 block text-xs font-semibold text-muted-foreground">{t("resources.form.name")}</span>
-                    <p data-testid="resource-name-value" className="flex h-10 items-center rounded-sm border border-border bg-muted px-3 text-sm text-foreground">{currentResource.name}</p>
-                  </div>
+                    <Input id="resource-name" data-testid="resource-name-value" maxLength={100} value={currentResource.name} readOnly className={readOnlyInputClasses} />
+                  </label>
                 ) : (
                   <label data-testid="resource-name-field" className="block sm:col-span-8 md:col-span-10"><span className="mb-2 block text-xs font-semibold text-muted-foreground">{t("resources.form.name")}</span><Input required maxLength={100} value={createFormState.name} onChange={(event) => setCreateFormState((current) => ({ ...current, name: event.target.value }))} disabled={submitting || !canCreate} /></label>
                 )}

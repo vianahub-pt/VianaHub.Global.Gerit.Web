@@ -9,7 +9,7 @@ import { useTranslation } from "@/platform/i18n";
 import { useToast } from "@/shared/feedback";
 import { HubConfirmDialog } from "@/shared/ui/hub-confirm-dialog";
 import { HubSwitch } from "@/shared/ui/hub-switch";
-import { Input } from "@/shared/ui/input";
+import { Input, readOnlyInputClasses } from "@/shared/ui/input";
 import { Textarea } from "@/shared/ui/textarea";
 import {
   buildRoleAccess,
@@ -220,7 +220,7 @@ export function RoleFormPage({ roleId }: RoleFormPageProps) {
               <div className="grid grid-cols-1 gap-6 sm:grid-cols-12">
                 <label data-testid="role-name-field" className="block sm:col-span-8 md:col-span-10">
                   <span className="mb-2 block text-xs font-semibold text-muted-foreground">{t("roles.form.name")}</span>
-                  <Input id="role-name" required maxLength={ROLE_NAME_MAX_LENGTH} autoComplete="off" value={name} onChange={(event) => setName(event.target.value)} disabled={submitting || deleteSubmitting || editing || !access.create} aria-describedby={editing ? "role-name-read-only" : undefined} />
+                  <Input id="role-name" required maxLength={ROLE_NAME_MAX_LENGTH} autoComplete="off" value={name} onChange={(event) => setName(event.target.value)} readOnly={editing && access.update && !submitting && !deleteSubmitting} disabled={submitting || deleteSubmitting || (editing ? !access.update : !access.create)} className={editing && access.update ? readOnlyInputClasses : undefined} aria-describedby={editing ? "role-name-read-only" : undefined} />
                 </label>
                 <div data-testid="role-status-field" className="flex justify-end sm:col-span-4 md:col-span-2">
                   <div data-testid="role-status-control">

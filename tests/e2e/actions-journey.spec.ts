@@ -249,7 +249,12 @@ async function deleteViaApi(page: Page, id: number) {
 
 async function assertActionDetail(page: Page, action: Action, description = action.description) {
   await expect(page.getByTestId("action-details-page-root")).toBeVisible({ timeout: 8_000 });
-  await expect(page.getByTestId("action-name-value")).toHaveText(action.name);
+  const nameInput = page.getByTestId("action-name-value");
+  await expect(nameInput).toHaveValue(action.name);
+  await expect(nameInput).toBeEnabled();
+  await expect(nameInput).toHaveAttribute("readonly", "");
+  await nameInput.selectText();
+  await expect.poll(() => nameInput.evaluate((element) => (element as HTMLInputElement).selectionStart === 0 && (element as HTMLInputElement).selectionEnd === action.name.length)).toBe(true);
   const descriptionControl = descriptionInput(page);
   const fieldCount = await page.getByTestId("action-description-field").count();
   const controlCount = await descriptionControl.count();
@@ -257,7 +262,7 @@ async function assertActionDetail(page: Page, action: Action, description = acti
   if (controlCount === 0) throw new Error("Description diagnosis: labeled field rendered but has no input or textarea control.");
   await expect(descriptionControl).toBeVisible();
   await expect(descriptionControl).toHaveValue(description);
-  await expect(page.getByLabel(labels.name)).toHaveCount(0);
+  await expect(page.getByLabel(labels.name)).toHaveAttribute("readonly", "");
   await expect(page.getByTestId("action-status-field")).toBeVisible();
   await expect(page.getByTestId("action-is-active-switch")).toHaveAttribute("aria-checked", String(action.isActive));
   await expect(page.getByTestId("action-status-field").getByText(action.isActive ? labels.yes : labels.no)).toBeVisible();
@@ -539,7 +544,7 @@ test("Actions focused form save smoke", async ({ page }, testInfo) => {
   });
   await row.getByRole("button", { name: labels.edit }).click();
   await expect(page).toHaveURL(new RegExp(`/actions/${id}/?$`));
-  await expect(page.getByTestId("action-name-value")).toHaveText(name);
+  await expect(page.getByTestId("action-name-value")).toHaveValue(name);
   await expect(page.getByTestId("action-is-active-switch")).not.toBeChecked();
   await testInfo.attach("actions-focused-edit-before.png", { body: await page.screenshot(), contentType: "image/png" });
   const switchControl = page.getByTestId("action-is-active-switch");
@@ -909,7 +914,7 @@ test("Actions complete business and UI journey", async ({ page, context, request
       const row = actionRow(page, main!.name);
       await row.getByRole("button", { name: labels.edit }).click();
       await expect(page).toHaveURL(new RegExp(`/actions/${main!.id}/?$`));
-      await expect(page.getByLabel(labels.name)).toHaveCount(0);
+      await expect(page.getByLabel(labels.name)).toHaveAttribute("readonly", "");
       await descriptionInput(page).fill(updatedDescription);
       const statusSwitch = page.getByTestId("action-is-active-switch");
       await statusSwitch.focus();
@@ -933,7 +938,7 @@ test("Actions complete business and UI journey", async ({ page, context, request
       await assertList(page); await page.getByPlaceholder(labels.search).fill(main!.name);
       await actionRow(page, main!.name).getByRole("button", { name: labels.edit }).click();
       await assertActionDetail(page, main!, updatedDescription);
-      await expect(page.getByTestId("action-name-value")).toHaveText(main!.name);
+      await expect(page.getByTestId("action-name-value")).toHaveValue(main!.name);
     });
 
     await runStep(page, testInfo, results, "CRUD", "Reactivate through edit form with one PUT and no PATCH", async () => {

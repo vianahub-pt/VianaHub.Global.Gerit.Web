@@ -160,7 +160,7 @@ export function HubGrid<Item>({
                     "h-10 min-w-[3rem] rounded-sm border px-3 text-[0.65rem] font-semibold uppercase tracking-[0.14em] transition-colors focus-visible:ring-2 focus-visible:ring-ring",
                     isActive
                       ? "bg-foreground dark:bg-primary text-background dark:text-primary-foreground hover:border-ring hover:text-white"
-                      : "border-ring dark:border-ring bg-muted dark:bg-muted text-primary dark:text-primary",
+                      : "border-ring dark:border-ring bg-muted dark:bg-muted text-foreground hover:bg-background hover:text-foreground",
                   )}
                 >
                   {option.label}
@@ -191,7 +191,7 @@ export function HubGrid<Item>({
                   const icon =
                     isSorted && sortDirection === "asc" ? (
                       <ChevronUp
-                        className="h-3.5 w-3.5 text-primary"
+                        className="h-3.5 w-3.5 text-foreground"
                         aria-hidden="true"
                       />
                     ) : (
@@ -199,7 +199,7 @@ export function HubGrid<Item>({
                         className={clsx(
                           "h-3.5 w-3.5 transition-colors",
                             isSorted && sortable
-                            ? "text-primary"
+                            ? "text-foreground"
                             : "text-transparent",
                         )}
                         aria-hidden="true"
@@ -210,6 +210,15 @@ export function HubGrid<Item>({
                   return (
                     <th
                       key={column.key}
+                      aria-sort={
+                        sortable
+                          ? isSorted
+                            ? sortDirection === "asc"
+                              ? "ascending"
+                              : "descending"
+                            : "none"
+                          : undefined
+                      }
                       className={clsx(
                         "px-4 font-medium text-center",
                         rowDensityCellPadding,
@@ -221,21 +230,14 @@ export function HubGrid<Item>({
                       <button
                         type="button"
                         onClick={() => sortable && onSort(column.key)}
-                      aria-sort={
-                          isSorted
-                            ? sortDirection === "asc"
-                              ? "ascending"
-                              : "descending"
-                            : "none"
-                        }
-                      disabled={!sortable}
-                      className={clsx(
-                        "flex w-full items-center justify-center gap-2 text-[0.65rem] font-semibold uppercase tracking-[0.08em] text-muted-foreground transition-colors focus-visible:ring-2 focus-visible:ring-ring",
-                        sortable
-                          ? "hover:text-white"
-                          : "cursor-default opacity-70",
-                      )}
-                    >
+                        disabled={!sortable}
+                        className={clsx(
+                          "flex w-full items-center justify-center gap-2 text-[0.65rem] font-semibold uppercase tracking-[0.08em] text-muted-foreground transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+                          sortable
+                            ? "hover:text-foreground"
+                            : "cursor-default opacity-70",
+                        )}
+                      >
                         <span className="text-sm font-semibold uppercase tracking-[0.06em]">
                           {column.label}
                         </span>

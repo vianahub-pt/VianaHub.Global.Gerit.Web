@@ -693,8 +693,17 @@ test("ClientContactPerson inline form and HubGrid journey use synthetic post-log
   await compactDensity.click();
   await expect(compactDensity).toHaveAttribute("aria-pressed", "true");
   const nameSort = page.getByRole("button", { name: /Name|Nome/i });
+  const nameHeader = nameSort.locator("xpath=..");
+  const cellPhoneHeader = page.getByRole("columnheader", { name: /Cell phone|Telemóvel/i });
+  await expect(nameHeader).toHaveAttribute("aria-sort", "ascending");
+  await expect(cellPhoneHeader).toHaveAttribute("aria-sort", "none");
   await nameSort.click();
-  await expect(nameSort).toHaveAttribute("aria-sort", "descending");
+  await expect(nameHeader).toHaveAttribute("aria-sort", "descending");
+  await nameSort.focus();
+  await nameSort.press("Enter");
+  await expect(nameHeader).toHaveAttribute("aria-sort", "ascending");
+  await nameSort.click();
+  await expect(nameHeader).toHaveAttribute("aria-sort", "descending");
   await page.getByRole("button", { name: /Next|Seguinte|Próxima|Próximo/i }).click();
   await expect(page.getByText(/2\s*\/\s*2/)).toBeVisible();
   const contactReadsBeforeHide = () => mocks.observed.filter((entry) => entry === `GET /api/gerit/v1/clients/${clientId}/contacts/paged`).length;
@@ -712,7 +721,7 @@ test("ClientContactPerson inline form and HubGrid journey use synthetic post-log
   const pageSizePreservedAcrossTabSwitch = await perPageFilter.textContent();
   const pagePreservedAcrossTabSwitch = await page.getByText(/2\s*\/\s*2/).isVisible();
   const densityPreservedAcrossTabSwitch = await compactDensity.getAttribute("aria-pressed");
-  const sortPreservedAcrossTabSwitch = await nameSort.getAttribute("aria-sort");
+  const sortPreservedAcrossTabSwitch = await nameHeader.getAttribute("aria-sort");
   expect(filterPreservedAcrossTabSwitch).toBe(true);
   expect(statusPreservedAcrossTabSwitch).toMatch(/Active|Ativo|Ativa|Activos/i);
   expect(pageSizePreservedAcrossTabSwitch).toContain("20");

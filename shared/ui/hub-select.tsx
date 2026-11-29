@@ -446,7 +446,7 @@ function SearchableHubSelect({
                     "flex min-h-8 cursor-default items-center gap-2 rounded-md px-3 py-1.5 text-sm text-foreground outline-none",
                     "data-[highlighted=true]:bg-accent data-[highlighted=true]:text-accent-foreground",
                     "aria-[disabled=true]:pointer-events-none aria-[disabled=true]:opacity-50",
-                    selectedValue === option.value && "bg-primary/10",
+                    selectedValue === option.value && "bg-primary/10 text-foreground",
                   )}
                   onMouseMove={() => { if (!option.disabled) setActiveIndex(index); }}
                   onMouseDown={(event) => event.preventDefault()}

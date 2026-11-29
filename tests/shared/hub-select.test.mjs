@@ -31,10 +31,15 @@ test("HubSelect delegates portal, positioning and options to the existing Radix 
   assert.match(primitives, /position = "popper"/);
   assert.match(primitives, /data-\[highlighted\]:bg-accent data-\[highlighted\]:text-accent-foreground/);
   assert.match(primitives, /data-\[state=checked\]:bg-primary\/10/);
-  assert.match(primitives, /data-\[state=checked\]:text-primary/);
+  assert.match(primitives, /data-\[state=checked\]:text-foreground/);
   assert.match(primitives, /<SelectPrimitive\.ItemIndicator>/);
 });
 
+test("selected options keep the primary tint with readable foreground in both Select variants", () => {
+  assert.match(primitives, /data-\[state=checked\]:bg-primary\/10 data-\[state=checked\]:text-foreground/);
+  assert.match(component, /selectedValue === option\.value && "bg-primary\/10 text-foreground"/);
+  assert.match(component, /<Check aria-hidden="true" className="h-3.5 w-3.5" \/>/);
+});
 test("HubSelect supplies accessible labels, required/disabled/error states and default/compact variants", () => {
   assert.match(component, /htmlFor=\{controlId\}/);
   assert.match(component, /aria-labelledby=\{label \? labelId : undefined\}/);

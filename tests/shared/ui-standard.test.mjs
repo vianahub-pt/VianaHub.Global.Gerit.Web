@@ -33,7 +33,7 @@ test("shared field components expose consistent tokens and HubSelect is public",
   for (const token of ["h-12", "rounded-[12px]", "border-input", "bg-card", "px-4", "text-sm", "text-foreground", "focus-visible:ring-2", "disabled:opacity-50"]) {
     assert.ok(select.includes(token), `Radix Select controls missing ${token}`);
   }
-  assert.match(select, /data-\[state=checked\]:bg-primary\/10 data-\[state=checked\]:text-primary/);
+  assert.match(select, /data-\[state=checked\]:bg-primary\/10 data-\[state=checked\]:text-foreground/);
 });
 
 test("Input keeps its dimensions and shared token states without changing native props", () => {

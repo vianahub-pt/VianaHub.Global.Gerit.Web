@@ -322,7 +322,7 @@ function SearchableHubSelect({
               data-state={open ? "open" : "closed"}
               data-testid={testId}
               className={cn(
-                "flex h-12 w-full items-center justify-between rounded-[12px] border border-border bg-card px-4 py-2 pr-10 text-sm font-normal text-foreground outline-none transition-colors hover:border-ring/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/55 aria-[invalid=true]:border-destructive aria-[invalid=true]:focus-visible:ring-destructive/30 disabled:cursor-not-allowed disabled:opacity-50",
+                "flex h-12 w-full items-center justify-between rounded-[12px] border border-input bg-card px-4 py-2 pr-10 text-sm font-normal text-foreground outline-none transition-colors hover:border-ring/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-[invalid=true]:border-destructive aria-[invalid=true]:focus-visible:ring-destructive/30 disabled:cursor-not-allowed disabled:opacity-50",
                 variant === "compact" && "h-8 rounded-md px-2 py-1 pr-8 text-xs",
                 triggerClassName,
               )}
@@ -365,7 +365,7 @@ function SearchableHubSelect({
               contentClassName,
             )}
           >
-            <div className="flex h-9 items-center gap-2 rounded-md border border-input bg-background px-2 focus-within:ring-2 focus-within:ring-ring/55">
+            <div className="flex h-9 items-center gap-2 rounded-md border border-input bg-background px-2 focus-within:ring-2 focus-within:ring-ring">
               <Search aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />
               <input
                 ref={inputRef}

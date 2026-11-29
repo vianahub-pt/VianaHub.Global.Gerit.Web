@@ -329,7 +329,7 @@ export function UserFormPage({ userId }: UserFormPageProps) {
             </section>
             <div className="flex justify-start gap-3">
               <button type="button" onClick={() => router.push("/users/")} disabled={submitting || deleteSubmitting} className="inline-flex items-center gap-2 rounded-sm border border-input bg-card px-6 py-2.5 text-sm font-semibold text-foreground transition-colors hover:border-ring hover:text-primary disabled:opacity-50"><ArrowLeft className="h-4 w-4" aria-hidden="true" />{t("users.actions.back")}</button>
-              <button type="submit" disabled={submitting || deleteSubmitting || Boolean(pendingImageFile) || (editing ? !canUpdate || currentUser === null : !canCreate)} className="inline-flex items-center gap-2 rounded-sm bg-primary px-6 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50">{submitting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}{t("users.actions.save")}</button>
+              <button type="submit" disabled={submitting || deleteSubmitting || Boolean(pendingImageFile) || (editing ? !canUpdate || currentUser === null : !canCreate)} className="inline-flex items-center gap-2 rounded-sm bg-primary px-6 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-50">{submitting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}{t("users.actions.save")}</button>
             </div>
           </form>
         ) : null}
@@ -356,7 +356,7 @@ export function UserFormPage({ userId }: UserFormPageProps) {
             <label className="block"><span className="mb-2 block text-xs font-semibold text-muted-foreground">{t("users.password.confirmNew")}</span><Input id="user-confirm-new-password" type="password" required minLength={8} maxLength={100} autoComplete="new-password" value={confirmNewPassword} onChange={(event) => setConfirmNewPassword(event.target.value)} disabled={passwordSubmitting} /></label>
             <AlertDialogFooter>
               <AlertDialogCancel type="button" disabled={passwordSubmitting}>{t("users.actions.cancel")}</AlertDialogCancel>
-              <button type="submit" disabled={passwordSubmitting || !isOwnAccount} className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50">{passwordSubmitting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}{t("users.actions.save")}</button>
+              <button type="submit" disabled={passwordSubmitting || !isOwnAccount} className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary-hover disabled:opacity-50">{passwordSubmitting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}{t("users.actions.save")}</button>
             </AlertDialogFooter>
           </form>
         </AlertDialogContent>

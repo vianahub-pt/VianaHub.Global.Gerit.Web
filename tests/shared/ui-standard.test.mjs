@@ -15,6 +15,8 @@ const remainingTextareaPages = [
   "domains/operations/teams/team-form-page.tsx",
   "domains/operations/roles/role-form-page.tsx",
   "domains/operations/actions/action-form-page.tsx",
+  "domains/operations/equipment-types/equipment-type-form-page.tsx",
+  "domains/operations/resources/resource-form-page.tsx",
 ].map(read);
 const barrel = read("shared/ui/index.ts");
 const sidebar = read("components/ui/sidebar.tsx");
@@ -34,18 +36,35 @@ test("shared field components expose consistent tokens and HubSelect is public",
   assert.match(select, /data-\[state=checked\]:bg-primary\/10 data-\[state=checked\]:text-primary/);
 });
 
-test("Textarea shares field states but keeps a multiline minimum height and resize", () => {
-  assert.match(textarea, /controlClasses\.replace\("h-12", "min-h-24"\)/);
-  assert.match(textarea, /resize-y/);
-  for (const token of ["border-destructive", "focus-visible:ring", "disabled:opacity-50", "read-only:bg-muted"]) assert.ok(input.includes(token));
+test("Input keeps its dimensions and shared token states without changing native props", () => {
+  assert.match(input, /InputHTMLAttributes<HTMLInputElement>/);
+  assert.match(input, /controlClasses = cn\([\s\S]*?fieldControlClasses\)/);
+  assert.match(input, /<input[\s\S]*?className=\{cn\(controlClasses, className\)\}[\s\S]*?ref=\{ref\}[\s\S]*?\{\.\.\.props\}/);
+  for (const token of ["h-12", "px-4", "py-2", "border-input", "bg-card", "text-foreground", "focus-visible:ring-2 focus-visible:ring-ring", "aria-[invalid=true]:border-destructive", "disabled:cursor-not-allowed disabled:opacity-50", "read-only:bg-muted read-only:text-muted-foreground"]) {
+    assert.ok(input.includes(token), `Input missing ${token}`);
+  }
 });
 
-test("Teams, Roles and Actions retain the shared multiline field", () => {
+test("Textarea composes shared states explicitly with native props and multiline defaults", () => {
+  assert.match(textarea, /TextareaHTMLAttributes<HTMLTextAreaElement>/);
+  assert.match(textarea, /cn\([\s\S]*?"block min-h-24 py-3 resize-y",[\s\S]*?fieldControlClasses,[\s\S]*?className/);
+  assert.match(textarea, /ref=\{ref\}[\s\S]*?\{\.\.\.props\}/);
+  assert.doesNotMatch(textarea, /\.replace\(/);
+  for (const token of ["border-destructive", "focus-visible:ring-2 focus-visible:ring-ring", "disabled:cursor-not-allowed disabled:opacity-50", "read-only:bg-muted read-only:text-muted-foreground"]) {
+    assert.ok(input.includes(token), `Shared field state missing ${token}`);
+  }
+});
+
+test("Operations consumers retain the shared multiline field and configured heights", () => {
   for (const page of remainingTextareaPages) {
     assert.match(page, /import \{ Textarea \} from "@\/shared\/ui\/textarea"/);
     assert.match(page, /<Textarea[\s\S]*?rows=\{3\}/);
     assert.doesNotMatch(page, /<textarea/);
   }
+  assert.match(remainingTextareaPages[1], /className="h-20 min-h-\[80px\] resize-y px-4"/);
+  assert.match(remainingTextareaPages[3], /className="h-20 min-h-\[80px\] resize-y px-4"/);
+  assert.match(remainingTextareaPages[4], /className="min-h-24 resize-y"/);
+  assert.match(client, /className="min-h-32 resize-y"/);
 });
 
 test("HubSwitch exposes a controlled accessible boolean with visible focus and on/off styling", () => {

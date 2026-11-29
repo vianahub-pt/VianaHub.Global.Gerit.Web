@@ -403,7 +403,7 @@ export function ClientContactPersonsPanel({ clientId, active = true }: { clientI
             {formError ? <p role="alert" data-testid="client-contact-form-error" className="rounded-sm border border-destructive/40 bg-card p-3 text-sm text-destructive">{formError}</p> : null}
             <div className="flex flex-wrap gap-2">
               <button type="button" onClick={cancelForm} disabled={submitting || detailLoading || mode === "idle"} className="inline-flex h-10 items-center rounded-sm border border-border bg-card px-4 text-sm font-medium text-foreground hover:bg-secondary disabled:opacity-50">{t("clients.actions.cancel")}</button>
-              <button type="submit" disabled={!canSubmit || fieldsDisabled} className="inline-flex h-10 items-center gap-2 rounded-sm bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50">{submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : null}{t("clients.actions.save")}</button>
+              <button type="submit" disabled={!canSubmit || fieldsDisabled} className="inline-flex h-10 items-center gap-2 rounded-sm bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary-hover disabled:opacity-50">{submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : null}{t("clients.actions.save")}</button>
             </div>
           </form>
         </section> : null}

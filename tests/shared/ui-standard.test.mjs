@@ -25,10 +25,10 @@ test("sidebar skeleton rendering stays deterministic and hydration-safe", () => 
 });
 
 test("shared field components expose consistent tokens and HubSelect is public", () => {
-  for (const token of ["h-12", "rounded-[12px]", "border-border", "bg-card", "px-4", "text-sm", "text-foreground", "focus-visible:ring-2", "disabled:opacity-50"]) assert.ok(input.includes(token), `Input missing ${token}`);
+  for (const token of ["h-12", "rounded-[12px]", "border-input", "bg-card", "px-4", "text-sm", "text-foreground", "focus-visible:ring-2", "disabled:opacity-50"]) assert.ok(input.includes(token), `Input missing ${token}`);
   assert.match(barrel, /export \{ HubSelect \} from "@\/shared\/ui\/hub-select"/);
   assert.doesNotMatch(barrel, /NativeSelect|SelectTrigger|SelectContent|SelectItem/);
-  for (const token of ["h-12", "rounded-[12px]", "border-border", "bg-card", "px-4", "text-sm", "text-foreground", "focus-visible:ring-2", "disabled:opacity-50"]) {
+  for (const token of ["h-12", "rounded-[12px]", "border-input", "bg-card", "px-4", "text-sm", "text-foreground", "focus-visible:ring-2", "disabled:opacity-50"]) {
     assert.ok(select.includes(token), `Radix Select controls missing ${token}`);
   }
   assert.match(select, /data-\[state=checked\]:bg-primary\/10 data-\[state=checked\]:text-primary/);

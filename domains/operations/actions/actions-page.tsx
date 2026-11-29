@@ -207,7 +207,7 @@ export function ActionsPage() {
         {bulkUploading ? <Loader2 className="h-4 w-4 animate-spin text-primary" /> : null}{t("actions.bulk.upload.label")}
         <input type="file" accept=".csv" className="hidden" disabled={bulkUploading} onChange={(event) => { void bulkUpload(event.currentTarget.files?.[0] ?? null); event.currentTarget.value = ""; }} />
       </label>
-      <button type="button" onClick={() => router.push("/actions/new/")} className="inline-flex h-10 items-center gap-2 rounded-sm bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"><UserRoundPlus className="h-4 w-4" aria-hidden="true" />{t("actions.actions.add")}</button>
+      <button type="button" onClick={() => router.push("/actions/new/")} className="inline-flex h-10 items-center gap-2 rounded-sm bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover"><UserRoundPlus className="h-4 w-4" aria-hidden="true" />{t("actions.actions.add")}</button>
     </div>
   ), [bulkUpload, bulkUploading, router, t]);
 

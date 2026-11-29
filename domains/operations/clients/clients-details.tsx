@@ -3509,7 +3509,7 @@ export function ClientsDetailsPage({ clientId: clientIdProp }: { clientId?: stri
         <button
           type="submit"
           disabled={submittingClient}
-          className="inline-flex items-center gap-2 rounded-sm bg-primary px-6 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50 dark:bg-primary dark:hover:bg-primary/90"
+          className="inline-flex items-center gap-2 rounded-sm bg-primary px-6 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-50 dark:bg-primary dark:hover:bg-primary-hover"
         >
           {submittingClient && <Loader2 className="h-4 w-4 animate-spin" />}
           {t("clients.actions.save")}
@@ -3566,7 +3566,7 @@ export function ClientsDetailsPage({ clientId: clientIdProp }: { clientId?: stri
             <button
               type="submit"
               disabled={contactSubmitting}
-              className="inline-flex items-center gap-2 rounded-sm bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50 dark:bg-primary dark:hover:bg-primary/90"
+              className="inline-flex items-center gap-2 rounded-sm bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-50 dark:bg-primary dark:hover:bg-primary-hover"
             >
               {contactSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
               {editingContact ? t("clients.actions.save") : t("clients.actions.add")}
@@ -3716,7 +3716,7 @@ export function ClientsDetailsPage({ clientId: clientIdProp }: { clientId?: stri
             <button
               type="submit"
               disabled={contactNetworkSubmitting}
-              className="inline-flex items-center gap-2 rounded-sm bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50 dark:bg-primary dark:hover:bg-primary/90"
+              className="inline-flex items-center gap-2 rounded-sm bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-50 dark:bg-primary dark:hover:bg-primary-hover"
             >
               {contactNetworkSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
               {editingContactNetwork ? t("clients.actions.save") : t("clients.actions.add")}
@@ -3960,7 +3960,7 @@ export function ClientsDetailsPage({ clientId: clientIdProp }: { clientId?: stri
               <button
                 type="submit"
                 disabled={addressSubmitting}
-                className="inline-flex items-center gap-2 rounded-sm bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50 dark:bg-primary dark:hover:bg-primary/90"
+                className="inline-flex items-center gap-2 rounded-sm bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-50 dark:bg-primary dark:hover:bg-primary-hover"
               >
                 {addressSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
                 {editingAddress ? t("clients.actions.save") : t("clients.actions.add")}
@@ -4115,7 +4115,7 @@ export function ClientsDetailsPage({ clientId: clientIdProp }: { clientId?: stri
             <button
               type="submit"
               disabled={fiscalDataSubmitting}
-              className="inline-flex items-center gap-2 rounded-sm bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50 dark:bg-primary dark:hover:bg-primary/90"
+              className="inline-flex items-center gap-2 rounded-sm bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-50 dark:bg-primary dark:hover:bg-primary-hover"
             >
               {fiscalDataSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
               {editingFiscalData ? t("clients.actions.save") : t("clients.actions.add")}
@@ -4253,7 +4253,7 @@ export function ClientsDetailsPage({ clientId: clientIdProp }: { clientId?: stri
             <button
               type="submit"
               disabled={consentSubmitting}
-              className="inline-flex items-center gap-2 rounded-sm bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50 dark:bg-primary dark:hover:bg-primary/90"
+              className="inline-flex items-center gap-2 rounded-sm bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-50 dark:bg-primary dark:hover:bg-primary-hover"
             >
               {consentSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
               {editingConsent ? t("clients.actions.save") : t("clients.actions.add")}

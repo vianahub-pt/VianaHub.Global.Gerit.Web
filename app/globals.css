@@ -4,25 +4,40 @@
 
 @layer base {
   :root {
-    --background: 208 30% 96%; /* #F2F6F8 */
-    --foreground: 0 0% 4%; /* #0A0E10 */
+    --background: 208 30% 96%; /* #F2F5F8 */
+    --foreground: 0 0% 4%; /* #0A0A0A */
     --card: 0 0% 100%; /* #FFFFFF */
-    --card-foreground: 0 0% 4%; /* #0A0E10 */
+    --card-foreground: 0 0% 4%; /* #0A0A0A */
     --popover: 0 0% 100%; /* #FFFFFF */
-    --popover-foreground: 0 0% 4%; /* #0A0E10 */
-    --primary: 199 97% 48%; /* #03A9F4 */
+    --popover-foreground: 0 0% 4%; /* #0A0A0A */
+    --primary: 199 97.83% 36.08%; /* #027DB6 */
     --primary-foreground: 0 0% 100%; /* #FFFFFF */
-    --secondary: 208 20% 93%; /* #E4EAEE */
-    --secondary-foreground: 0 0% 4%; /* #0A0E10 */
-    --muted: 208 20% 93%; /* #E4EAEE */
-    --muted-foreground: 199 8% 38%; /* #63737B — WCAG AA 5.1:1 on muted */
-    --accent: 199 97% 48%; /* #03A9F4 */
-    --accent-foreground: 0 0% 100%; /* #FFFFFF */
-    --destructive: 4 60% 49%; /* #BC3232 */
+    --primary-hover: 199.14 96.45% 33.14%; /* #0372A6 */
+    --secondary: 208 20% 93%; /* #EAEDF1 */
+    --secondary-foreground: 0 0% 4%; /* #0A0A0A */
+    --muted: 208 20% 93%; /* #EAEDF1 */
+    --muted-foreground: 199 8% 38%; /* #596469 */
+    --accent: 198.99 96.73% 48.04%; /* #04A6F1 */
+    --accent-foreground: 200 23.08% 5.10%; /* #0A0E10 */
+    --destructive: 0 73.71% 41.76%; /* #B91C1C */
     --destructive-foreground: 0 0% 100%; /* #FFFFFF */
-    --border: 208 20% 88%; /* #E4EAEE */
-    --input: 208 20% 93%; /* #E4EAEE */
-    --ring: 224 100% 44%; /* #0015AF */
+    --destructive-soft: 0 93.33% 94.12%; /* #FEE2E2 */
+    --destructive-soft-foreground: 0 70% 35.29%; /* #991B1B */
+    --success: 142.43 71.81% 29.22%; /* #15803D */
+    --success-foreground: 0 0% 100%; /* #FFFFFF */
+    --success-soft: 140.62 84.21% 92.55%; /* #DCFCE7 */
+    --success-soft-foreground: 142.78 64.23% 24.12%; /* #166534 */
+    --warning: 25.96 90.48% 37.06%; /* #B45309 */
+    --warning-foreground: 0 0% 100%; /* #FFFFFF */
+    --warning-soft: 48 96.49% 88.82%; /* #FEF3C7 */
+    --warning-soft-foreground: 22.73 82.50% 31.37%; /* #92400E */
+    --info: 192.92 82.28% 30.98%; /* #0E7490 */
+    --info-foreground: 0 0% 100%; /* #FFFFFF */
+    --info-soft: 185.11 95.92% 90.39%; /* #CFFAFE */
+    --info-soft-foreground: 194.37 69.57% 27.06%; /* #155E75 */
+    --border: 208 20% 88%; /* #DAE1E7 */
+    --input: 210 8.87% 51.37%; /* #78838E */
+    --ring: 224 100% 44%; /* #003CE0 */
     --radius: 0.5rem;
 
     /* Elevation - Light */
@@ -34,12 +49,12 @@
     --elevation-raised-border: 208 20% 88%;
     --elevation-overlay: 0 0% 100%;
     --elevation-overlay-border: 208 15% 77%;
-    --elevation-prominent: 199 97% 48%;
+    --elevation-prominent: 199 97.83% 36.08%;
     --elevation-prominent-border: 0 0% 100%;
 
     /* Surface (form container) - 15% less color than card, between card and background */
     --surface: 208 15% 98%;
-    --surface-foreground: 0 0% 4%;
+    --surface-foreground: 0 0% 4%; /* #0A0A0A */
     --sidebar-background: 0 0% 98%;
     --sidebar-foreground: 240 5.3% 26.1%;
     --sidebar-primary: 240 5.9% 10%;
@@ -51,25 +66,40 @@
   }
 
   .dark {
-    --background: 210 20% 4%; /* #0A0E10 */
-    --foreground: 208 30% 96%; /* #F2F6F8 */
-    --card: 210 20% 11%; /* #1D272B */
-    --card-foreground: 208 30% 96%; /* #F2F6F8 */
-    --popover: 210 20% 11%; /* #1D272B */
-    --popover-foreground: 208 30% 96%; /* #F2F6F8 */
-    --primary: 199 97% 48%; /* #03A9F4 */
+    --background: 210 20% 4%; /* #080A0C */
+    --foreground: 208 30% 96%; /* #F2F5F8 */
+    --card: 210 20% 11%; /* #161C22 */
+    --card-foreground: 208 30% 96%; /* #F2F5F8 */
+    --popover: 210 20% 11%; /* #161C22 */
+    --popover-foreground: 208 30% 96%; /* #F2F5F8 */
+    --primary: 199 97.83% 36.08%; /* #027DB6 */
     --primary-foreground: 0 0% 100%; /* #FFFFFF */
-    --secondary: 210 20% 19%; /* #253238 */
-    --secondary-foreground: 208 30% 96%; /* #F2F6F8 */
-    --muted: 210 20% 19%; /* #253238 */
-    --muted-foreground: 199 8% 68%; /* #A5B3BA — WCAG AA 5.8:1 on muted */
-    --accent: 199 97% 48%; /* #03A9F4 */
-    --accent-foreground: 0 0% 100%; /* #FFFFFF */
-    --destructive: 4 60% 49%; /* #BC3232 */
-    --destructive-foreground: 0 0% 100%; /* #FFFFFF */
-    --border: 210 20% 7%; /* #12191D */
-    --input: 210 20% 19%; /* #253238 */
-    --ring: 228 100% 85%; /* #B3BBFF */
+    --primary-hover: 199.14 96.45% 33.14%; /* #0372A6 */
+    --secondary: 210 20% 19%; /* #27303A */
+    --secondary-foreground: 208 30% 96%; /* #F2F5F8 */
+    --muted: 210 20% 19%; /* #27303A */
+    --muted-foreground: 199 8% 68%; /* #A7B0B4 */
+    --accent: 198.99 96.73% 48.04%; /* #04A6F1 */
+    --accent-foreground: 200 23.08% 5.10%; /* #0A0E10 */
+    --destructive: 0 90.60% 70.78%; /* #F87171 */
+    --destructive-foreground: 0 74.68% 15.49%; /* #450A0A */
+    --destructive-soft: 0 74.68% 15.49%; /* #450A0A */
+    --destructive-soft-foreground: 0 93.55% 81.76%; /* #FCA5A5 */
+    --success: 142.09 70.56% 45.29%; /* #22C55E */
+    --success-foreground: 144.88 80.39% 10%; /* #052E16 */
+    --success-soft: 143.81 61.17% 20.20%; /* #14532D */
+    --success-soft-foreground: 141 78.95% 85.10%; /* #BBF7D0 */
+    --warning: 43.26 96.41% 56.27%; /* #FBBF24 */
+    --warning-foreground: 26 83.33% 14.12%; /* #422006 */
+    --warning-soft: 20.91 91.67% 14.12%; /* #451A03 */
+    --warning-soft-foreground: 48 96.64% 76.67%; /* #FDE68A */
+    --info: 187.94 85.71% 53.33%; /* #22D3EE */
+    --info-foreground: 197 78.95% 14.90%; /* #083344 */
+    --info-soft: 197 78.95% 14.90%; /* #083344 */
+    --info-soft-foreground: 186.21 93.55% 81.76%; /* #A5F3FC */
+    --border: 210 20% 7%; /* #0E1215 */
+    --input: 199.53 18.30% 46.08%; /* #607D8B */
+    --ring: 228 100% 85%; /* #B3C2FF */
 
     /* Elevation - Dark */
     --elevation-sunken: 210 20% 7%;
@@ -78,14 +108,14 @@
     --elevation-default-border: 210 20% 7%;
     --elevation-raised: 210 20% 19%;
     --elevation-raised-border: 210 20% 7%;
-    --elevation-overlay: 210 15% 28%;
+    --elevation-overlay: 210 15% 28%; /* #3D4752 */
     --elevation-overlay-border: 210 10% 30%;
-    --elevation-prominent: 199 97% 48%;
+    --elevation-prominent: 199 97.83% 36.08%;
     --elevation-prominent-border: 0 0% 100%;
 
     /* Surface (form container) - 15% less color (darker) than card/inputs */
     --surface: 210 17% 8%;
-    --surface-foreground: 208 30% 88%;
+    --surface-foreground: 208 30% 88%; /* #D7E1EA */
     --sidebar-background: 240 5.9% 10%;
     --sidebar-foreground: 240 4.8% 95.9%;
     --sidebar-primary: 224.3 76.3% 48%;

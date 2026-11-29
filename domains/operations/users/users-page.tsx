@@ -228,7 +228,7 @@ export function UsersPage() {
         {bulkUploading ? <Loader2 className="h-4 w-4 animate-spin text-primary" /> : null}{t("users.bulk.upload.label")}
         <input id="users-csv-upload" type="file" accept=".csv" className="hidden" disabled={bulkUploading} onChange={(event) => { void handleBulkUpload(event.currentTarget.files?.[0] ?? null); event.currentTarget.value = ""; }} />
       </label> : null}
-      {canCreate ? <button type="button" onClick={() => router.push("/users/new/")} className="inline-flex h-10 items-center gap-2 rounded-sm bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"><UserRoundPlus className="h-4 w-4" aria-hidden="true" />{t("users.actions.add")}</button> : null}
+      {canCreate ? <button type="button" onClick={() => router.push("/users/new/")} className="inline-flex h-10 items-center gap-2 rounded-sm bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover"><UserRoundPlus className="h-4 w-4" aria-hidden="true" />{t("users.actions.add")}</button> : null}
     </div>
   ), [bulkUploading, canBulkUpload, canCreate, handleBulkUpload, router, t]);
 

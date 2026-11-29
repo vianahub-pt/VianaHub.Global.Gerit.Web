@@ -175,7 +175,7 @@ export function EquipmentTypesPage() {
       {bulkUploading ? <Loader2 className="h-4 w-4 animate-spin text-primary" /> : <Upload className="h-4 w-4" aria-hidden="true" />}{t("equipmentTypes.bulk.upload")}
       <input id="equipment-types-csv-upload" type="file" accept=".csv,text/csv" className="hidden" disabled={bulkUploading} onChange={(event) => { void bulkUpload(event.currentTarget.files?.[0] ?? null); event.currentTarget.value = ""; }} />
     </label> : null}
-    {canCreate ? <button type="button" onClick={() => router.push("/equipment-types/new/")} className="inline-flex h-10 items-center gap-2 rounded-sm bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"><Wrench className="h-4 w-4" aria-hidden="true" />{t("equipmentTypes.actions.add")}</button> : null}
+    {canCreate ? <button type="button" onClick={() => router.push("/equipment-types/new/")} className="inline-flex h-10 items-center gap-2 rounded-sm bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover"><Wrench className="h-4 w-4" aria-hidden="true" />{t("equipmentTypes.actions.add")}</button> : null}
   </div>, [bulkUpload, bulkUploading, canBulkUpload, canCreate, router, t]);
 
   return <div data-testid="equipment-types-page-root" className="flex min-h-0 flex-1 flex-col overflow-hidden">

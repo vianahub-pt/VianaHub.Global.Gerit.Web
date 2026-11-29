@@ -34,6 +34,7 @@ module.exports = {
   				DEFAULT: 'hsl(var(--primary))',
   				foreground: 'hsl(var(--primary-foreground))'
   			},
+                          'primary-hover': 'hsl(var(--primary-hover))',
   			secondary: {
   				DEFAULT: 'hsl(var(--secondary))',
   				foreground: 'hsl(var(--secondary-foreground))'
@@ -42,6 +43,13 @@ module.exports = {
   				DEFAULT: 'hsl(var(--destructive))',
   				foreground: 'hsl(var(--destructive-foreground))'
   			},
+                          'destructive-soft': { DEFAULT: 'hsl(var(--destructive-soft))', foreground: 'hsl(var(--destructive-soft-foreground))' },
+                          success: { DEFAULT: 'hsl(var(--success))', foreground: 'hsl(var(--success-foreground))' },
+                          'success-soft': { DEFAULT: 'hsl(var(--success-soft))', foreground: 'hsl(var(--success-soft-foreground))' },
+                          warning: { DEFAULT: 'hsl(var(--warning))', foreground: 'hsl(var(--warning-foreground))' },
+                          'warning-soft': { DEFAULT: 'hsl(var(--warning-soft))', foreground: 'hsl(var(--warning-soft-foreground))' },
+                          info: { DEFAULT: 'hsl(var(--info))', foreground: 'hsl(var(--info-foreground))' },
+                          'info-soft': { DEFAULT: 'hsl(var(--info-soft))', foreground: 'hsl(var(--info-soft-foreground))' },
   			muted: {
   				DEFAULT: 'hsl(var(--muted))',
   				foreground: 'hsl(var(--muted-foreground))'
@@ -63,8 +71,8 @@ module.exports = {
   				'blue-2': '#2F80ED',
   				'blue-3': '#0288D1',
   				'blue-cta': '#027DB6',
-  				'blue-focus-light': '#0015AF',
-  				'blue-focus-dark': '#B3BBFF',
+                                  'blue-focus-light': '#003CE0',
+                                  'blue-focus-dark': '#B3C2FF',
   				success: '#4CAF50',
   				warning: '#FF9800',
   				danger: '#BC3232',

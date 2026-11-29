@@ -627,7 +627,7 @@ export function VehiclesPage() {
         <button
           type="button"
           onClick={showCreateForm}
-          className="inline-flex h-10 items-center gap-2 rounded-sm bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
+          className="inline-flex h-10 items-center gap-2 rounded-sm bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover"
         >
           <UserRoundPlus className="h-4 w-4" aria-hidden="true" />
           {t("vehicles.actions.add")}
@@ -883,7 +883,7 @@ export function VehiclesPage() {
                     <button
                       type="submit"
                       disabled={submitting}
-                      className="h-11 rounded-sm bg-primary px-5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
+                      className="h-11 rounded-sm bg-primary px-5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       {t("vehicles.actions.save")}
                     </button>

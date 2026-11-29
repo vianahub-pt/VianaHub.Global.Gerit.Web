@@ -177,8 +177,12 @@ async function assertDetailLayout(page: Page, actionName: string) {
   const nameValue = page.getByTestId("action-name-value");
   const descriptionField = page.getByTestId("action-description-field");
   const fieldsSection = page.getByTestId("action-fields-section");
-  await expect(nameValue).toHaveText(actionName);
-  await expect(page.getByLabel(labels.name)).toHaveCount(0);
+  await expect(nameValue).toHaveValue(actionName);
+  await expect(nameValue).toBeEnabled();
+  await expect(nameValue).toHaveAttribute("readonly", "");
+  await nameValue.selectText();
+  await expect.poll(() => nameValue.evaluate((element) => (element as HTMLInputElement).selectionStart === 0 && (element as HTMLInputElement).selectionEnd === actionName.length)).toBe(true);
+  await expect(page.getByLabel(labels.name)).toHaveAttribute("readonly", "");
   await expect(page.getByLabel(labels.description)).toBeVisible();
 
   const nameBox = await nameField.boundingBox();
@@ -385,7 +389,7 @@ test("Actions CRUD aggregates every step and continues after failures", async ({
   }
 
   await recordStep(page, testInfo, results, "Update only Description", async () => {
-    await expect(page.getByLabel(labels.name)).toHaveCount(0);
+    await expect(page.getByLabel(labels.name)).toHaveAttribute("readonly", "");
     await page.getByLabel(labels.description).fill(updatedDescription, { timeout: 4_000 });
     const responsePromise = waitForFinalResponse(page, "PUT", new RegExp("^/api/gerit/v1/actions/" + actionId + "/?$"));
     await page.getByRole("button", { name: labels.save }).click({ timeout: 5_000 });

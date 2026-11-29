@@ -147,7 +147,12 @@ test("Actions create and edit form persist explicit status with mocked API only"
 
   await page.goto(`/actions/${actionId}/`, { waitUntil: "domcontentloaded" });
   await expect(page.getByTestId("action-details-page-root")).toBeVisible();
-  await expect(page.getByTestId("action-name-value")).toHaveText("Synthetic Action");
+  const nameInput = page.getByTestId("action-name-value");
+  await expect(nameInput).toHaveValue("Synthetic Action");
+  await expect(nameInput).toBeEnabled();
+  await expect(nameInput).toHaveAttribute("readonly", "");
+  await nameInput.selectText();
+  await expect.poll(() => nameInput.evaluate((element) => (element as HTMLInputElement).selectionStart === 0 && (element as HTMLInputElement).selectionEnd === "Synthetic Action".length)).toBe(true);
   await expect(page.getByTestId("action-is-active-switch")).not.toBeChecked();
   await expect(page.getByTestId("action-status-field").getByText(/no|não/i)).toBeVisible();
   await expect(page.getByTestId("action-details-page-root").getByText(/inactive|inativa|inativo/i)).toBeVisible();

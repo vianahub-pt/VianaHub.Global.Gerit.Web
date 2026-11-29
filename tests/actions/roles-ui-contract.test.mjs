@@ -20,7 +20,9 @@ test("Roles form uses the published responsive layout and left-aligned footer ac
 });
 
 test("Role name is immutable on update and form save never calls lifecycle PATCH", () => {
-  assert.match(form, /disabled=\{submitting \|\| deleteSubmitting \|\| editing \|\| !access\.create\}/);
+  assert.match(form, /readOnly=\{editing && access\.update && !submitting && !deleteSubmitting\}/);
+  assert.match(form, /disabled=\{submitting \|\| deleteSubmitting \|\| \(editing \? !access\.update : !access\.create\)\}/);
+  assert.match(form, /className=\{editing && access\.update \? readOnlyInputClasses : undefined\}/);
   assert.match(form, /method: editing \? "PUT" : "POST"/);
   assert.doesNotMatch(form, /method:\s*"PATCH"/);
   assert.match(contract, /return \{\s*description: description\.trim\(\),\s*isActive,/);

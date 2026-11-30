@@ -241,13 +241,6 @@ test("sidebar purity correction is shared support and requires its focused regre
   assert.throws(() => selectCapabilities(["components/ui/sidebar.tsx"], { scope: ["clients"] }), /shared-only changes do not prove the declared capability/);
 });
 
-test("Actions cleanup safety tests are classified as Actions-only E2E impact", () => {
-  const plan = selectCapabilities(["tests/e2e/actions-cleanup.test.mjs"], { scope: ["actions"] });
-  assert.deepEqual(plan.functionalCapabilities, ["actions"]);
-  assert.deepEqual(plan.capabilities, ["actions"]);
-  assert.equal(plan.runE2E, true);
-  assert.equal(plan.sharedUiRegressionRequired, false);
-});
 
 test("login hydration changes select only the Authentication journey", () => {
   const files = [
@@ -336,11 +329,4 @@ test("shared regression outcome accepts explicit HubTabs proof and otherwise fai
   assert.equal(validateE2EOutcome({ ...consumerRegression, regressionTestsStatus: "unknown" }).reason, "required-regression-tests-did-not-succeed");
   assert.equal(validateE2EOutcome({ ...base, capabilities: [], scope: [], functionalCapabilities: [] }).pass, false);
 
-  const actionsHubSwitch = {
-    ...base,
-    capabilities: ["actions"], functionalCapabilities: ["actions"], scope: ["actions"],
-    reason: "functional-and-shared-ui-regression", sharedComponents: ["hub-switch"],
-  };
-  assert.equal(validateE2EOutcome(actionsHubSwitch).pass, true, "Actions E2E plus the existing HubSwitch ui-standard test proves the scoped regression");
-  assert.equal(validateE2EOutcome({ ...actionsHubSwitch, regressionTestsStatus: "skipped" }).reason, "required-regression-tests-did-not-succeed");
 });

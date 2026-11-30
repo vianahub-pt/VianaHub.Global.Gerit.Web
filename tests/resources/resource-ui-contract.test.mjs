@@ -4,6 +4,7 @@ import { test } from "node:test";
 
 const form = readFileSync(new URL("../../domains/operations/resources/resource-form-page.tsx", import.meta.url), "utf8");
 const page = readFileSync(new URL("../../domains/operations/resources/resources-page.tsx", import.meta.url), "utf8");
+const journey = readFileSync(new URL("../e2e/resources-journey.spec.ts", import.meta.url), "utf8");
 const locales = ["pt-PT", "pt-BR", "en-US", "es-ES"];
 
 test("Resources form follows the Actions grid and the API name limit", () => {
@@ -32,6 +33,14 @@ test("Resources list uses the API paged, lifecycle, delete and CSV endpoints", (
   assert.doesNotMatch(page, /\/api\/gerit\/v1\/actions/);
 });
 
+test("Resources E2E requires only the grants exercised by its journey", () => {
+  const source = journey.match(/const required = \[([^\]]+)\]/)?.[1];
+  assert.ok(source, "Resources journey must declare its required grants");
+  const grants = [...source.matchAll(/"([^"]+)"/g)].map((match) => match[1]);
+  assert.deepEqual(grants, ["getpaged", "getby", "create", "update", "activate", "deactivate", "delete", "bulkupload"]);
+  assert.match(journey, /\/api\/gerit\/v1\/resources\/paged\//);
+  assert.doesNotMatch(journey, /const required = \[[^\]]*"getall"/);
+});
 test("all supported locales define the Resources UI strings and 100-character limit", () => {
   for (const locale of locales) {
     const messages = JSON.parse(readFileSync(new URL(`../../locales/${locale}/common.json`, import.meta.url), "utf8"));

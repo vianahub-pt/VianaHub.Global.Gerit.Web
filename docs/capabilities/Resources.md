@@ -39,6 +39,7 @@ RolePermissions tem TenantId/RLS; Resource é global. Lifecycle/soft delete do R
 - `/v1/resources` requer login, role base Admin/BackOffice/Manager e grant `Resources/*` por operação. A API revalida autorização.
 - Nome único global, e lifecycle/delete alteram catálogo compartilhado. Logo, os guards mutativos, opt-ins, marker, creator e manifests continuam essenciais; não são redundantes por ausência de TenantId.
 - Manifest guarda tenant como contexto autenticado/recovery. Propriedade do recurso é demonstrada por execução, ID, marker e `CreatedBy` conforme helper; o tenant do manifest não cria scoping de API.
+- Antes de CRUD ou cleanup recovery, a jornada também compara o userId/tenantId coerentes entre sessão e JWT com `E2E_RESOURCES_QA_EXPECTED_USER_ID` e `E2E_RESOURCES_QA_EXPECTED_TENANT_ID`. Esses valores devem vir da referência de provisionamento aprovada da conta/tenant QA, não da própria sessão/JWT; ausência ou divergência bloqueia antes da mutação. Este pinning é necessário porque o catálogo e seus efeitos são globais, assim como em Actions.
 
 ## 4. Contrato API
 

@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { expect, test, type APIRequestContext, type Page, type TestInfo } from "@playwright/test";
 import { beginResourcesBulkUpload, beginResourcesConflict, beginResourcesCreate, cleanupOwnedResources, confirmResourcesDelete, markResourcesBulkUploadSucceeded, markResourcesDeleteAttempted, readResourcesCleanupManifest, reconcileResourcesConflict, reconcileResourcesCreate, registerOwnedBulkResource, registerOwnedResource, resolveResourcesConflict } from "../../scripts/e2e/resources-cleanup.mjs";
 import { authenticateFromLogin } from "./helpers/auth";
+import { matchesExpectedQaIdentity } from "./helpers/expected-qa-identity.mjs";
 
 const reportDirectory = resolve(".e2e-debug/resources-journey");
 const manifestPath = resolve(reportDirectory, "cleanup-manifest.json");
@@ -26,10 +27,10 @@ async function identityFromSession(page: Page, email: string) {
       if (!session || !Number.isSafeInteger(session.userId) || !Number.isSafeInteger(session.tenantId) || typeof session.email !== "string" || typeof session.accessToken !== "string" || typeof session.refreshToken !== "string") return null;
       const payload = session.accessToken.split(".")[1]; if (!payload) return null;
       const claims = JSON.parse(atob(payload.replace(/-/g, "+").replace(/_/g, "/"))) as { sub?: unknown; tenant_id?: unknown; email?: unknown; role?: unknown; permissions?: Record<string, unknown> };
-      const configured = configuredEmail.trim().toLowerCase();
       const roles = (Array.isArray(claims.role) ? claims.role : [claims.role]).map((item) => String(item).trim().toLowerCase());
       const grantsEntry = Object.entries(claims.permissions ?? {}).find(([resource]) => resource.trim().toLowerCase().replace(/[\s_-]/g, "") === "resources");
       const grants = Array.isArray(grantsEntry?.[1]) ? grantsEntry[1].map((item) => String(item).trim().toLowerCase().replace(/[\s_-]/g, "")) : [];
+      const configured = configuredEmail.trim().toLowerCase();
       return { userId: session.userId as number, tenantId: session.tenantId as number, refreshToken: session.refreshToken,
         identityMatches: session.email.trim().toLowerCase() === configured && (typeof claims.email !== "string" || claims.email.trim().toLowerCase() === configured) && Number(claims.sub) === session.userId && Number(claims.tenant_id) === session.tenantId,
         roles, grants };
@@ -101,7 +102,7 @@ test("Resources CRUD, grants, lifecycle and persistent cleanup", async ({ page, 
     const loginResponse = await loginResponsePromise; evidence.login = loginResponse.status(); expect(loginResponse.status()).toBe(200);
     owner = await identityFromSession(page, process.env.E2E_USER_EMAIL ?? "");
     const required = ["getpaged", "getby", "create", "update", "activate", "deactivate", "delete", "bulkupload"];
-    if (!owner?.identityMatches || !["admin", "backoffice", "manager"].some((resource) => owner!.roles.includes(resource)) || required.some((grant) => !owner!.grants.includes(grant))) throw new Error("Resources QA identity, tenant, base resource or CRUD grants were not verified before mutation.");
+    if (!owner?.identityMatches || !matchesExpectedQaIdentity(owner.userId, owner.tenantId, process.env.E2E_RESOURCES_QA_EXPECTED_USER_ID, process.env.E2E_RESOURCES_QA_EXPECTED_TENANT_ID) || !["admin", "backoffice", "manager"].some((resource) => owner!.roles.includes(resource)) || required.some((grant) => !owner!.grants.includes(grant))) throw new Error("Resources QA identity, approved user/tenant target, base resource or CRUD grants were not verified before mutation.");
     evidence.identityTenantGrants = true;
     const markerCheck = await listExactViaUi(page, marker);
     evidence.markerPrecheck = markerCheck.status;
@@ -234,7 +235,7 @@ test("Resources cleanup recovery", async ({ page, request }) => {
   await page.goto("/login/", { waitUntil: "domcontentloaded" });
   await authenticateFromLogin(page);
   const owner = await identityFromSession(page, process.env.E2E_USER_EMAIL ?? "");
-  if (!owner?.identityMatches || !["admin", "backoffice", "manager"].some((resource) => owner!.roles.includes(resource)) || ["getby", "getpaged", "delete"].some((grant) => !owner!.grants.includes(grant))) throw new Error("Resources cleanup recovery identity, tenant or read/delete grants could not be verified.");
+  if (!owner?.identityMatches || !matchesExpectedQaIdentity(owner.userId, owner.tenantId, process.env.E2E_RESOURCES_QA_EXPECTED_USER_ID, process.env.E2E_RESOURCES_QA_EXPECTED_TENANT_ID) || !["admin", "backoffice", "manager"].some((resource) => owner!.roles.includes(resource)) || ["getby", "getpaged", "delete"].some((grant) => !owner!.grants.includes(grant))) throw new Error("Resources cleanup recovery identity, approved user/tenant target or read/delete grants could not be verified.");
   const manifest = await readResourcesCleanupManifest(manifestPath);
   if (manifest.status !== "pending" || !manifest.manifest) throw new Error("There is no valid pending Resources manifest to recover.");
   if (manifest.manifest.records.some((record) => record.status === "pending" && (record.userId !== owner.userId || record.tenantId !== owner.tenantId))) throw new Error("Pending Resources cleanup belongs to a different authenticated identity or tenant.");

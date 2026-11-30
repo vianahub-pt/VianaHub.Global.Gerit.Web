@@ -3,6 +3,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { expect, test, type APIRequestContext, type Locator, type Page, type Response, type TestInfo } from "@playwright/test";
 import { beginOwnedActionCreate, cleanupOwnedActions, markOwnedActionDeleteAttempted, readActionsCleanupManifest, registerOwnedAction } from "../../scripts/e2e/actions-cleanup.mjs";
+import { matchesExpectedQaIdentity, matchesSessionClaimsIdentity } from "./helpers/expected-qa-identity.mjs";
 
 type Outcome = "PASS" | "FAIL" | "RECOVERED" | "BLOCKED";
 type StepResult = { area: string; name: string; outcome: Outcome; url: string; durationMs?: number; slow?: boolean; request?: string; status?: number; detail?: string };
@@ -452,16 +453,20 @@ test("Actions focused form save smoke", async ({ page }, testInfo) => {
       const claims = JSON.parse(atob(payload.replace(/-/g, "+").replace(/_/g, "/"))) as { sub?: unknown; tenant_id?: unknown; email?: unknown; role?: unknown; permissions?: Record<string, unknown> };
       const tokenUserId = Number(claims.sub);
       const tokenTenantId = Number(claims.tenant_id);
-      const normalizedConfiguredEmail = configuredEmail.trim().toLowerCase();
-      const normalizedSessionEmail = session.email.trim().toLowerCase();
-      const tokenEmailMatches = typeof claims.email !== "string" || claims.email.trim().toLowerCase() === normalizedConfiguredEmail;
       const roles = Array.isArray(claims.role) ? claims.role : [claims.role];
       const permissionEntry = Object.entries(claims.permissions ?? {}).find(([resource]) => resource.trim().toLowerCase() === "actions");
       const grants = Array.isArray(permissionEntry?.[1]) ? permissionEntry[1].map((grant) => String(grant).trim().toLowerCase()) : [];
+      const normalizedConfiguredEmail = configuredEmail.trim().toLowerCase();
+      const normalizedSessionEmail = session.email.trim().toLowerCase();
+      const tokenEmailMatches = typeof claims.email !== "string" || claims.email.trim().toLowerCase() === normalizedConfiguredEmail;
       return {
         userId: session.userId as number,
         tenantId: session.tenantId as number,
         refreshToken: session.refreshToken,
+        tokenUserId,
+        tokenTenantId,
+        tokenEmail: claims.email,
+        sessionEmail: session.email,
         identityConsistent: normalizedSessionEmail === normalizedConfiguredEmail && tokenEmailMatches && tokenUserId === session.userId && tokenTenantId === session.tenantId,
         roles: roles.map((role) => String(role).trim().toLowerCase()),
         grants,
@@ -472,6 +477,9 @@ test("Actions focused form save smoke", async ({ page }, testInfo) => {
       !["admin", "backoffice"].some((role) => authenticatedIdentity.roles.includes(role)) ||
       ["getby", "create", "update", "delete"].some((grant) => !authenticatedIdentity.grants.includes(grant))) {
     throw new Error("Actions QA identity, tenant/session claims, role, or required CRUD grants could not be verified before mutation.");
+  }
+  if (!matchesExpectedQaIdentity(authenticatedIdentity.userId, authenticatedIdentity.tenantId, process.env.E2E_ACTIONS_QA_EXPECTED_USER_ID, process.env.E2E_ACTIONS_QA_EXPECTED_TENANT_ID)) {
+    throw new Error("Actions authenticated identity or tenant does not match the explicitly configured QA target.");
   }
   cleanupSession = { userId: authenticatedIdentity.userId, tenantId: authenticatedIdentity.tenantId, refreshToken: authenticatedIdentity.refreshToken };
   const owner = cleanupSession;
@@ -707,17 +715,23 @@ test("Actions complete business and UI journey", async ({ page, context, request
   if (!Number.isSafeInteger(expectedUserId) || !Number.isSafeInteger(expectedTenantId) || authenticatedCleanupSession.userId !== expectedUserId || authenticatedCleanupSession.tenantId !== expectedTenantId) throw new Error("Authenticated Actions identity or tenant does not match the explicitly configured QA target.");
   const grantCheck = await page.evaluate(() => {
     try {
-      const session = JSON.parse(localStorage.getItem("gerit.auth.session.v1") ?? "null") as { accessToken?: string } | null;
-      const payload = session?.accessToken?.split(".")[1]; if (!payload) return null;
-      const claims = JSON.parse(atob(payload.replace(/-/g, "+").replace(/_/g, "/"))) as { permissions?: Record<string, unknown>; role?: unknown };
+      const session = JSON.parse(localStorage.getItem("gerit.auth.session.v1") ?? "null") as { userId?: unknown; tenantId?: unknown; email?: unknown; accessToken?: string } | null;
+      if (!session) return null;
+      const payload = session.accessToken?.split(".")[1]; if (!payload) return null;
+      const claims = JSON.parse(atob(payload.replace(/-/g, "+").replace(/_/g, "/"))) as { sub?: unknown; tenant_id?: unknown; email?: unknown; permissions?: Record<string, unknown>; role?: unknown };
       const permissions = Object.entries(claims.permissions ?? {}).find(([resource]) => resource.trim().toLowerCase() === "actions")?.[1];
       const grants = Array.isArray(permissions) ? permissions.map((item) => String(item).trim().toLowerCase()) : [];
       const roles = Array.isArray(claims.role) ? claims.role : [claims.role];
-      return { grants, roles: roles.map((role) => String(role).trim().toLowerCase()) };
+      const sessionUserId = Number(session.userId);
+      const sessionTenantId = Number(session.tenantId);
+      const sessionEmail = typeof session.email === "string" ? session.email : "";
+      const identity = { sessionUserId, sessionTenantId, sessionEmail, tokenUserId: claims.sub, tokenTenantId: claims.tenant_id, tokenEmail: claims.email };
+      return { grants, roles: roles.map((role) => String(role).trim().toLowerCase()), identity };
     } catch { return null; }
   });
+  const fullJourneyIdentityConsistent = Boolean(grantCheck && matchesSessionClaimsIdentity({ ...grantCheck.identity, configuredEmail: e2eEmail }));
   const requiredGrants = ["getby", "create", "update", "delete", "activate", "deactivate"];
-  if (!grantCheck || !["admin", "backoffice"].some((role) => grantCheck.roles.includes(role)) || requiredGrants.some((grant) => !grantCheck.grants.includes(grant))) throw new Error("Actions identity is missing a required role or CRUD/lifecycle grant; no business mutations were started.");
+  if (!grantCheck || !fullJourneyIdentityConsistent || !["admin", "backoffice"].some((role) => grantCheck.roles.includes(role)) || requiredGrants.some((grant) => !grantCheck.grants.includes(grant))) throw new Error("Actions identity, session/JWT claims, role or CRUD/lifecycle grant could not be verified; no business mutations were started.");
   const cleanupPreflight = await readActionsCleanupManifest(manifestPath);
   if (cleanupPreflight.status !== "clear") throw new Error("Pending or invalid Actions cleanup manifest blocks new QA records.");
 

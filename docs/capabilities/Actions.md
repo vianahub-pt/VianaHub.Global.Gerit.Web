@@ -48,9 +48,9 @@ Respostas: Actions é global; CreatedBy e ModifiedBy são IDs de utilizador para
 
 **Autorização:** CustomAuthorize valida identidade, roles e grant recurso/ação do endpoint. A API é autoridade final.
 
-**E2E:** actions-journey.spec.ts lê gerit.auth.session.v1, compara userId/tenantId/email com claims sub/tenant_id, e valida roles/grants. A jornada completa também exige E2E_ACTIONS_QA_EXPECTED_USER_ID e E2E_ACTIONS_QA_EXPECTED_TENANT_ID antes de mutar. O manifest de cleanup guarda identidade, tenant, executionId, nome sintético, ID e respostas HTTP, para renovar sessão, restringir ownership e reconciliar; não muda o DTO de Action.
+**E2E:** ambas as jornadas mutativas em actions-journey.spec.ts lêem `gerit.auth.session.v1`, verificam email configurado, coerência userId/tenantId com os claims `sub`/`tenant_id`, roles/grants e pinning por `E2E_ACTIONS_QA_EXPECTED_USER_ID` + `E2E_ACTIONS_QA_EXPECTED_TENANT_ID`. Os IDs esperados devem vir da referência de provisionamento aprovada da conta/tenant QA, nunca ser inferidos da sessão ou do JWT. O manifest de cleanup guarda identidade, tenant, executionId, nome sintético, ID e respostas HTTP, para renovar sessão, restringir ownership e reconciliar; não muda o DTO de Action.
 
-Comparar sessão e claims prova consistência interna, não que se trata do principal QA aprovado. Comparar com IDs esperados é pinning independente do alvo mutativo, não redundância demonstrada. Não remover. Nesta auditoria não foi comprovada nenhuma validação de segurança redundante; possíveis repetições entre preflight e spec precisam ser comparadas pela garantia que cada uma fornece. Se houver leitura repetida no preflight e spec, pode-se centralizar a implementação, preservando a comparação com o alvo aprovado.
+Comparar sessão e claims prova consistência interna, não que se trata do principal QA aprovado. A seleção de credentials autentica a conta, enquanto os IDs esperados pinam independentemente o alvo de user/tenant para a operação global; ambos continuam obrigatórios. Esse pinning é especialmente relevante porque lifecycle e soft delete podem afetar todos os tenants que referenciam Actions.
 
 ## 4. Contrato API
 

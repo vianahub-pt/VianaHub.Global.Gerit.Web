@@ -29,7 +29,7 @@ const capabilityCodePaths = new Map([
 
 const capabilityTestPaths = new Map([
   ["authentication", ["tests/shared/login-hydration.test.mjs", "tests/e2e/authentication-journey.spec.ts", "tests/e2e/helpers/auth.ts"]],
-  ["actions", ["tests/actions/", "tests/e2e/actions-journey.spec.ts", "tests/e2e/actions-form-mocked-journey.spec.ts", "tests/e2e/actions-cleanup.test.mjs"]],
+  ["actions", ["tests/actions/"]],
   ["user-preferences", ["tests/preferences/", "tests/e2e/user-preferences-journey.spec.ts", "tests/e2e/workspace-header-theme-journey.spec.ts"]],
   ["teams", ["tests/teams/", "tests/actions/teams-contract.test.mjs", "tests/e2e/teams-journey.spec.ts", "tests/e2e/teams-form-mocked-journey.spec.ts"]],
   ["roles", ["tests/roles/", "tests/e2e/roles-journey.spec.ts"]],
@@ -60,31 +60,6 @@ const translationPrefixes = new Map([
 ]);
 const sharedTranslationPrefixes = ["hubImage.", "hubSelect."];
 
-const breadcrumbRemovalSourceFiles = [
-  "domains/operations/actions/action-form-page.tsx",
-  "domains/operations/clients/clients-create.tsx",
-  "domains/operations/clients/clients-details.tsx",
-  "domains/operations/roles/role-form-page.tsx",
-  "domains/operations/teams/team-form-page.tsx",
-];
-const breadcrumbRemovalLocaleFiles = [
-  "locales/en-US/common.json",
-  "locales/es-ES/common.json",
-  "locales/pt-BR/common.json",
-  "locales/pt-PT/common.json",
-];
-const breadcrumbRemovalTestFile = "tests/e2e/actions.spec.ts";
-const breadcrumbRemovalFiles = [
-  ...breadcrumbRemovalSourceFiles,
-  ...breadcrumbRemovalLocaleFiles,
-  breadcrumbRemovalTestFile,
-].sort();
-const breadcrumbTranslationKeys = [
-  "actions.breadcrumb.label",
-  "roles.breadcrumb.label",
-  "teams.breadcrumb.label",
-  "users.breadcrumb.label",
-].sort();
 
 function normalizePath(file) {
   return file.replaceAll("\\", "/").replace(/^\.\//, "");
@@ -221,16 +196,6 @@ function selectCapabilitiesPlan(files, {
   const changedFiles = files.map((file) => normalizePath(file.trim())).filter(Boolean);
   if (changedFiles.length === 0) throw new Error("E2E scope validation failed: changed-file set is empty.");
 
-  if (isVerifiedBreadcrumbRemoval(changedFiles, { baseContents, headContents, translationAnalysis })) {
-    return {
-      capabilities: [],
-      scope: [],
-      scopeApproved: false,
-      runE2E: false,
-      reason: "verified-breadcrumb-removal",
-      supportingChanges: [],
-    };
-  }
 
   const nonDocumentation = changedFiles.filter((file) => !isDocumentation(file));
   if (nonDocumentation.length === 0) {
@@ -423,75 +388,6 @@ function hasNoRemainingTranslationConsumers(keys) {
   return true;
 }
 
-function isVerifiedBreadcrumbRemoval(files, { baseContents, headContents, translationAnalysis }) {
-  const normalizedFiles = [...new Set(files)].sort();
-  const semanticFiles = normalizedFiles.filter((file) => !ciOnlyPaths.has(file));
-  const classifierChanges = normalizedFiles.filter((file) => ciOnlyPaths.has(file));
-  if (semanticFiles.length !== breadcrumbRemovalFiles.length ||
-      semanticFiles.some((file, index) => file !== breadcrumbRemovalFiles[index]) ||
-      classifierChanges.some((file) => file !== "scripts/e2e/select-capabilities.mjs")) return false;
-  if (!baseContents || !headContents || !translationAnalysis?.ok ||
-      translationAnalysis.changedKeys.length !== 0 ||
-      translationAnalysis.removedKeys.length !== breadcrumbTranslationKeys.length ||
-      [...translationAnalysis.removedKeys].sort().some((key, index) => key !== breadcrumbTranslationKeys[index]) ||
-      !hasNoRemainingTranslationConsumers(breadcrumbTranslationKeys)) return false;
-
-  for (const file of breadcrumbRemovalSourceFiles) {
-    const base = baseContents[file]?.replaceAll("\r\n", "\n");
-    const head = headContents[file]?.replaceAll("\r\n", "\n");
-    if (typeof base !== "string" || typeof head !== "string") return false;
-
-    let matches = 0;
-    const withoutBreadcrumb = base.replace(
-      /^[\t ]*<nav\b(?=[^\n]*breadcrumb)[^>\n]*>[\s\S]*?<\/nav>[\t ]*\n?/gim,
-      () => {
-        matches += 1;
-        return "";
-      },
-    );
-    if (matches !== 1 || withoutBreadcrumb !== head) return false;
-  }
-
-  for (const file of breadcrumbRemovalLocaleFiles) {
-    const base = baseContents[file]?.replaceAll("\r\n", "\n");
-    const head = headContents[file]?.replaceAll("\r\n", "\n");
-    if (typeof base !== "string" || typeof head !== "string") return false;
-
-    let expected = base;
-    for (const key of breadcrumbTranslationKeys) {
-      const escapedKey = key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      const keyLine = new RegExp(`^[\\t ]*"${escapedKey}":[^\\r\\n]*,\\r?\\n`, "m");
-      const updated = expected.replace(keyLine, "");
-      if (updated === expected) return false;
-      expected = updated;
-    }
-    if (expected !== head) return false;
-  }
-
-  const baseTest = baseContents[breadcrumbRemovalTestFile]?.replaceAll("\r\n", "\n");
-  const headTest = headContents[breadcrumbRemovalTestFile]?.replaceAll("\r\n", "\n");
-  if (typeof baseTest !== "string" || typeof headTest !== "string") return false;
-
-  const breadcrumbLabel = /^  breadcrumb: \/\^\(breadcrumb\|navegação estrutural\|ruta de navegación\)\$\/i,\r?\n/m;
-  if (!breadcrumbLabel.test(baseTest)) return false;
-  let expectedTest = baseTest.replace(breadcrumbLabel, "");
-
-  const oldFunction = /^async function returnToListByBreadcrumb\(page: Page\) \{\r?\n[\s\S]*?^\}/m;
-  const newFunction = [
-    "async function returnToListByBackButton(page: Page) {",
-    "  await page.getByRole(\"button\", { name: labels.back }).first().click({ timeout: 4_000 });",
-    "  await expect(page).toHaveURL(/\\/actions\\/?$/, { timeout: 5_000 });",
-    "  await assertListReady(page);",
-    "}",
-  ].join("\n");
-  if (!oldFunction.test(expectedTest)) return false;
-  expectedTest = expectedTest.replace(oldFunction, newFunction);
-  expectedTest = expectedTest
-    .replaceAll("Return to list via breadcrumb", "Return to list via back button")
-    .replaceAll("returnToListByBreadcrumb", "returnToListByBackButton");
-  return expectedTest === headTest;
-}
-
 export function validateE2EOutcome({ selectionStatus, capabilities, scope, scopeApproved, runE2E, reason, structuralSyncVerified, e2eStatus, functionalCapabilities, sharedUiRegressionRequired = false, sharedComponents, presentationConsumers = [], sharedRegressionConsumers = [], sharedRegressionStatus, regressionTestsStatus }) {
   if (selectionStatus !== "success") return { pass: false, reason: "selection-did-not-succeed" };
   if (!Array.isArray(capabilities) || capabilities.some((item) => !CAPABILITIES.includes(item))) {
@@ -547,7 +443,7 @@ export function validateE2EOutcome({ selectionStatus, capabilities, scope, scope
       ? { pass: true, reason }
       : { pass: false, reason: "structural-sync-plan-invalid" };
   }
-  if (structuralSyncVerified === true || !["documentation-only", "ci-validation-only", "verified-breadcrumb-removal"].includes(reason)) {
+  if (structuralSyncVerified === true || !["documentation-only", "ci-validation-only"].includes(reason)) {
     return { pass: false, reason: "e2e-exemption-not-validated" };
   }
   return { pass: true, reason };
@@ -561,74 +457,9 @@ function localeAnalysis(base, head, file = "locales/pt-PT/common.json") {
   );
 }
 
-function breadcrumbRemovalFixture() {
-  const files = [...breadcrumbRemovalFiles];
-  const baseContents = {};
-  const headContents = {};
-  const baseNavigation = '<nav aria-label="Breadcrumb"><ol>Path</ol></nav><h1>Title</h1>\n';
-  const headNavigation = "<h1>Title</h1>\n";
-  for (const file of breadcrumbRemovalSourceFiles) {
-    baseContents[file] = baseNavigation;
-    headContents[file] = headNavigation;
-  }
-
-  const translations = `\n${breadcrumbTranslationKeys.map((key) => `  "${key}": "Breadcrumb label",`).join("\n")}\n  "other.title": "Keep this translation"\n`;
-  const remainingTranslations = '\n  "other.title": "Keep this translation"\n';
-  for (const file of breadcrumbRemovalLocaleFiles) {
-    baseContents[file] = `{${translations}}`;
-    headContents[file] = `{${remainingTranslations}}`;
-  }
-
-  baseContents[breadcrumbRemovalTestFile] = `  breadcrumb: /^(breadcrumb|navegação estrutural|ruta de navegación)$/i,\nasync function returnToListByBreadcrumb(page: Page) {\n  const breadcrumb = page.getByRole("navigation", { name: labels.breadcrumb });\n  await breadcrumb.getByRole("button", { name: labels.actionsLink }).click({ timeout: 4_000 });\n}\n"Return to list via breadcrumb"\n`;
-  headContents[breadcrumbRemovalTestFile] = `async function returnToListByBackButton(page: Page) {\n  await page.getByRole("button", { name: labels.back }).first().click({ timeout: 4_000 });\n  await expect(page).toHaveURL(/\\/actions\\/?$/, { timeout: 5_000 });\n  await assertListReady(page);\n}\n"Return to list via back button"\n`;
-
-  const localeFiles = breadcrumbRemovalLocaleFiles;
-  return {
-    files,
-    baseContents,
-    headContents,
-    translationAnalysis: analyzeTranslationChanges(localeFiles, baseContents, headContents),
-  };
-}
-
 function selfTest() {
   const scoped = (files, scope, scopeApproved = false) => selectCapabilities(files, { scope, scopeApproved });
-  const breadcrumbFixture = breadcrumbRemovalFixture();
-  const breadcrumbPlan = selectCapabilities(
-    [...breadcrumbFixture.files, "scripts/e2e/select-capabilities.mjs"],
-    breadcrumbFixture,
-  );
-  assert.deepEqual(breadcrumbPlan, {
-    capabilities: [],
-    scope: [],
-    scopeApproved: false,
-    runE2E: false,
-    reason: "verified-breadcrumb-removal",
-    supportingChanges: [],
-    functionalCapabilities: [],
-    sharedComponents: [],
-    presentationConsumers: [],
-    sharedUiRegressionRequired: false,
-    structuralSyncVerified: false,
-    requiredRegressionTests: [],
-  });
-  const breadcrumbWithFunctionalChange = {
-    ...breadcrumbFixture,
-    headContents: {
-      ...breadcrumbFixture.headContents,
-      [breadcrumbRemovalSourceFiles[0]]: breadcrumbFixture.headContents[breadcrumbRemovalSourceFiles[0]] + "// unrelated behavior\n",
-    },
-    scope: ["actions", "teams", "roles"],
-    scopeApproved: true,
-  };
-  assert.throws(
-    () => selectCapabilities([...breadcrumbFixture.files, "scripts/e2e/select-capabilities.mjs"], breadcrumbWithFunctionalChange),
-    /unclassified changed path/,
-  );
-  assert.throws(
-    () => selectCapabilities([...breadcrumbFixture.files, "scripts/e2e/run-capability.mjs"], breadcrumbFixture),
-    /E2E capability scope is required/,
-  );
+
   assert.deepEqual(scoped(["domains/operations/users/users-page.tsx", "shared/ui/button.tsx"], ["users"]).capabilities, ["users"]);
   assert.deepEqual(scoped(["domains/operations/teams/teams-page.tsx"], ["teams"]).capabilities, ["teams"]);
   assert.deepEqual(scoped(["tests/actions/teams-contract.test.mjs"], ["teams"]).capabilities, ["teams"]);
@@ -691,9 +522,7 @@ function selfTest() {
   assert.deepEqual(parseScopeFromPullRequestTitle("feat(users): implement user management"), ["users"]);
   assert.deepEqual(parseScopeFromPullRequestTitle("feat(users+teams): coordinated capability change"), ["teams", "users"]);
   assert.throws(() => parseScopeFromPullRequestTitle("feat(unknown): change"), /unknown capability/);
-  assert.deepEqual(selectCapabilities(["domains/operations/actions/action-form-page.tsx", "tests/e2e/actions-form-mocked-journey.spec.ts"], {
-    scopeTitle: "refactor(actions): persist action status from forms",
-  }).functionalCapabilities, ["actions"]);
+  assert.deepEqual(selectCapabilities(["domains/operations/actions/action-form-page.tsx"], { scopeTitle: "refactor(actions): persist action status from forms" }).functionalCapabilities, ["actions"]);
 
   assert.deepEqual(selectCapabilities(["README.md", "docs/ci.md"]), {
     capabilities: [], scope: [], scopeApproved: false, runE2E: false, reason: "documentation-only", supportingChanges: [],
@@ -752,14 +581,6 @@ function selfTest() {
   assert.equal(validateE2EOutcome({
     selectionStatus: "success", capabilities: [], scope: [], scopeApproved: false,
     runE2E: false, reason: "unmapped-impact",
-  }).pass, false);
-  assert.equal(validateE2EOutcome({
-    selectionStatus: "success", capabilities: [], scope: [], scopeApproved: false,
-    runE2E: false, reason: "verified-breadcrumb-removal",
-  }).pass, true);
-  assert.equal(validateE2EOutcome({
-    selectionStatus: "success", capabilities: ["teams"], scope: [], scopeApproved: false,
-    runE2E: false, reason: "verified-breadcrumb-removal",
   }).pass, false);
 
   assert.deepEqual(selectCapabilities([".github/workflows/ci.yml"], {
@@ -850,7 +671,6 @@ function selfTest() {
   assertWorkflowPlanSchema(ciOnlyStructuralFixPlan);
   for (const plan of [
     verifiedStructuralPlan,
-    breadcrumbPlan,
     selectCapabilities(["README.md", "docs/ci.md"]),
     selectCapabilities([".github/workflows/ci.yml"]),
     selectCapabilities(["locales/pt-PT/common.json"], {
@@ -1033,20 +853,6 @@ function compareRefsPlan(files, baseRef, headRef, options, readStructuralSyncEvi
     throw new Error("E2E scope validation failed: locale content could not be compared between base and head.");
   }
   const translationAnalysis = analyzeTranslationChanges(localeFiles, baseContents, headContents);
-  const comparisonBase = {};
-  const comparisonHead = {};
-  const semanticFiles = normalizedFiles.filter((file) => !ciOnlyPaths.has(file));
-  if (semanticFiles.length === breadcrumbRemovalFiles.length &&
-      semanticFiles.every((file, index) => file === breadcrumbRemovalFiles[index])) {
-    try {
-      for (const file of breadcrumbRemovalFiles) {
-        comparisonBase[file] = readGitFile(baseRef, file);
-        comparisonHead[file] = readComparedFile(headRef, file);
-      }
-    } catch {
-      throw new Error("E2E scope validation failed: Breadcrumb removal diff could not be compared between base and head.");
-    }
-  }
   const presentationBase = {};
   const presentationHead = {};
   const testContents = {};
@@ -1065,8 +871,8 @@ function compareRefsPlan(files, baseRef, headRef, options, readStructuralSyncEvi
   return selectCapabilities(files, {
     ...options,
     translationAnalysis,
-    baseContents: { ...comparisonBase, ...presentationBase },
-    headContents: { ...comparisonHead, ...presentationHead },
+    baseContents: presentationBase,
+    headContents: presentationHead,
     testContents,
   });
 }

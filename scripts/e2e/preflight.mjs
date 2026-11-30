@@ -80,20 +80,6 @@ const TEAMS_VISUAL_WORKING_FILES = new Set([
   "tests/actions/teams-contract.test.mjs",
   "tests/teams/teams-ui-contract.test.mjs",
 ]);
-const ACTIONS_VISUAL_WORKING_FILES = new Set([
-  "domains/operations/actions/action-contract.ts",
-  "domains/operations/actions/action-form-page.tsx",
-  "scripts/e2e/preflight.mjs",
-  "scripts/e2e/run-capability.mjs",
-  "scripts/e2e/select-capabilities.mjs",
-  "tests/actions/action-contract.test.mjs",
-  "tests/e2e/actions-form-mocked-journey.spec.ts",
-  "tests/e2e/actions-journey.spec.ts",
-  "tests/e2e/actions-cleanup.test.mjs",
-  "scripts/e2e/actions-cleanup.mjs",
-  "scripts/e2e/actions-cleanup.d.mts",
-  "tests/e2e/preflight.test.mjs",
-]);
 const RESOURCES_WORKING_FILES = new Set([
   "app/(workspace)/resources/[resourceId]/page.tsx",
   "app/(workspace)/resources/new/page.tsx",
@@ -151,17 +137,6 @@ function hasReadOnlyClientAddressPlan(specText) {
     specText.includes("expect(blockedRequests).toEqual([])");
 }
 
-function hasActionsMockedVisualPlan(specText) {
-  return specText.includes('page.route("**/api/**"') &&
-    specText.includes('path === "/api/auth/login" && method === "POST"') &&
-    specText.includes('route.fulfill({ status: 200') &&
-    specText.includes("unexpectedRequests.push") &&
-    specText.includes('new URL(item.url()).pathname === "/api/auth/login"') &&
-    specText.includes('businessRequests.filter((item) => item.method === "POST")') &&
-    specText.includes('businessRequests.filter((item) => item.method === "PUT")') &&
-    specText.includes('expect(businessRequests.some((item) => item.method === "PATCH")).toBe(false)');
-}
-
 function hasTeamsMockedVisualPlan(specText) {
   return specText.includes('page.route("**/api/**"') &&
     specText.includes('path === "/api/auth/login" && method === "POST"') &&
@@ -216,7 +191,6 @@ export async function evaluatePreflight({
   stage = "execution",
   mutatingApproved = false,
   clientMutationApproved = false,
-  actionsMutationApproved = false,
   rolesMutationApproved = false,
   rolesCleanupRecovery = false,
   resourcesMutationApproved = false,
@@ -252,7 +226,6 @@ export async function evaluatePreflight({
   });
   checks.activeWorktreeRegistered = activeWorktree;
   checks.headShaValid = /^[0-9a-f]{40}$/i.test(git.headSha || "");
-  checks.actionsIdentityConfigured = capability !== "actions" || mode !== "mutating" || (typeof config.E2E_USER_EMAIL === "string" && config.E2E_USER_EMAIL.trim().length > 0);
   checks.rolesIdentityConfigured = capability !== "roles" || mode !== "mutating" || (typeof config.E2E_USER_EMAIL === "string" && config.E2E_USER_EMAIL.trim().length > 0);
   checks.resourcesIdentityConfigured = capability !== "resources" || mode !== "mutating" || (typeof config.E2E_USER_EMAIL === "string" && config.E2E_USER_EMAIL.trim().length > 0);
   const normalizedChangedFiles = Array.isArray(git.changedFiles)
@@ -260,13 +233,11 @@ export async function evaluatePreflight({
     : [];
   const scopedClientVisualChanges = capability === "clients" && mode === "read-only" && normalizedChangedFiles.length > 0 &&
     normalizedChangedFiles.every((file) => CLIENT_E2E_WORKING_FILES.has(file));
-  const scopedActionsVisualChanges = capability === "actions" && mode === "read-only" && mockedVisual && normalizedChangedFiles.length > 0 &&
-    normalizedChangedFiles.every((file) => ACTIONS_VISUAL_WORKING_FILES.has(file));
   const scopedTeamsVisualChanges = capability === "teams" && mode === "read-only" && mockedVisual && normalizedChangedFiles.length > 0 &&
     normalizedChangedFiles.every((file) => TEAMS_VISUAL_WORKING_FILES.has(file));
   const scopedResourcesMutationChanges = capability === "resources" && mode === "mutating" && normalizedChangedFiles.length > 0 &&
     normalizedChangedFiles.every((file) => RESOURCES_WORKING_FILES.has(file));
-  checks.workingTreePreserved = !git.dirty || scopedClientVisualChanges || scopedActionsVisualChanges || scopedTeamsVisualChanges || scopedResourcesMutationChanges;
+  checks.workingTreePreserved = !git.dirty || scopedClientVisualChanges || scopedTeamsVisualChanges || scopedResourcesMutationChanges;
   const equipmentTypesManifestPath = resolve(repoRoot, ".e2e-debug/equipment-types-journey/cleanup-manifest.json");
   if (capability === "equipment-types" && mode === "mutating" && fileExists(equipmentTypesManifestPath)) {
     try {
@@ -296,13 +267,6 @@ export async function evaluatePreflight({
     checks.resourcesCleanupManifestClear = true;
     checks.resourcesCleanupManifestRecoverable = !resourcesCleanupRecovery;
   }
-  const actionsManifestPath = resolve(repoRoot, ".e2e-debug/actions-journey/cleanup-manifest.json");
-  if (capability === "actions" && mode === "mutating" && fileExists(actionsManifestPath)) {
-    try {
-      const manifest = JSON.parse(await readText(actionsManifestPath));
-      checks.actionsCleanupManifestClear = manifest?.schemaVersion === 1 && manifest.status === "verified" && Array.isArray(manifest.records) && manifest.records.every((record) => record?.status === "verified");
-    } catch { checks.actionsCleanupManifestClear = false; }
-  } else checks.actionsCleanupManifestClear = capability !== "actions" || mode !== "mutating";
   checks.localBaseUrl = config.E2E_BASE_URL === policy.localE2EOrigin;
   let apiOrigin = "";
   try { apiOrigin = new URL(config.GERIT_API_BASE_URL || "").origin; } catch {}
@@ -314,8 +278,6 @@ export async function evaluatePreflight({
     ? "client-address-read-only-journey.spec.ts"
     : mockedVisual && capability === "teams"
       ? "teams-form-mocked-journey.spec.ts"
-      : mockedVisual && capability === "actions"
-        ? "actions-form-mocked-journey.spec.ts"
       : capability + "-journey.spec.ts";
   const spec = resolve(repoRoot, "tests", "e2e", selectedSpec);
   checks.canonicalSpec = checks.capabilityAllowed && fileExists(spec);
@@ -324,12 +286,6 @@ export async function evaluatePreflight({
     checks.cleanupPlan = checks.readOnlyMutationGuard;
   } else if (mockedVisual && capability === "teams" && checks.canonicalSpec) {
     checks.cleanupPlan = hasTeamsMockedVisualPlan(await readText(spec));
-  } else if (mockedVisual && capability === "actions" && checks.canonicalSpec) {
-    checks.cleanupPlan = hasActionsMockedVisualPlan(await readText(spec));
-  } else if (capability === "actions" && mode === "mutating" && checks.canonicalSpec) {
-    const text = await readText(spec);
-    const cleanupText = await readText(resolve(scriptDir, "actions-cleanup.mjs"));
-    checks.cleanupPlan = text.includes("registerOwnedAction") && text.includes("cleanupOwnedActions") && text.includes("test.afterEach") && cleanupText.includes("deleteAttempted") && cleanupText.includes("followUpReadHttp");
   } else if (capability === "roles" && mode === "mutating" && checks.canonicalSpec) {
     const text = await readText(spec);
     const cleanupPath = resolve(scriptDir, "roles-cleanup.mjs");
@@ -357,7 +313,7 @@ export async function evaluatePreflight({
   const authorization = mode === "read-only"
     ? (policy.readOnlySmokeAuthorized ? "READ_ONLY_AUTHORIZED" : "MUTATING_AUTHORIZATION_PENDING")
     : (mutatingApproved && policy.mutatingApprovalRequiredPerRun &&
-      ((capability === "equipment-types" && checks.equipmentTypesCleanupManifestClear) || (capability === "clients" && clientMutationApproved) || (capability === "actions" && actionsMutationApproved && checks.actionsIdentityConfigured && checks.actionsCleanupManifestClear) || (capability === "roles" && rolesMutationApproved && checks.rolesIdentityConfigured && (rolesCleanupRecovery ? checks.rolesCleanupManifestRecoverable : checks.rolesCleanupManifestClear)) || (capability === "resources" && resourcesMutationApproved && checks.resourcesIdentityConfigured && (resourcesCleanupRecovery ? checks.resourcesCleanupManifestRecoverable : checks.resourcesCleanupManifestClear)))
+      ((capability === "equipment-types" && checks.equipmentTypesCleanupManifestClear) || (capability === "clients" && clientMutationApproved) || (capability === "roles" && rolesMutationApproved && checks.rolesIdentityConfigured && (rolesCleanupRecovery ? checks.rolesCleanupManifestRecoverable : checks.rolesCleanupManifestClear)) || (capability === "resources" && resourcesMutationApproved && checks.resourcesIdentityConfigured && (resourcesCleanupRecovery ? checks.resourcesCleanupManifestRecoverable : checks.resourcesCleanupManifestClear)))
       ? "MUTATING_AUTHORIZATION_CONFIRMED"
       : "MUTATING_AUTHORIZATION_PENDING");
   return {
@@ -545,19 +501,13 @@ async function selfTest() {
   assert.equal(readOnly.authorization, "READ_ONLY_AUTHORIZED");
   const missingCleanup = await evaluatePreflight({ ...common, readText: async () => "randomUUID" });
   assert.equal(missingCleanup.checks.cleanupPlan, false);
-  const actionsGit = gitWithBranch("feature/actions-isactive-form-refactor");
-  const actionsConfig = { ...validConfig };
-  const actionsPreflight = { ...common, capability: "actions", mode: "mutating", mutatingApproved: true, actionsMutationApproved: true, git: actionsGit, config: actionsConfig, stage: "prepare", fileExists: (path) => path.endsWith("actions-journey.spec.ts") || path.endsWith("cleanup-manifest.json"), readText: async (path) => path.endsWith("cleanup-manifest.json") ? JSON.stringify({ schemaVersion: 1, status: "verified", records: [{ id: 1230, name: "synthetic", status: "verified" }] }) : path.endsWith("actions-cleanup.mjs") ? await readFile(resolve(repoRoot, "scripts/e2e/actions-cleanup.mjs"), "utf8") : await readFile(resolve(repoRoot, "tests/e2e/actions-journey.spec.ts"), "utf8") };
-  const actionsApproved = await evaluatePreflight(actionsPreflight);
-  assert.equal(actionsApproved.status, "PRECHECK_CONFIG_PASS");
-  assert.equal(actionsApproved.authorization, "MUTATING_AUTHORIZATION_CONFIRMED");
-  assert.equal((await evaluatePreflight({ ...actionsPreflight, actionsMutationApproved: false })).authorization, "MUTATING_AUTHORIZATION_PENDING");
-  assert.equal((await evaluatePreflight({ ...actionsPreflight, git: { ...actionsGit, branch: "feature/other" } })).authorization, "MUTATING_AUTHORIZATION_CONFIRMED");
-  assert.equal((await evaluatePreflight({ ...actionsPreflight, git: { ...actionsGit, dirty: true } })).checks.workingTreePreserved, false);
-  assert.equal(actionsApproved.checks.actionsIdentityConfigured, true);
-  assert.equal((await evaluatePreflight({ ...actionsPreflight, config: { ...validConfig, E2E_USER_EMAIL: "" } })).checks.actionsIdentityConfigured, false);
-  assert.equal((await evaluatePreflight({ ...actionsPreflight, readText: async (path) => path.endsWith("cleanup-manifest.json") ? JSON.stringify({ schemaVersion: 1, status: "pending", records: [{ id: 1230, name: "synthetic", status: "pending" }] }) : path.endsWith("actions-cleanup.mjs") ? await readFile(resolve(repoRoot, "scripts/e2e/actions-cleanup.mjs"), "utf8") : await readFile(resolve(repoRoot, "tests/e2e/actions-journey.spec.ts"), "utf8") })).checks.actionsCleanupManifestClear, false);
-
+  const actionsWithoutJourney = await evaluatePreflight({
+    ...common,
+    capability: "actions",
+    fileExists: (path) => !String(path).endsWith("actions-journey.spec.ts"),
+  });
+  assert.equal(actionsWithoutJourney.checks.canonicalSpec, false);
+  assert.equal(actionsWithoutJourney.status, "PREFLIGHT_BLOCKED");
   const authenticationReadOnly = await evaluatePreflight({
     ...common,
     capability: "authentication",
@@ -627,7 +577,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
       const result = await evaluatePreflight({
         ...args,
         clientMutationApproved: process.env.E2E_CLIENT_QA_MUTATION_APPROVAL === "true",
-        actionsMutationApproved: args.capability === "actions" && process.argv.includes("--actions-qa-approved"),
         rolesMutationApproved: args.capability === "roles" && process.argv.includes("--roles-qa-approved"),
         rolesCleanupRecovery: args.rolesCleanupRecovery,
         resourcesMutationApproved: args.capability === "resources" && process.argv.includes("--resources-qa-approved"),

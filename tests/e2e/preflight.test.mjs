@@ -100,48 +100,11 @@ test("preflight accepts only scoped dirty Client files for local mocked visual v
   assert.equal(result.authorization, "READ_ONLY_AUTHORIZED");
 });
 
-test("preflight accepts scoped dirty Actions files only for the Actions mocked visual journey", async () => {
-  const result = await evaluatePreflight({
-    ...valid,
-    capability: "actions",
-    mode: "read-only",
-    mockedVisual: true,
-    git: {
-      ...withBranch("feature/actions-isactive-form-refactor"),
-      dirty: true,
-      changedFiles: [
-        "domains/operations/actions/action-form-page.tsx",
-        "tests/e2e/actions-form-mocked-journey.spec.ts",
-        "scripts/e2e/preflight.mjs",
-      ],
-    },
-    readText: async () => await readFile("tests/e2e/actions-form-mocked-journey.spec.ts", "utf8"),
-  });
-  assert.equal(result.checks.workingTreePreserved, true);
-  assert.equal(result.checks.canonicalSpec, true);
-  assert.equal(result.checks.cleanupPlan, true);
-  assert.equal(result.status, "PRECHECK_CONFIG_PASS");
-});
-
-test("preflight blocks Actions mocked visual with an unrelated dirty file or without mock mode", async () => {
-  const dirtySecrets = await evaluatePreflight({
-    ...valid,
-    capability: "actions",
-    mode: "read-only",
-    mockedVisual: true,
-    git: { ...withBranch("feature/actions-isactive-form-refactor"), dirty: true, changedFiles: [".env.e2e.local"] },
-    readText: async () => await readFile("tests/e2e/actions-form-mocked-journey.spec.ts", "utf8"),
-  });
-  assert.equal(dirtySecrets.checks.workingTreePreserved, false);
-
-  const noMockMode = await evaluatePreflight({
-    ...valid,
-    capability: "actions",
-    mode: "read-only",
-    git: { ...withBranch("feature/actions-isactive-form-refactor"), dirty: true, changedFiles: ["domains/operations/actions/action-form-page.tsx"] },
-    readText: async () => await readFile("tests/e2e/actions-form-mocked-journey.spec.ts", "utf8"),
-  });
-  assert.equal(noMockMode.checks.workingTreePreserved, false);
+test("preflight blocks Actions because its E2E journey is not implemented", async () => {
+  const result = await evaluatePreflight({ ...valid, capability: "actions", fileExists: (path) => !String(path).endsWith("actions-journey.spec.ts") });
+  assert.equal(result.checks.capabilityAllowed, true);
+  assert.equal(result.checks.canonicalSpec, false);
+  assert.equal(result.status, "PREFLIGHT_BLOCKED");
 });
 
 test("EquipmentTypes preflight blocks a persistent cleanup manifest with unresolved records", async () => {
@@ -183,62 +146,6 @@ test("journey authorization does not depend on EquipmentTypes branch names", asy
   const arbitrary = await evaluatePreflight({ ...valid, git: withBranch("feature/equipment-types-other") });
   assert.equal(arbitrary.git.branch, "feature/equipment-types-other");
   assert.equal(arbitrary.authorization, "MUTATING_AUTHORIZATION_CONFIRMED");
-});
-
-test("Actions mutation preflight is independent of branch but retains opt-in, identity and cleanup guards", async () => {
-  const actionsGit = withBranch("fix/actions-form-switch-save-redirect");
-  const actionsConfig = { ...config };
-  const actions = await evaluatePreflight({
-    ...valid,
-    capability: "actions",
-    actionsMutationApproved: true,
-    git: actionsGit,
-    config: actionsConfig,
-    stage: "prepare",
-    fileExists: () => true,
-    readText: async (path) => path.endsWith("cleanup-manifest.json")
-      ? JSON.stringify({ schemaVersion: 1, status: "verified", records: [] })
-      : path.endsWith("actions-cleanup.mjs")
-        ? await readFile("scripts/e2e/actions-cleanup.mjs", "utf8")
-        : await readFile("tests/e2e/actions-journey.spec.ts", "utf8"),
-  });
-  assert.equal(actions.git.branch, "fix/actions-form-switch-save-redirect");
-  assert.equal(actions.checks.actionsIdentityConfigured, true);
-  assert.equal(actions.authorization, "MUTATING_AUTHORIZATION_CONFIRMED");
-
-  const arbitrary = await evaluatePreflight({
-    ...valid,
-    capability: "actions",
-    actionsMutationApproved: true,
-    git: withBranch("fix/actions-other-work"),
-    config: actionsConfig,
-    stage: "prepare",
-    fileExists: () => true,
-    readText: async (path) => path.endsWith("cleanup-manifest.json")
-      ? JSON.stringify({ schemaVersion: 1, status: "verified", records: [] })
-      : path.endsWith("actions-cleanup.mjs")
-        ? await readFile("scripts/e2e/actions-cleanup.mjs", "utf8")
-        : await readFile("tests/e2e/actions-journey.spec.ts", "utf8"),
-  });
-  assert.equal(arbitrary.git.branch, "fix/actions-other-work");
-  assert.equal(arbitrary.authorization, "MUTATING_AUTHORIZATION_CONFIRMED");
-
-  const missingConfiguredIdentity = await evaluatePreflight({
-    ...valid,
-    capability: "actions",
-    actionsMutationApproved: true,
-    git: actionsGit,
-    config: { ...config, E2E_USER_EMAIL: "" },
-    stage: "prepare",
-    fileExists: () => true,
-    readText: async (path) => path.endsWith("cleanup-manifest.json")
-      ? JSON.stringify({ schemaVersion: 1, status: "verified", records: [] })
-      : path.endsWith("actions-cleanup.mjs")
-        ? await readFile("scripts/e2e/actions-cleanup.mjs", "utf8")
-        : await readFile("tests/e2e/actions-journey.spec.ts", "utf8"),
-  });
-  assert.equal(missingConfiguredIdentity.checks.actionsIdentityConfigured, false);
-  assert.equal(missingConfiguredIdentity.authorization, "MUTATING_AUTHORIZATION_PENDING");
 });
 
 test("preflight blocks wrong local URL, unknown capability, missing credentials and stale build", async () => {

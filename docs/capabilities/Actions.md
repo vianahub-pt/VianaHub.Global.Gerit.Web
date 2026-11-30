@@ -4,6 +4,10 @@
 > Web: develop, SHA e0c469d5c11fcc613ab671dc6c962aae0f6cb5b4. API: develop, SHA 8b6fdcd2b9e1728a6305435c36edfaee3a3bcc05. No Web, main e develop tinham árvores iguais. Os repositórios foram analisados em SHAs independentes.
 > Não houve CRUD QA, Playwright, consulta a base remota nem alteração funcional.
 
+## Estado atual do smoke E2E
+
+A implementação E2E anterior de Actions foi removida nesta entrega. A capability funcional, os contratos API/Web e os testes funcionais foram preservados. Uma nova jornada E2E ainda não foi implementada; a homologação E2E de Actions está pendente. O runner recusa explicitamente a execução de Actions até que uma jornada futura seja implementada.
+
 ## 1. Visão geral e âmbito
 
 Actions é um catálogo global de operações/grants. RolePermissions associa Action, Role e Resource no âmbito de um tenant. A tabela/modelo Actions não tem TenantId. A Web usa proxy same-origin /api/gerit/v1/actions.

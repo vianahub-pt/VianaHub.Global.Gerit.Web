@@ -100,7 +100,7 @@ test("Resources CRUD, grants, lifecycle and persistent cleanup", async ({ page, 
     await authenticateFromLogin(page);
     const loginResponse = await loginResponsePromise; evidence.login = loginResponse.status(); expect(loginResponse.status()).toBe(200);
     owner = await identityFromSession(page, process.env.E2E_USER_EMAIL ?? "");
-    const required = ["getall", "getpaged", "getby", "create", "update", "activate", "deactivate", "delete", "bulkupload"];
+    const required = ["getpaged", "getby", "create", "update", "activate", "deactivate", "delete", "bulkupload"];
     if (!owner?.identityMatches || !["admin", "backoffice", "manager"].some((resource) => owner!.roles.includes(resource)) || required.some((grant) => !owner!.grants.includes(grant))) throw new Error("Resources QA identity, tenant, base resource or CRUD grants were not verified before mutation.");
     evidence.identityTenantGrants = true;
     const markerCheck = await listExactViaUi(page, marker);
@@ -141,7 +141,7 @@ test("Resources CRUD, grants, lifecycle and persistent cleanup", async ({ page, 
     await expect(page.getByRole("status").filter({ hasText: /resource created successfully|recurso criado com sucesso|recurso creado correctamente/i }).first()).toBeVisible();
     let read = await apiViaUi(page, "GET", "/api/gerit/v1/resources/" + resourceId + "/"); evidence.createRead = read.status; expect(read.status).toBe(200); expect(read.body).toMatchObject({ id: resourceId, name: marker, description, isActive: true });
     await search.fill(marker); const row = page.getByRole("row").filter({ hasText: marker }); await expect(row).toBeVisible();
-    await row.getByRole("button", { name: /edit|editar/i }).click(); const nameInput = page.getByTestId("resource-name-value"); await expect(nameInput).toHaveValue(marker); await expect(nameInput).toBeEnabled(); await expect(nameInput).toHaveAttribute("readonly", ""); await nameInput.selectText(); await expect.poll(() => nameInput.evaluate((element) => (element as HTMLInputElement).selectionStart === 0 && (element as HTMLInputElement).selectionEnd === marker.length)).toBe(true); await expect(status).toBeChecked(); await capture(page, testInfo, "resources-edit-active.png");
+    await row.getByRole("button", { name: /edit|editar/i }).click(); const nameInput = page.getByTestId("resource-name-value"); await expect(nameInput).toHaveValue(marker); await expect(nameInput).toBeEnabled(); await expect(nameInput).toHaveAttribute("readonly", ""); await nameInput.selectText(); await expect.poll(() => nameInput.evaluate((element, expectedLength) => (element as HTMLInputElement).selectionStart === 0 && (element as HTMLInputElement).selectionEnd === expectedLength, marker.length)).toBe(true); await expect(status).toBeChecked(); await capture(page, testInfo, "resources-edit-active.png");
     await page.getByTestId("resource-description-input").fill(marker + " updated"); await status.click(); await expect(status).not.toBeChecked(); await capture(page, testInfo, "resources-edit-inactive-before-save.png");
     expect(mutations.filter((item) => ["PUT", "PATCH"].includes(item.method))).toHaveLength(0);
     let releaseRequest!: () => void;

@@ -101,7 +101,7 @@ export const test = base.extend<ActionFixture>({
   },
   createAction: async ({ page, registerCreatedAction }, useFixture) => {
     await useFixture(async (name, description = `E2E managed description for ${name}`) => {
-      const createResult = await authenticatedRequest(page, "POST", "/api/gerit/v1/actions/", { name, description });
+      const createResult = await authenticatedRequest(page, "POST", "/api/gerit/v1/actions/", { name, description, isActive: true });
       const createError = safeApiErrors(createResult.body, [name, description]);
       expect(createResult.status, `Action create must return HTTP 201${createError ? `; ${createError}` : ""}`).toBe(201);
       const createBody = createResult.body as { id?: unknown } | null;

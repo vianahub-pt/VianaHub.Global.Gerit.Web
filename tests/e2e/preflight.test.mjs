@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { evaluatePreflight } from "../../scripts/e2e/preflight.mjs";
+import { combinePreflightResults, evaluateGenericPreflight, evaluatePreflight } from "../../scripts/e2e/preflight.mjs";
 import { runCapabilityLifecycle } from "../../scripts/e2e/runner-core.mjs";
 
 const git = {
@@ -45,6 +45,42 @@ const withBranch = (branch) => ({
   worktrees: [git.worktrees[0].replace(`refs/heads/${git.branch}`, `refs/heads/${branch}`), git.worktrees[1]],
 });
 
+test("generic preflight accepts main, develop and feature with published or unpublished SHAs", async () => {
+  for (const [branch, sha] of [["main", "f".repeat(40)], ["develop", "e".repeat(40)], ["feature/manual-smoke", "d".repeat(40)]]) {
+    const gitAtRef = { ...git, branch, headSha: sha, worktrees: [git.worktrees[0].replace("a".repeat(40), sha).replace("feature/equipment-types-crud", branch), git.worktrees[1]] };
+    const result = await evaluateGenericPreflight({ mode: "read-only", platform: "win32", git: gitAtRef, config, portAvailable: async () => true, buildCurrent: async () => true, runId: "test-run" });
+    assert.equal(result.pass, true, branch); assert.equal(result.git.branch, branch); assert.equal(result.git.headSha, sha); assert.equal(result.runId, "test-run");
+    assert.equal("capability" in result, false);
+  }
+});
+
+test("generic preflight blocks invalid host, workspace, URL, credentials, port and stale fingerprint", async () => {
+  const base = { mode: "read-only", platform: "win32", git, config, portAvailable: async () => true, buildCurrent: async () => true };
+  assert.equal((await evaluateGenericPreflight({ ...base, platform: "linux" })).pass, false);
+  assert.equal((await evaluateGenericPreflight({ ...base, git: { ...git, root: "C:\\other" } })).pass, false);
+  assert.equal((await evaluateGenericPreflight({ ...base, config: { ...config, GERIT_API_BASE_URL: "https://example.invalid" } })).pass, false);
+  assert.equal((await evaluateGenericPreflight({ ...base, config: { ...config, E2E_USER_PASSWORD: "" } })).pass, false);
+  assert.equal((await evaluateGenericPreflight({ ...base, portAvailable: async () => false })).pass, false);
+  const dirtyStale = await evaluateGenericPreflight({ ...base, git: { ...git, dirty: true }, buildCurrent: async () => false });
+  assert.equal(dirtyStale.checks.workingTreeProvenance, false); assert.equal(dirtyStale.pass, false);
+});
+
+test("prepare defers fingerprint only until the subsequent fresh build", async () => {
+  const result = await evaluateGenericPreflight({ mode: "mutating", stage: "prepare", platform: "win32", git: { ...git, dirty: true }, config, portAvailable: async () => true, buildCurrent: async () => false });
+  assert.equal(result.pass, true); assert.equal(result.checks.buildCurrent, "will-refresh"); assert.equal(result.checks.workingTreeProvenance, "will-refresh");
+});
+
+test("cumulative gate fails unless both generic and journey pass", async () => {
+  const journeyPass = await evaluatePreflight(valid);
+  const genericPass = await evaluateGenericPreflight({ mode: "mutating", platform: "win32", git, config, portAvailable: async () => true, buildCurrent: async () => true });
+  assert.equal(journeyPass.pass, true);
+  assert.equal(combinePreflightResults(genericPass, journeyPass).pass, true);
+  assert.equal(combinePreflightResults(genericPass, { ...journeyPass, authorization: "MUTATING_AUTHORIZATION_PENDING" }).pass, false);
+  assert.equal(combinePreflightResults(genericPass, { ...journeyPass, pass: false }).pass, false);
+  assert.equal(combinePreflightResults({ ...genericPass, pass: false, status: "PREFLIGHT_BLOCKED" }, journeyPass).pass, false);
+  assert.equal(combinePreflightResults({ ...genericPass, pass: false }, { ...journeyPass, status: "PREFLIGHT_BLOCKED" }).pass, false);
+  assert.equal(combinePreflightResults(undefined, journeyPass).pass, false);
+});
 test("preflight accepts official local E2E configuration on a clean worktree", async () => {
   const result = await evaluatePreflight(valid);
   assert.equal(result.status, "PRECHECK_CONFIG_PASS");
@@ -137,20 +173,19 @@ test("EquipmentTypes preflight rejects a verified manifest without DELETE and fo
   assert.equal(result.status, "PREFLIGHT_BLOCKED");
 });
 
-test("preflight accepts only the authorized EquipmentTypes branches", async () => {
+test("journey authorization does not depend on EquipmentTypes branch names", async () => {
   for (const branch of ["feature/equipment-types-crud", "hotfix/equipment-types-form-design", "feature/equipment-types-actions-standardization"]) {
     const result = await evaluatePreflight({ ...valid, git: withBranch(branch) });
     assert.equal(result.status, "PRECHECK_CONFIG_PASS", branch);
-    assert.equal(result.checks.branch, true, branch);
+    assert.equal(result.git.branch, branch);
     assert.equal(result.authorization, "MUTATING_AUTHORIZATION_CONFIRMED", branch);
   }
   const arbitrary = await evaluatePreflight({ ...valid, git: withBranch("feature/equipment-types-other") });
-  assert.equal(arbitrary.checks.branch, false);
-  assert.equal(arbitrary.status, "PREFLIGHT_BLOCKED");
-  assert.equal(arbitrary.authorization, "MUTATING_AUTHORIZATION_PENDING");
+  assert.equal(arbitrary.git.branch, "feature/equipment-types-other");
+  assert.equal(arbitrary.authorization, "MUTATING_AUTHORIZATION_CONFIRMED");
 });
 
-test("Actions mutation preflight accepts only its original or current fix branch", async () => {
+test("Actions mutation preflight is independent of branch but retains opt-in, identity and cleanup guards", async () => {
   const actionsGit = withBranch("fix/actions-form-switch-save-redirect");
   const actionsConfig = { ...config };
   const actions = await evaluatePreflight({
@@ -167,7 +202,7 @@ test("Actions mutation preflight accepts only its original or current fix branch
         ? await readFile("scripts/e2e/actions-cleanup.mjs", "utf8")
         : await readFile("tests/e2e/actions-journey.spec.ts", "utf8"),
   });
-  assert.equal(actions.checks.actionsAuthorizedBranch, true);
+  assert.equal(actions.git.branch, "fix/actions-form-switch-save-redirect");
   assert.equal(actions.checks.actionsIdentityConfigured, true);
   assert.equal(actions.authorization, "MUTATING_AUTHORIZATION_CONFIRMED");
 
@@ -185,8 +220,8 @@ test("Actions mutation preflight accepts only its original or current fix branch
         ? await readFile("scripts/e2e/actions-cleanup.mjs", "utf8")
         : await readFile("tests/e2e/actions-journey.spec.ts", "utf8"),
   });
-  assert.equal(arbitrary.checks.actionsAuthorizedBranch, false);
-  assert.equal(arbitrary.authorization, "MUTATING_AUTHORIZATION_PENDING");
+  assert.equal(arbitrary.git.branch, "fix/actions-other-work");
+  assert.equal(arbitrary.authorization, "MUTATING_AUTHORIZATION_CONFIRMED");
 
   const missingConfiguredIdentity = await evaluatePreflight({
     ...valid,
@@ -215,7 +250,7 @@ test("preflight blocks wrong local URL, unknown capability, missing credentials 
 
 test("preflight allows separate worktrees but blocks an unregistered checkout, wrong branch, SHA or workspace", async () => {
   assert.equal((await evaluatePreflight({ ...valid, config: { ...config, GERIT_API_BASE_URL: "https://example.invalid" } })).checks.qaApiOrigin, false);
-  assert.equal((await evaluatePreflight({ ...valid, git: { ...git, branch: "develop" } })).checks.branch, false);
+  assert.equal((await evaluatePreflight({ ...valid, git: { ...git, branch: "develop" } })).git.branch, "develop");
   assert.equal((await evaluatePreflight({ ...valid, git: { ...git, root: "C:\\other" } })).checks.workspace, false);
   assert.equal((await evaluatePreflight(valid)).checks.activeWorktreeRegistered, true);
   assert.equal((await evaluatePreflight({ ...valid, git: { ...git, worktreeCount: 1 } })).status, "PRECHECK_CONFIG_PASS");
@@ -236,7 +271,7 @@ test("preflight blocks when another E2E run owns the shared port", async () => {
   assert.equal(result.checks.portAvailable, false);
 });
 
-test("preflight blocks dirty worktrees containing files outside the selected Client E2E scope", async () => {
+test("journey guards block dirty files outside selected scope while generic provenance verifies build fingerprint", async () => {
   const result = await evaluatePreflight({
     ...valid,
     capability: "clients",
@@ -299,6 +334,32 @@ test("runner blocks before build when preflight fails and still invokes cleanup"
   assert.equal(cleanupCalls, 1);
 });
 
+test("runner blocks Playwright when execution-phase journey guards fail after prepare passes", async () => {
+  let stages = 0, playwrightCalls = 0, buildCalls = 0;
+  const result = await runCapabilityLifecycle({
+    preflight: async () => { stages += 1; return stages === 1 ? { pass: true } : { pass: false, reason: "journey-guards-blocked" }; },
+    prepareBuild: async () => { buildCalls += 1; return 0; },
+    runPlaywright: async () => { playwrightCalls += 1; return { code: 0 }; },
+    cleanup: async () => true, isPortFree: async () => true,
+  });
+  assert.equal(result.status, "PREFLIGHT_BLOCKED");
+  assert.equal(buildCalls, 1);
+  assert.equal(playwrightCalls, 0);
+});
+
+test("runner fails closed when either validator throws in either phase", async () => {
+  for (const failedStage of ["prepare", "execution"]) {
+    let stages = 0, playwrightCalls = 0;
+    const result = await runCapabilityLifecycle({
+      preflight: async () => { stages += 1; if (failedStage === "prepare" || stages === 2) throw new Error("preflight validator failed"); return { pass: true }; },
+      prepareBuild: async () => 0,
+      runPlaywright: async () => { playwrightCalls += 1; return { code: 0 }; },
+      cleanup: async () => true, isPortFree: async () => true,
+    });
+    assert.equal(result.status, "E2E_FAIL");
+    assert.equal(playwrightCalls, 0);
+  }
+});
 test("runner reports build failure and runs cleanup without starting Playwright", async () => {
   let cleanupCalls = 0;
   let playwrightCalls = 0;

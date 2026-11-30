@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { dirname, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
-import { evaluatePreflight, loadConfig, portIsAvailable } from "./preflight.mjs";
+import { combinePreflightResults, evaluateGenericPreflight, evaluatePreflight, loadConfig, portIsAvailable } from "./preflight.mjs";
 import { CAPABILITIES } from "./capabilities.mjs";
 import { runCapabilityLifecycle } from "./runner-core.mjs";
 import { acquireE2ERunLock } from "./run-lock.mjs";
@@ -368,7 +368,7 @@ const canonicalDirectory = resolve(repoRoot, "tests", "e2e");
 for (const spec of batchPlan.specs) {
   const nativeSpecPath = resolve(repoRoot, spec);
   if (!nativeSpecPath.startsWith(`${canonicalDirectory}${sep}`) || !existsSync(nativeSpecPath)) {
-    fail(`Canonical E2E spec not found: '${spec}'.`);
+    fail(`E2E_JOURNEY_NOT_AVAILABLE: '${spec}'.`);
   }
 }
 
@@ -482,28 +482,22 @@ if (localExecution) {
   } catch (error) {
     fail(error instanceof Error ? error.message : "Unable to acquire the shared E2E run lock.");
   }
+  const executionRunId = Date.now().toString(36) + "-" + process.pid.toString(36);
   const lifecycle = await runCapabilityLifecycle({
     preflight: async (stage) => {
-      const report = await evaluatePreflight({
-        capability: capabilities[0],
-        mode,
-        stage,
-        mutatingApproved,
+      const options = { mode, stage, config };
+      const generic = await evaluateGenericPreflight({ ...options, requiresCredentials: !invocation.mockedVisual, runId: executionRunId });
+      const journey = await evaluatePreflight({
+        ...options, capability: capabilities[0], runId: executionRunId, mutatingApproved,
         clientMutationApproved: process.env.E2E_CLIENT_QA_MUTATION_APPROVAL === "true",
         actionsMutationApproved: invocation.actionsQaApproved,
-        rolesMutationApproved: invocation.rolesQaApproved,
-        rolesCleanupRecovery: invocation.rolesCleanupRecovery,
-        resourcesMutationApproved: invocation.resourcesQaApproved,
-        resourcesCleanupRecovery: invocation.resourcesCleanupRecovery,
-        readOnlyVisual: invocation.readOnlyVisual,
-        mockedVisual: invocation.mockedVisual,
-        config,
+        rolesMutationApproved: invocation.rolesQaApproved, rolesCleanupRecovery: invocation.rolesCleanupRecovery,
+        resourcesMutationApproved: invocation.resourcesQaApproved, resourcesCleanupRecovery: invocation.resourcesCleanupRecovery,
+        readOnlyVisual: invocation.readOnlyVisual, mockedVisual: invocation.mockedVisual, requiresCredentials: !invocation.mockedVisual,
       });
-      console.log("[E2E preflight] " + JSON.stringify(report));
-      return {
-        pass: report.status === "PRECHECK_CONFIG_PASS" && !report.authorization.endsWith("_PENDING"),
-        reason: report.status === "PRECHECK_CONFIG_PASS" ? report.authorization : "configuration-preflight-blocked",
-      };
+      const gate = combinePreflightResults(generic, journey);
+      console.log("[E2E preflight] " + JSON.stringify({ generic, journey, gate }));
+      return { pass: gate.pass, reason: gate.reason };
     },
     prepareBuild: async () => {
       const build = spawnSync("cmd.exe", ["/d", "/s", "/c", "npm run e2e:prepare"], {

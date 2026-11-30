@@ -254,7 +254,7 @@ async function assertActionDetail(page: Page, action: Action, description = acti
   await expect(nameInput).toBeEnabled();
   await expect(nameInput).toHaveAttribute("readonly", "");
   await nameInput.selectText();
-  await expect.poll(() => nameInput.evaluate((element) => (element as HTMLInputElement).selectionStart === 0 && (element as HTMLInputElement).selectionEnd === action.name.length)).toBe(true);
+  await expect.poll(() => nameInput.evaluate((element, expectedLength) => (element as HTMLInputElement).selectionStart === 0 && (element as HTMLInputElement).selectionEnd === expectedLength, action.name.length)).toBe(true);
   const descriptionControl = descriptionInput(page);
   const fieldCount = await page.getByTestId("action-description-field").count();
   const controlCount = await descriptionControl.count();

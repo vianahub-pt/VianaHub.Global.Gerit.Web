@@ -181,7 +181,7 @@ async function assertDetailLayout(page: Page, actionName: string) {
   await expect(nameValue).toBeEnabled();
   await expect(nameValue).toHaveAttribute("readonly", "");
   await nameValue.selectText();
-  await expect.poll(() => nameValue.evaluate((element) => (element as HTMLInputElement).selectionStart === 0 && (element as HTMLInputElement).selectionEnd === actionName.length)).toBe(true);
+  await expect.poll(() => nameValue.evaluate((element, expectedLength) => (element as HTMLInputElement).selectionStart === 0 && (element as HTMLInputElement).selectionEnd === expectedLength, actionName.length)).toBe(true);
   await expect(page.getByLabel(labels.name)).toHaveAttribute("readonly", "");
   await expect(page.getByLabel(labels.description)).toBeVisible();
 
@@ -281,8 +281,8 @@ test("Actions CRUD aggregates every step and continues after failures", async ({
       throw new Error("POST /api/gerit/v1/actions final HTTP " + createResponse.status());
     }
     if (typeof body?.id !== "number") throw new Error("Create returned HTTP 201 without a numeric ID.");
-    if (JSON.stringify(createResponse.request().postDataJSON()) !== JSON.stringify({ name: actionName, description })) {
-      throw new Error("Create request payload did not match Name and Description.");
+    if (JSON.stringify(createResponse.request().postDataJSON()) !== JSON.stringify({ name: actionName, description, isActive: true })) {
+      throw new Error("Create request payload did not match Name, Description, and IsActive.");
     }
     return { request: "POST /api/gerit/v1/actions/", httpStatus: createResponse.status(), detail: "ID captured and registered for owned-data cleanup" };
   });
@@ -328,17 +328,22 @@ test("Actions CRUD aggregates every step and continues after failures", async ({
   }
 
   const detailsPath = "/actions/" + actionId + "/";
-  await recordStep(page, testInfo, results, "Create redirect opens Action detail", async () => {
-    await expect(page).toHaveURL(new RegExp("/actions/" + actionId + "/?$"), { timeout: 5_000 });
-    await expect(page.getByTestId("action-details-page-root")).toBeVisible({ timeout: 5_000 });
+  await recordStep(page, testInfo, results, "Create redirects to Actions list", async () => {
+    await expect(page).toHaveURL(/\/actions\/?$/, { timeout: 5_000 });
+    await assertListReady(page);
   });
-  if (!(await page.getByTestId("action-details-page-root").isVisible().catch(() => false))) {
-    await recordStep(page, testInfo, results, "Recovery: open created Action detail", async () => {
-      await recoverTo(page, detailsPath);
-      await expect(page.getByTestId("action-details-page-root")).toBeVisible({ timeout: 5_000 });
-      return "direct detail route used after create redirect failure";
+  if (!(await page.getByTestId("actions-page-root").isVisible().catch(() => false))) {
+    await recordStep(page, testInfo, results, "Recovery: return to Actions list after create", async () => {
+      await recoverTo(page, "/actions/");
+      await assertListReady(page);
+      return "direct list route used after create redirect failure";
     });
   }
+  await recordStep(page, testInfo, results, "Open created Action detail from list", async () => {
+    await searchAction(page, actionName);
+    await actionRow(page, actionName).getByRole("cell", { name: actionName, exact: true }).click({ timeout: 5_000 });
+    await expect(page.getByTestId("action-details-page-root")).toBeVisible({ timeout: 5_000 });
+  });
 
   await recordStep(page, testInfo, results, "Read Name", async () => {
     await expect(page.getByRole("heading", { name: actionName, exact: true })).toBeVisible({ timeout: 5_000 });
@@ -352,7 +357,8 @@ test("Actions CRUD aggregates every step and continues after failures", async ({
   await recordStep(page, testInfo, results, "Detail layout and accessible controls", async () => {
     await assertDetailLayout(page, actionName);
     await expect(page.getByRole("button", { name: labels.back }).first()).toBeVisible();
-    await expect(page.getByRole("button", { name: labels.deactivate })).toBeVisible();
+    await expect(page.getByRole("button", { name: labels.activate })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: labels.deactivate })).toHaveCount(0);
     await expect(page.getByRole("button", { name: labels.delete })).toBeVisible();
     await assertNoRawTranslationKeysOnActionsPage(page);
   });
@@ -395,9 +401,10 @@ test("Actions CRUD aggregates every step and continues after failures", async ({
     await page.getByRole("button", { name: labels.save }).click({ timeout: 5_000 });
     const response = await responsePromise;
     if (response.status() !== 200) throw new Error("PUT final HTTP " + response.status());
-    if (JSON.stringify(response.request().postDataJSON()) !== JSON.stringify({ description: updatedDescription })) {
-      throw new Error("PUT payload contained fields other than Description or did not match the edited value.");
+    if (JSON.stringify(response.request().postDataJSON()) !== JSON.stringify({ description: updatedDescription, isActive: true })) {
+      throw new Error("PUT payload must contain only the edited Description and current IsActive state.");
     }
+    await expect(page).toHaveURL(/\/actions\/?$/, { timeout: 5_000 });
     return { request: "PUT /api/gerit/v1/actions/" + actionId, httpStatus: response.status() };
   });
 
@@ -423,48 +430,11 @@ test("Actions CRUD aggregates every step and continues after failures", async ({
     await expect(page.getByLabel(labels.description)).toHaveValue(updatedDescription, { timeout: 5_000 });
   });
 
-  await recordStep(page, testInfo, results, "Deactivate Action", async () => {
-    const responsePromise = waitForFinalResponse(page, "PATCH", new RegExp("^/api/gerit/v1/actions/" + actionId + "/deactivate/?$"));
-    await page.getByRole("button", { name: labels.deactivate }).click({ timeout: 5_000 });
-    const response = await responsePromise;
-    if (response.status() !== 200) throw new Error("PATCH deactivate final HTTP " + response.status());
-    return { request: "PATCH /api/gerit/v1/actions/" + actionId + "/deactivate", httpStatus: response.status() };
-  });
-  await recordStep(page, testInfo, results, "Confirm Inactive", async () => {
-    await expect(page.getByText(labels.inactive)).toBeVisible({ timeout: 5_000 });
-    await expect(page.getByRole("button", { name: labels.activate })).toBeVisible();
-  });
-  await recordStep(page, testInfo, results, "Inactive state persists after reload", async () => {
-    const detailResponsePromise = waitForFinalResponse(page, "GET", new RegExp("^/api/gerit/v1/actions/" + actionId + "/?$"));
-    await page.reload({ waitUntil: "domcontentloaded" });
-    const response = await detailResponsePromise;
-    if (response.status() !== 200) throw new Error("Reloaded Action detail final HTTP " + response.status());
-    await expect(page.getByText(labels.inactive)).toBeVisible({ timeout: 5_000 });
-    await expect(page.getByRole("button", { name: labels.activate })).toBeVisible();
-    return { request: "GET /api/gerit/v1/actions/" + actionId, httpStatus: response.status() };
-  });
-
-  await recordStep(page, testInfo, results, "Reactivate Action", async () => {
-    const responsePromise = waitForFinalResponse(page, "PATCH", new RegExp("^/api/gerit/v1/actions/" + actionId + "/activate/?$"));
-    await page.getByRole("button", { name: labels.activate }).click({ timeout: 5_000 });
-    const response = await responsePromise;
-    if (response.status() !== 200) throw new Error("PATCH activate final HTTP " + response.status());
-    return { request: "PATCH /api/gerit/v1/actions/" + actionId + "/activate", httpStatus: response.status() };
-  });
-  await recordStep(page, testInfo, results, "Confirm Active", async () => {
+  await recordStep(page, testInfo, results, "Detail keeps lifecycle actions in HubGrid", async () => {
     await expect(page.getByText(labels.active)).toBeVisible({ timeout: 5_000 });
-    await expect(page.getByRole("button", { name: labels.deactivate })).toBeVisible();
+    await expect(page.getByRole("button", { name: labels.activate })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: labels.deactivate })).toHaveCount(0);
   });
-  await recordStep(page, testInfo, results, "Active state persists after reload", async () => {
-    const detailResponsePromise = waitForFinalResponse(page, "GET", new RegExp("^/api/gerit/v1/actions/" + actionId + "/?$"));
-    await page.reload({ waitUntil: "domcontentloaded" });
-    const response = await detailResponsePromise;
-    if (response.status() !== 200) throw new Error("Reloaded Action detail final HTTP " + response.status());
-    await expect(page.getByText(labels.active)).toBeVisible({ timeout: 5_000 });
-    await expect(page.getByRole("button", { name: labels.deactivate })).toBeVisible();
-    return { request: "GET /api/gerit/v1/actions/" + actionId, httpStatus: response.status() };
-  });
-
   await recordStep(page, testInfo, results, "Back to list before delete", async () => {
     await page.getByRole("button", { name: labels.back }).last().click({ timeout: 5_000 });
     await expect(page).toHaveURL(/\/actions\/?$/, { timeout: 5_000 });
@@ -603,7 +573,7 @@ test("Actions grid alternate controls: deactivate, activate, and delete", async 
   await showSummary(testInfo, results);
 });
 
-test("Actions detail alternate controls: deactivate, activate, and delete", async ({ page, createAction, markActionDeleted }, testInfo) => {
+test("Actions detail has no lifecycle controls and retains delete", async ({ page, createAction, markActionDeleted }, testInfo) => {
   test.setTimeout(150_000);
   const results: StepResult[] = [];
   let action: ActionData | null = null;
@@ -613,63 +583,22 @@ test("Actions detail alternate controls: deactivate, activate, and delete", asyn
     return { request: "POST /api/gerit/v1/actions/", httpStatus: 201 };
   });
   if (!action) {
-    for (const step of ["Open detail", "Deactivate through detail", "Activate through detail", "Delete through detail"]) {
+    for (const step of ["Open detail", "Confirm lifecycle controls absent", "Delete through detail"]) {
       recordBlocked(page, results, step, "test-owned Action creation");
     }
     await showSummary(testInfo, results);
     return;
   }
 
-  await recordStep(page, testInfo, results, "Open detail for alternate controls", async () => {
+  await recordStep(page, testInfo, results, "Open detail and verify lifecycle controls are absent", async () => {
     await recoverTo(page, "/actions/" + action!.id + "/");
     await expect(page.getByTestId("action-details-page-root")).toBeVisible();
     await expect(page.getByRole("heading", { name: action!.name, exact: true })).toBeVisible();
-    await expect(page.getByLabel(/^(code|código)$/i)).toHaveCount(0);
-    await assertDetailLayout(page, action!.name);
-    await expect(page.getByRole("button", { name: labels.back }).first()).toBeVisible();
-    await expect(page.getByRole("button", { name: labels.deactivate })).toBeVisible();
+    await expect(page.getByRole("button", { name: labels.activate })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: labels.deactivate })).toHaveCount(0);
     await expect(page.getByRole("button", { name: labels.delete })).toBeVisible();
     await assertNoRawTranslationKeysOnActionsPage(page);
   });
-
-  await recordStep(page, testInfo, results, "Deactivate through detail", async () => {
-    const responsePromise = waitForFinalResponse(page, "PATCH", new RegExp("^/api/gerit/v1/actions/" + action!.id + "/deactivate/?$"));
-    await page.getByRole("button", { name: labels.deactivate }).click({ timeout: 5_000 });
-    const response = await responsePromise;
-    if (response.status() !== 200) throw new Error("Detail deactivate final HTTP " + response.status());
-    await expect(page.getByText(labels.inactive)).toBeVisible();
-    await expect(page.getByRole("button", { name: labels.activate })).toBeVisible();
-    return { request: "PATCH /api/gerit/v1/actions/" + action!.id + "/deactivate", httpStatus: response.status() };
-  });
-  await recordStep(page, testInfo, results, "Detail Inactive state persists after reload", async () => {
-    const detailResponsePromise = waitForFinalResponse(page, "GET", new RegExp("^/api/gerit/v1/actions/" + action!.id + "/?$"));
-    await page.reload({ waitUntil: "domcontentloaded" });
-    const response = await detailResponsePromise;
-    if (response.status() !== 200) throw new Error("Reloaded Action detail final HTTP " + response.status());
-    await expect(page.getByText(labels.inactive)).toBeVisible();
-    await expect(page.getByRole("button", { name: labels.activate })).toBeVisible();
-    return { request: "GET /api/gerit/v1/actions/" + action!.id, httpStatus: response.status() };
-  });
-
-  await recordStep(page, testInfo, results, "Activate through detail", async () => {
-    const responsePromise = waitForFinalResponse(page, "PATCH", new RegExp("^/api/gerit/v1/actions/" + action!.id + "/activate/?$"));
-    await page.getByRole("button", { name: labels.activate }).click({ timeout: 5_000 });
-    const response = await responsePromise;
-    if (response.status() !== 200) throw new Error("Detail activate final HTTP " + response.status());
-    await expect(page.getByText(labels.active)).toBeVisible();
-    await expect(page.getByRole("button", { name: labels.deactivate })).toBeVisible();
-    return { request: "PATCH /api/gerit/v1/actions/" + action!.id + "/activate", httpStatus: response.status() };
-  });
-  await recordStep(page, testInfo, results, "Detail Active state persists after reload", async () => {
-    const detailResponsePromise = waitForFinalResponse(page, "GET", new RegExp("^/api/gerit/v1/actions/" + action!.id + "/?$"));
-    await page.reload({ waitUntil: "domcontentloaded" });
-    const response = await detailResponsePromise;
-    if (response.status() !== 200) throw new Error("Reloaded Action detail final HTTP " + response.status());
-    await expect(page.getByText(labels.active)).toBeVisible();
-    await expect(page.getByRole("button", { name: labels.deactivate })).toBeVisible();
-    return { request: "GET /api/gerit/v1/actions/" + action!.id, httpStatus: response.status() };
-  });
-
   await recordStep(page, testInfo, results, "Open detail Delete confirmation", async () => {
     await page.getByRole("button", { name: labels.delete }).click({ timeout: 5_000 });
     const dialog = page.getByRole("alertdialog");
@@ -739,7 +668,7 @@ test("unknown Action ID returns an error state", async ({ page }, testInfo) => {
     const responsePromise = waitForFinalResponse(page, "GET", new RegExp("^/api/gerit/v1/actions/" + missingId + "/?$"));
     await recoverTo(page, "/actions/" + missingId + "/");
     const response = await responsePromise;
-    if (response.status() !== 404 && response.status() !== 410) throw new Error("Unknown ID final HTTP " + response.status());
+    if (response.status() !== 410) throw new Error("Unknown ID final HTTP " + response.status());
     return { request: "GET /api/gerit/v1/actions/" + missingId, httpStatus: response.status() };
   });
   await recordStep(page, testInfo, results, "Confirm unknown ID error state", async () => {

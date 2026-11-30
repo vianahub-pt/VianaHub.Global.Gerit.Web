@@ -41,6 +41,19 @@ test("Actions retains independent expected QA identity and tenant guards", () =>
   assert.doesNotMatch(actionsJourney, /expected(?:UserId|TenantId)\s*\?\?\s*authenticatedCleanupSession/);
 });
 
+test("Actions validates every mutative entrypoint against the pin and JWT/session identity", () => {
+  assert.match(actionsJourney, /matchesExpectedQaIdentity\(authenticatedIdentity\.userId, authenticatedIdentity\.tenantId, process\.env\.E2E_ACTIONS_QA_EXPECTED_USER_ID, process\.env\.E2E_ACTIONS_QA_EXPECTED_TENANT_ID\)/);
+  assert.match(actionsJourney, /matchesSessionClaimsIdentity\(\{ \.\.\.grantCheck\.identity, configuredEmail: e2eEmail \}\)/);
+  assert.match(actionsJourney, /requiredGrants\.some\(\(grant\) => !grantCheck\.grants\.includes\(grant\)\)/);
+});
+
+test("Resources pins the same authorized QA user and tenant before CRUD and recovery", () => {
+  assert.equal((resourcesJourney.match(/matchesExpectedQaIdentity\(owner\.userId, owner\.tenantId, process\.env\.E2E_RESOURCES_QA_EXPECTED_USER_ID, process\.env\.E2E_RESOURCES_QA_EXPECTED_TENANT_ID\)/g) ?? []).length, 2);
+  assert.match(resourcesJourney, /identityMatches/);
+  assert.match(resourcesJourney, /required\.some\(\(grant\) => !owner!\.grants\.includes\(grant\)\)/);
+  assert.match(resourcesJourney, /\["getby", "getpaged", "delete"\]\.some\(\(grant\) => !owner!\.grants\.includes\(grant\)\)/);
+});
+
 test("all real QA journeys require explicit per-capability approval and a clear cleanup manifest", () => {
   for (const [name, source, approval] of [
     ["Actions", actionsJourney, "E2E_ACTIONS_QA_MUTATION_APPROVAL"],

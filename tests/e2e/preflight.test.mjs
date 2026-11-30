@@ -100,11 +100,29 @@ test("preflight accepts only scoped dirty Client files for local mocked visual v
   assert.equal(result.authorization, "READ_ONLY_AUTHORIZED");
 });
 
-test("preflight blocks Actions because its E2E journey is not implemented", async () => {
-  const result = await evaluatePreflight({ ...valid, capability: "actions", fileExists: (path) => !String(path).endsWith("actions-journey.spec.ts") });
-  assert.equal(result.checks.capabilityAllowed, true);
-  assert.equal(result.checks.canonicalSpec, false);
-  assert.equal(result.status, "PREFLIGHT_BLOCKED");
+test("Actions preflight requires the canonical cleanup journey and both explicit mutation approvals", async () => {
+  const spec = await readFile("tests/e2e/actions-journey.spec.ts", "utf8");
+  const cleanup = await readFile("scripts/e2e/actions-cleanup.mjs", "utf8");
+  const actionsBase = {
+    ...valid,
+    capability: "actions",
+    git: { ...git, branch: "feature/actions-e2e-new-files", worktrees: [git.worktrees[0].replace("feature/equipment-types-crud", "feature/actions-e2e-new-files"), ...git.worktrees.slice(1)] },
+    actionsMutationApproved: false,
+    readText: async (path) => String(path).endsWith("actions-cleanup.mjs") ? cleanup : spec,
+  };
+  const noOptIn = await evaluatePreflight(actionsBase);
+  assert.equal(noOptIn.checks.canonicalSpec, true);
+  assert.equal(noOptIn.checks.cleanupPlan, true);
+  assert.equal(noOptIn.authorization, "MUTATING_AUTHORIZATION_PENDING");
+  const approved = await evaluatePreflight({ ...actionsBase, actionsMutationApproved: true });
+  assert.equal(approved.status, "PRECHECK_CONFIG_PASS");
+  assert.equal(approved.authorization, "MUTATING_AUTHORIZATION_CONFIRMED");
+  assert.equal(approved.checks.actionsIdentityConfigured, true);
+  const missingJourney = await evaluatePreflight({ ...actionsBase, fileExists: (path) => !String(path).endsWith("actions-journey.spec.ts") });
+  assert.equal(missingJourney.checks.canonicalSpec, false);
+  assert.equal(missingJourney.status, "PREFLIGHT_BLOCKED");
+  const unsafeDirtyTree = await evaluatePreflight({ ...actionsBase, actionsMutationApproved: true, git: { ...actionsBase.git, dirty: true, changedFiles: [".env.e2e.local"] } });
+  assert.equal(unsafeDirtyTree.checks.workingTreePreserved, false);
 });
 
 test("EquipmentTypes preflight blocks a persistent cleanup manifest with unresolved records", async () => {

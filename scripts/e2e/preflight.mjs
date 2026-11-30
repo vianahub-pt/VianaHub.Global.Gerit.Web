@@ -9,6 +9,7 @@ import { validateE2EBuild } from "./build-fingerprint.mjs";
 import { CAPABILITIES } from "./capabilities.mjs";
 import { readRolesCleanupManifest } from "./roles-cleanup.mjs";
 import { readResourcesCleanupManifest } from "./resources-cleanup.mjs";
+import { readActionsCleanupManifest } from "./actions-cleanup.mjs";
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(scriptDir, "../..");
@@ -79,6 +80,15 @@ const TEAMS_VISUAL_WORKING_FILES = new Set([
   "tests/e2e/teams-journey.spec.ts",
   "tests/actions/teams-contract.test.mjs",
   "tests/teams/teams-ui-contract.test.mjs",
+]);
+const ACTIONS_WORKING_FILES = new Set([
+  "scripts/e2e/actions-cleanup.d.mts",
+  "scripts/e2e/actions-cleanup.mjs",
+  "scripts/e2e/preflight.mjs",
+  "scripts/e2e/run-capability.mjs",
+  "scripts/e2e/select-capabilities.mjs",
+  "tests/e2e/actions-journey.spec.ts",
+  "tests/e2e/preflight.test.mjs",
 ]);
 const RESOURCES_WORKING_FILES = new Set([
   "app/(workspace)/resources/[resourceId]/page.tsx",
@@ -191,6 +201,8 @@ export async function evaluatePreflight({
   stage = "execution",
   mutatingApproved = false,
   clientMutationApproved = false,
+  actionsMutationApproved = false,
+  actionsCleanupRecovery = false,
   rolesMutationApproved = false,
   rolesCleanupRecovery = false,
   resourcesMutationApproved = false,
@@ -208,6 +220,7 @@ export async function evaluatePreflight({
   },
   fileExists = existsSync,
   readText = (file) => readFile(file, "utf8"),
+  readActionsCleanupState = readActionsCleanupManifest,
   readRolesCleanupState = readRolesCleanupManifest,
   readResourcesCleanupState = readResourcesCleanupManifest,
 } = {}) {
@@ -226,6 +239,7 @@ export async function evaluatePreflight({
   });
   checks.activeWorktreeRegistered = activeWorktree;
   checks.headShaValid = /^[0-9a-f]{40}$/i.test(git.headSha || "");
+  checks.actionsIdentityConfigured = capability !== "actions" || mode !== "mutating" || (typeof config.E2E_USER_EMAIL === "string" && config.E2E_USER_EMAIL.trim().length > 0);
   checks.rolesIdentityConfigured = capability !== "roles" || mode !== "mutating" || (typeof config.E2E_USER_EMAIL === "string" && config.E2E_USER_EMAIL.trim().length > 0);
   checks.resourcesIdentityConfigured = capability !== "resources" || mode !== "mutating" || (typeof config.E2E_USER_EMAIL === "string" && config.E2E_USER_EMAIL.trim().length > 0);
   const normalizedChangedFiles = Array.isArray(git.changedFiles)
@@ -235,9 +249,11 @@ export async function evaluatePreflight({
     normalizedChangedFiles.every((file) => CLIENT_E2E_WORKING_FILES.has(file));
   const scopedTeamsVisualChanges = capability === "teams" && mode === "read-only" && mockedVisual && normalizedChangedFiles.length > 0 &&
     normalizedChangedFiles.every((file) => TEAMS_VISUAL_WORKING_FILES.has(file));
+  const scopedActionsMutationChanges = capability === "actions" && mode === "mutating" && normalizedChangedFiles.length > 0 &&
+    normalizedChangedFiles.every((file) => ACTIONS_WORKING_FILES.has(file));
   const scopedResourcesMutationChanges = capability === "resources" && mode === "mutating" && normalizedChangedFiles.length > 0 &&
     normalizedChangedFiles.every((file) => RESOURCES_WORKING_FILES.has(file));
-  checks.workingTreePreserved = !git.dirty || scopedClientVisualChanges || scopedTeamsVisualChanges || scopedResourcesMutationChanges;
+  checks.workingTreePreserved = !git.dirty || scopedClientVisualChanges || scopedTeamsVisualChanges || scopedActionsMutationChanges || scopedResourcesMutationChanges;
   const equipmentTypesManifestPath = resolve(repoRoot, ".e2e-debug/equipment-types-journey/cleanup-manifest.json");
   if (capability === "equipment-types" && mode === "mutating" && fileExists(equipmentTypesManifestPath)) {
     try {
@@ -257,6 +273,17 @@ export async function evaluatePreflight({
   } else {
     checks.rolesCleanupManifestClear = true;
     checks.rolesCleanupManifestRecoverable = !rolesCleanupRecovery;
+  }
+  const actionsManifestPath = resolve(repoRoot, ".e2e-debug/actions-journey/cleanup-manifest.json");
+  if (capability === "actions" && mode === "mutating" && fileExists(actionsManifestPath)) {
+    const manifestState = await readActionsCleanupState(actionsManifestPath);
+    checks.actionsCleanupManifestClear = actionsCleanupRecovery || manifestState.status === "clear";
+    checks.actionsCleanupManifestRecoverable = actionsCleanupRecovery
+      ? manifestState.status === "pending" && Boolean(manifestState.manifest?.records.some((record) => record.status === "pending"))
+      : true;
+  } else {
+    checks.actionsCleanupManifestClear = true;
+    checks.actionsCleanupManifestRecoverable = !actionsCleanupRecovery;
   }
   const resourcesManifestPath = resolve(repoRoot, ".e2e-debug/resources-journey/cleanup-manifest.json");
   if (capability === "resources" && mode === "mutating" && fileExists(resourcesManifestPath)) {
@@ -286,6 +313,15 @@ export async function evaluatePreflight({
     checks.cleanupPlan = checks.readOnlyMutationGuard;
   } else if (mockedVisual && capability === "teams" && checks.canonicalSpec) {
     checks.cleanupPlan = hasTeamsMockedVisualPlan(await readText(spec));
+  } else if (capability === "actions" && mode === "mutating" && checks.canonicalSpec) {
+    const text = await readText(spec);
+    const cleanupPath = resolve(scriptDir, "actions-cleanup.mjs");
+    const cleanupText = fileExists(cleanupPath) ? await readText(cleanupPath) : "";
+    checks.cleanupPlan = text.includes("beginActionsCreate") && text.includes("registerOwnedAction") &&
+      text.includes("cleanupOwnedActions") && text.includes("finally") &&
+      cleanupText.includes("deleteAttempted") && cleanupText.includes("followUpReadHttp") &&
+      cleanupText.includes("createdBy") && cleanupText.includes("reconcileActionsCreate") &&
+      cleanupText.includes("reconcileActionsConflict");
   } else if (capability === "roles" && mode === "mutating" && checks.canonicalSpec) {
     const text = await readText(spec);
     const cleanupPath = resolve(scriptDir, "roles-cleanup.mjs");
@@ -313,7 +349,7 @@ export async function evaluatePreflight({
   const authorization = mode === "read-only"
     ? (policy.readOnlySmokeAuthorized ? "READ_ONLY_AUTHORIZED" : "MUTATING_AUTHORIZATION_PENDING")
     : (mutatingApproved && policy.mutatingApprovalRequiredPerRun &&
-      ((capability === "equipment-types" && checks.equipmentTypesCleanupManifestClear) || (capability === "clients" && clientMutationApproved) || (capability === "roles" && rolesMutationApproved && checks.rolesIdentityConfigured && (rolesCleanupRecovery ? checks.rolesCleanupManifestRecoverable : checks.rolesCleanupManifestClear)) || (capability === "resources" && resourcesMutationApproved && checks.resourcesIdentityConfigured && (resourcesCleanupRecovery ? checks.resourcesCleanupManifestRecoverable : checks.resourcesCleanupManifestClear)))
+      ((capability === "equipment-types" && checks.equipmentTypesCleanupManifestClear) || (capability === "actions" && actionsMutationApproved && checks.actionsIdentityConfigured && (actionsCleanupRecovery ? checks.actionsCleanupManifestRecoverable : checks.actionsCleanupManifestClear)) || (capability === "clients" && clientMutationApproved) || (capability === "roles" && rolesMutationApproved && checks.rolesIdentityConfigured && (rolesCleanupRecovery ? checks.rolesCleanupManifestRecoverable : checks.rolesCleanupManifestClear)) || (capability === "resources" && resourcesMutationApproved && checks.resourcesIdentityConfigured && (resourcesCleanupRecovery ? checks.resourcesCleanupManifestRecoverable : checks.resourcesCleanupManifestClear)))
       ? "MUTATING_AUTHORIZATION_CONFIRMED"
       : "MUTATING_AUTHORIZATION_PENDING");
   return {
@@ -334,11 +370,13 @@ export async function evaluatePreflight({
 }
 
 function parseArgs(args) {
-  const result = { capability: "", mode: "mutating", stage: "execution", mutatingApproved: false, rolesMutationApproved: false, rolesCleanupRecovery: false, resourcesMutationApproved: false, resourcesCleanupRecovery: false, readOnlyVisual: false };
+  const result = { capability: "", mode: "mutating", stage: "execution", mutatingApproved: false, actionsMutationApproved: false, actionsCleanupRecovery: false, rolesMutationApproved: false, rolesCleanupRecovery: false, resourcesMutationApproved: false, resourcesCleanupRecovery: false, readOnlyVisual: false };
   for (let i = 0; i < args.length; i += 1) {
     if (args[i] === "--mode") result.mode = args[++i] || "";
     else if (args[i] === "--stage") result.stage = args[++i] || "";
     else if (args[i] === "--mutating-approved") result.mutatingApproved = true;
+    else if (args[i] === "--actions-qa-approved") result.actionsMutationApproved = true;
+    else if (args[i] === "--actions-cleanup-recovery") result.actionsCleanupRecovery = true;
     else if (args[i] === "--roles-qa-approved") result.rolesMutationApproved = true;
     else if (args[i] === "--roles-cleanup-recovery") result.rolesCleanupRecovery = true;
     else if (args[i] === "--resources-qa-approved") result.resourcesMutationApproved = true;
@@ -350,6 +388,8 @@ function parseArgs(args) {
   }
   if (!["read-only", "mutating"].includes(result.mode)) throw new Error("Mode must be read-only or mutating.");
   if (!["prepare", "execution"].includes(result.stage)) throw new Error("Stage must be prepare or execution.");
+  if (result.actionsMutationApproved && (result.capability !== "actions" || result.mode !== "mutating" || !result.mutatingApproved)) throw new Error("Actions QA approval requires Actions mutating mode and --mutating-approved.");
+  if (result.actionsCleanupRecovery && (!result.actionsMutationApproved || result.capability !== "actions" || result.mode !== "mutating")) throw new Error("Actions cleanup recovery requires Actions mutation approvals and mutating mode.");
   if (result.rolesMutationApproved && (result.capability !== "roles" || result.mode !== "mutating" || !result.mutatingApproved)) throw new Error("Roles QA approval requires Roles mutating mode and --mutating-approved.");
   if (result.rolesCleanupRecovery && (!result.rolesMutationApproved || result.capability !== "roles" || result.mode !== "mutating")) throw new Error("Roles cleanup recovery requires Roles mutation approvals and mutating mode.");
   if (result.resourcesMutationApproved && (result.capability !== "resources" || result.mode !== "mutating" || !result.mutatingApproved)) throw new Error("Resources QA approval requires Resources mutating mode and --mutating-approved.");
@@ -501,13 +541,24 @@ async function selfTest() {
   assert.equal(readOnly.authorization, "READ_ONLY_AUTHORIZED");
   const missingCleanup = await evaluatePreflight({ ...common, readText: async () => "randomUUID" });
   assert.equal(missingCleanup.checks.cleanupPlan, false);
-  const actionsWithoutJourney = await evaluatePreflight({
-    ...common,
-    capability: "actions",
-    fileExists: (path) => !String(path).endsWith("actions-journey.spec.ts"),
-  });
-  assert.equal(actionsWithoutJourney.checks.canonicalSpec, false);
-  assert.equal(actionsWithoutJourney.status, "PREFLIGHT_BLOCKED");
+  const actionsSpec = await readFile(resolve(repoRoot, "tests/e2e/actions-journey.spec.ts"), "utf8");
+  const actionsCleanup = await readFile(resolve(scriptDir, "actions-cleanup.mjs"), "utf8");
+  const actionsBase = { ...common, capability: "actions", git: gitWithBranch("feature/actions-e2e-new-files"), stage: "prepare", fileExists: (path) => !path.endsWith("cleanup-manifest.json"), readText: async (path) => path.endsWith("actions-cleanup.mjs") ? actionsCleanup : actionsSpec, readActionsCleanupState: async () => ({ status: "clear", manifest: { records: [] } }) };
+  const actionsNoOptIn = await evaluatePreflight(actionsBase);
+  assert.equal(actionsNoOptIn.checks.canonicalSpec, true);
+  assert.equal(actionsNoOptIn.checks.cleanupPlan, true);
+  assert.equal(actionsNoOptIn.authorization, "MUTATING_AUTHORIZATION_PENDING");
+  const actionsApproved = await evaluatePreflight({ ...actionsBase, actionsMutationApproved: true });
+  assert.equal(actionsApproved.status, "PRECHECK_CONFIG_PASS");
+  assert.equal(actionsApproved.authorization, "MUTATING_AUTHORIZATION_CONFIRMED");
+  const actionsRecovery = await evaluatePreflight({ ...actionsBase, actionsMutationApproved: true, actionsCleanupRecovery: true, fileExists: (path) => path.endsWith("cleanup-manifest.json"), readActionsCleanupState: async () => ({ status: "pending", manifest: { records: [{ status: "pending" }] } }) });
+  assert.equal(actionsRecovery.authorization, "MUTATING_AUTHORIZATION_CONFIRMED");
+  const actionsRecoveryWithoutManifest = await evaluatePreflight({ ...actionsBase, actionsMutationApproved: true, actionsCleanupRecovery: true });
+  assert.equal(actionsRecoveryWithoutManifest.authorization, "MUTATING_AUTHORIZATION_PENDING");
+  const actionsScopedDirtyTree = await evaluatePreflight({ ...actionsBase, actionsMutationApproved: true, git: { ...gitWithBranch("feature/actions-e2e-new-files"), dirty: true, changedFiles: ["tests/e2e/actions-journey.spec.ts", "scripts/e2e/actions-cleanup.mjs"] } });
+  assert.equal(actionsScopedDirtyTree.checks.workingTreePreserved, true);
+  const actionsUnrelatedDirtyTree = await evaluatePreflight({ ...actionsBase, actionsMutationApproved: true, git: { ...gitWithBranch("feature/actions-e2e-new-files"), dirty: true, changedFiles: ["AGENTS.md"] } });
+  assert.equal(actionsUnrelatedDirtyTree.checks.workingTreePreserved, false);
   const authenticationReadOnly = await evaluatePreflight({
     ...common,
     capability: "authentication",
@@ -564,6 +615,11 @@ async function selfTest() {
   assert.throws(() => parseArgs(["roles", "--mutating-approved", "--resources-qa-approved"]), /Resources mutating mode/);
   assert.equal(parseArgs(["roles", "--mutating-approved", "--roles-qa-approved"]).rolesMutationApproved, true);
   assert.throws(() => parseArgs(["roles", "--mutating-approved", "--roles-cleanup-recovery"]), /requires Roles mutation approvals/);
+  assert.equal(parseArgs(["actions", "--mutating-approved", "--actions-qa-approved"]).actionsMutationApproved, true);
+  assert.equal(parseArgs(["actions", "--mutating-approved", "--actions-qa-approved", "--actions-cleanup-recovery"]).actionsCleanupRecovery, true);
+  assert.throws(() => parseArgs(["actions", "--actions-qa-approved"]), /--mutating-approved/);
+  assert.throws(() => parseArgs(["roles", "--mutating-approved", "--actions-qa-approved"]), /Actions QA approval/);
+  assert.throws(() => parseArgs(["actions", "--mutating-approved", "--actions-cleanup-recovery"]), /requires Actions mutation approvals/);
   console.log("E2E preflight self-tests passed.");
 }
 
@@ -577,6 +633,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
       const result = await evaluatePreflight({
         ...args,
         clientMutationApproved: process.env.E2E_CLIENT_QA_MUTATION_APPROVAL === "true",
+        actionsMutationApproved: args.capability === "actions" && process.argv.includes("--actions-qa-approved"),
+        actionsCleanupRecovery: args.actionsCleanupRecovery,
         rolesMutationApproved: args.capability === "roles" && process.argv.includes("--roles-qa-approved"),
         rolesCleanupRecovery: args.rolesCleanupRecovery,
         resourcesMutationApproved: args.capability === "resources" && process.argv.includes("--resources-qa-approved"),

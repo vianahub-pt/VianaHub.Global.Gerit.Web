@@ -50,7 +50,7 @@ Respostas: Actions é global; CreatedBy e ModifiedBy são IDs de utilizador para
 
 **E2E:** actions-journey.spec.ts lê gerit.auth.session.v1, compara userId/tenantId/email com claims sub/tenant_id, e valida roles/grants. A jornada completa também exige E2E_ACTIONS_QA_EXPECTED_USER_ID e E2E_ACTIONS_QA_EXPECTED_TENANT_ID antes de mutar. O manifest de cleanup guarda identidade, tenant, executionId, nome sintético, ID e respostas HTTP, para renovar sessão, restringir ownership e reconciliar; não muda o DTO de Action.
 
-Comparar sessão e claims prova consistência interna, não que se trata do principal QA aprovado. Comparar com IDs esperados é pinning independente do alvo mutativo, não redundância demonstrada. Não remover. Se houver leitura repetida no preflight e spec, pode-se centralizar a implementação, preservando a comparação com o alvo aprovado.
+Comparar sessão e claims prova consistência interna, não que se trata do principal QA aprovado. Comparar com IDs esperados é pinning independente do alvo mutativo, não redundância demonstrada. Não remover. Nesta auditoria não foi comprovada nenhuma validação de segurança redundante; possíveis repetições entre preflight e spec precisam ser comparadas pela garantia que cada uma fornece. Se houver leitura repetida no preflight e spec, pode-se centralizar a implementação, preservando a comparação com o alvo aprovado.
 
 ## 4. Contrato API
 
@@ -118,7 +118,7 @@ Classificação por inspeção; nenhum teste abaixo foi executado nesta alteraç
 - actions-journey.spec.ts: smoke focado e jornada mutativa canónica; contrato geral alinhado, com closure defect.
 - actions-form-mocked-journey.spec.ts: form, grants e PATCH independente do grid com mocks; não prova persistência.
 - actions-cleanup.test.mjs: manifest pendente, bloqueio de novas criações, ownership, fresh session, uma tentativa DELETE e GET 410; mockado.
-- actions.spec.ts: cobertura legada de grid/detalhe/ID inexistente; não é spec canónica no mapeamento Actions atual, embora possa ser incluída pela regra específica de breadcrumb. Rever assertions antigas antes de a selecionar.
+- actions.spec.ts: cobertura legada de grid/detalhe/ID inexistente; não é spec canónica no mapeamento Actions atual, embora possa ser incluída pela regra específica de breadcrumb. Está incorreta para o contrato atual onde espera POST sem isActive, navegação após create para o detalhe, botões Activate/Deactivate no detalhe e PUT só com Description. O contrato atual envia isActive em POST e PUT, retorna à lista e mantém lifecycle independente no HubGrid. Corrigir estas expectativas preservando a cobertura dos PATCH do grid e dos estados.
 - API: tests/VianaHub.Global.Gerit.Tests/Actions/{ActionHttpIntegrationTests,ActionSqlIntegrationTests,ActionReadinessUnitTests}.cs; encontrados, não executados nesta entrega.
 
 ## 8. Plano de E2E real — não executado

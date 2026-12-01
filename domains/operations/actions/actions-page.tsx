@@ -227,8 +227,7 @@ export function ActionsPage() {
             {gridToolbar}
           </div>
         </div>
-        <HubGrid
-          title={t("actions.title")} subtitle={t("actions.subtitle")} columns={columns} items={actions}
+        <HubGrid columns={columns} items={actions}
           renderRowCells={(action) => [action.name]} renderStatus={renderStatus}
           statusColumnLabel={t("actions.table.status")} renderActions={renderActions}
           actionsColumnLabel={t("actions.table.actions")} rowDensity={rowDensity} densityOptions={densityOptions}

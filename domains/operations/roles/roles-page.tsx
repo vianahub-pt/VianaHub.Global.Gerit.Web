@@ -207,8 +207,7 @@ export function RolesPage() {
           </div>
         </div>
         {!loading && !access.getPaged ? <section role="alert" className="rounded-sm border border-destructive/40 bg-card p-6 text-sm text-destructive">{t("roles.errors.permissionDenied")}</section> : null}
-        {access.getPaged ? <HubGrid
-          title={t("roles.title")} subtitle={t("roles.subtitle")} columns={columns} items={roles}
+        {access.getPaged ? <HubGrid columns={columns} items={roles}
           renderRowCells={(role) => [role.name]} renderStatus={renderStatus} statusColumnLabel={t("roles.table.status")}
           renderActions={renderActions} actionsColumnLabel={t("roles.table.actions")} rowDensity={rowDensity}
           densityOptions={densityOptions} onDensityChange={setRowDensity} sortBy="Name" sortDirection={sortDirection}

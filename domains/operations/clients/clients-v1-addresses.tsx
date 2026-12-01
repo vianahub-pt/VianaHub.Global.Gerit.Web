@@ -291,7 +291,7 @@ export function ClientAddressesPanel({ clientId, active = true }: { clientId: nu
       </form>
     </section> : null}
     {!canCreate && !canUpdate && bulkUploadControl ? <div className="flex flex-wrap items-center justify-end gap-2">{bulkUploadControl}</div> : null}
-    {canRead ? <HubGrid title={t("clients.addresses.title")} subtitle={t("clients.addresses.subtitle")} columns={columns} items={items.items}
+    {canRead ? <HubGrid columns={columns} items={items.items}
       renderRowCells={(address) => [address.street ?? "—", address.countryCode ?? "—", address.addressTypeName ?? "—"]}
       renderStatus={(address) => <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${address.isActive ? "bg-success-soft text-success-soft-foreground" : "bg-muted text-muted-foreground"}`}>{t(address.isActive ? "clients.status.active" : "clients.status.inactive")}</span>}
       statusColumnLabel={t("clients.table.status")} renderActions={renderActions} actionsColumnLabel={t("clients.addresses.table.actions")}

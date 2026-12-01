@@ -529,8 +529,6 @@ export function ClientsPage() {
           </div>
 
           <HubGrid
-            title={t("clients.title")}
-            subtitle={t("clients.subtitle")}
             columns={clientColumns}
             items={clients}
             renderRowCells={clientRowCells}

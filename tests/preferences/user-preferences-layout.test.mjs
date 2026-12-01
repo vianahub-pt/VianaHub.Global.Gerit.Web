@@ -7,15 +7,15 @@ const client = readFileSync("domains/operations/clients/clients-v1.tsx", "utf8")
 
 test("Preferences uses the Client content margins, header, tabs spacing, and surface tokens", () => {
   const clientContent = "gerit-calendar-scrollbar flex min-h-0 flex-1 flex-col overflow-auto bg-background px-4 py-4 sm:px-6";
-  const clientHeader = "mb-6 flex flex-col gap-4 rounded-sm border border-border/80 bg-card px-6 py-5 shadow-[0_10px_30px_rgba(0,0,0,0.08)] sm:flex-row sm:items-center sm:justify-between";
-  const clientSurface = "rounded-sm border border-border/80 bg-surface p-6 shadow-[0_10px_30px_rgba(0,0,0,0.08)]";
+  const clientHeader = "mb-6 flex flex-col gap-4 rounded-sm border border-border/80 bg-card px-6 py-5 shadow-lg sm:flex-row sm:items-center sm:justify-between";
+  const clientSurface = "rounded-sm border border-border/80 bg-surface p-6 shadow-lg";
 
   assert.ok(client.includes(clientContent));
   assert.ok(preferences.includes(clientContent));
   assert.ok(client.includes(clientHeader));
   assert.ok(preferences.includes(clientHeader));
   assert.ok(client.includes(clientSurface));
-  assert.equal((preferences.match(/rounded-sm border border-border\/80 bg-surface p-6 shadow-\[0_10px_30px_rgba\(0,0,0,0\.08\)\]/g) ?? []).length, 4);
+  assert.equal((preferences.match(/rounded-sm border border-border\/80 bg-surface p-6 shadow-lg/g) ?? []).length, 4);
   assert.match(preferences, /<HubTabs[\s\S]*?renderPanel=\{false\}\s*\/>/);
   assert.doesNotMatch(preferences, /renderPanel=\{false\}\s+className=/);
   assert.doesNotMatch(preferences, /rounded-\[(?:1\.|2\.|3\.)/);

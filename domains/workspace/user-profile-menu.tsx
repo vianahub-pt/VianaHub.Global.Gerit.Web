@@ -111,7 +111,7 @@ export function UserProfileMenu({
       <button
         type="button"
         onClick={handleToggleMenu}
-        className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-sm font-bold text-primary-foreground shadow-[0_0_0_1px_rgba(4,17,24,0.1)] transition-transform hover:scale-[1.03]"
+        className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-sm font-bold text-primary-foreground ring-1 ring-border transition-transform hover:scale-[1.03]"
         aria-expanded={isOpen}
         aria-label={openMenuLabel}
       >
@@ -119,7 +119,7 @@ export function UserProfileMenu({
       </button>
 
       {isOpen ? (
-        <div className="gerit-animate-enter absolute right-0 top-12 z-30 w-[19rem] overflow-hidden rounded-[1.75rem] border border-border bg-card shadow-[0_28px_54px_rgba(0,0,0,0.12)] dark:border-border dark:bg-card dark:shadow-[0_30px_60px_rgba(0,0,0,0.45)]">
+        <div className="gerit-animate-enter absolute right-0 top-12 z-30 w-[19rem] overflow-hidden rounded-[1.75rem] border border-border bg-card shadow-xl dark:border-border dark:bg-card dark:shadow-2xl">
           <div className="flex justify-end px-4 pt-4">
             <div className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-primary text-xs font-bold text-primary-foreground">
               {initials}

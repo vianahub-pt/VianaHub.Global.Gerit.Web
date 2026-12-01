@@ -15,6 +15,7 @@ const arbitraryColor = new RegExp(
   `(?:^|[\\s\\"'\x60=:])((?:${utilityPrefixes})-\\[(?:#[\\da-fA-F]{3,8}|(?:rgb|rgba|hsl|hsla|hwb|lab|lch|oklab|oklch|color)\\([^\\]]+\\)|(?:white|black|transparent))\\])`,
   "g",
 );
+const arbitraryEmbeddedColor = new RegExp(`(?:^|[\\s\"'=:])((?:${utilityPrefixes})-\\[[^\\]]*(?:#[\\da-fA-F]{3,8}\\b|(?:rgb|rgba|hsl|hsla|hwb|lab|lch|oklab|oklch|color)\\(\\s*(?!var\\s*\\()[^\\]]+\\))[^\\]]*\\])`, "g");
 const literalColor = /#[\da-fA-F]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\s*\([^)]*\)/gi;
 const cssNamedColors = [
   "aliceblue", "antiquewhite", "aqua", "aquamarine", "azure", "beige", "bisque", "black", "blanchedalmond", "blue", "blueviolet", "brown", "burlywood", "cadetblue", "chartreuse", "chocolate", "coral", "cornflowerblue", "cornsilk", "crimson", "cyan", "darkblue", "darkcyan", "darkgoldenrod", "darkgray", "darkgrey", "darkgreen", "darkkhaki", "darkmagenta", "darkolivegreen", "darkorange", "darkorchid", "darkred", "darksalmon", "darkseagreen", "darkslateblue", "darkslategray", "darkslategrey", "darkturquoise", "darkviolet", "deeppink", "deepskyblue", "dimgray", "dimgrey", "dodgerblue", "firebrick", "floralwhite", "forestgreen", "fuchsia", "gainsboro", "ghostwhite", "gold", "goldenrod", "gray", "green", "greenyellow", "grey", "honeydew", "hotpink", "indianred", "indigo", "ivory", "khaki", "lavender", "lavenderblush", "lawngreen", "lemonchiffon", "lightblue", "lightcoral", "lightcyan", "lightgoldenrodyellow", "lightgray", "lightgrey", "lightgreen", "lightpink", "lightsalmon", "lightseagreen", "lightskyblue", "lightslategray", "lightslategrey", "lightsteelblue", "lightyellow", "lime", "limegreen", "linen", "magenta", "maroon", "mediumaquamarine", "mediumblue", "mediumorchid", "mediumpurple", "mediumseagreen", "mediumslateblue", "mediumspringgreen", "mediumturquoise", "mediumvioletred", "midnightblue", "mintcream", "mistyrose", "moccasin", "navajowhite", "navy", "oldlace", "olive", "olivedrab", "orange", "orangered", "orchid", "palegoldenrod", "palegreen", "paleturquoise", "palevioletred", "papayawhip", "peachpuff", "peru", "pink", "plum", "powderblue", "purple", "rebeccapurple", "red", "rosybrown", "royalblue", "saddlebrown", "salmon", "sandybrown", "seagreen", "seashell", "sienna", "silver", "skyblue", "slateblue", "slategray", "slategrey", "snow", "springgreen", "steelblue", "tan", "teal", "thistle", "tomato", "turquoise", "violet", "wheat", "white", "whitesmoke", "yellow", "yellowgreen",
@@ -76,6 +77,13 @@ export function scanText(source, relativePath) {
   for (const match of clean.matchAll(arbitraryColor)) {
     const value = match[1];
     const index = match.index + match[0].indexOf(value);
+    occupied.push([index, index + value.length]);
+    add(index, value, "arbitrary-tailwind-color");
+  }
+  for (const match of clean.matchAll(arbitraryEmbeddedColor)) {
+    const value = match[1];
+    const index = match.index + match[0].indexOf(value);
+    if (occupied.some(([start, end]) => index >= start && index < end)) continue;
     occupied.push([index, index + value.length]);
     add(index, value, "arbitrary-tailwind-color");
   }

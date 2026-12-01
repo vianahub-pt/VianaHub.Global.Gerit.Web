@@ -175,7 +175,7 @@ export function UserPreferencesPage() {
 
   return (
       <div data-testid="user-preferences-page-root" className="gerit-calendar-scrollbar flex min-h-0 flex-1 flex-col overflow-auto bg-background px-4 py-4 sm:px-6">
-        <header data-testid="preferences-page-header" className="mb-6 flex flex-col gap-4 rounded-sm border border-border/80 bg-card px-6 py-5 shadow-[0_10px_30px_rgba(0,0,0,0.08)] sm:flex-row sm:items-center sm:justify-between">
+        <header data-testid="preferences-page-header" className="mb-6 flex flex-col gap-4 rounded-sm border border-border/80 bg-card px-6 py-5 shadow-lg sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h1 className="text-2xl font-semibold text-foreground sm:text-3xl">
                 {t("preferences.title")}
@@ -205,14 +205,14 @@ export function UserPreferencesPage() {
           <div className="flex min-h-0 flex-1 items-center justify-center p-6">
             <div
               role="alert"
-              className="rounded-sm border border-destructive/40 bg-card p-6 text-sm text-destructive shadow-[0_10px_30px_rgba(0,0,0,0.08)]"
+              className="rounded-sm border border-destructive/40 bg-card p-6 text-sm text-destructive shadow-lg"
             >
               {preferences.loadError}
             </div>
           </div>
         ) : isHydrating || !preferences.isHydrated || !session ? (
           <div className="flex min-h-0 flex-1 items-center justify-center p-6">
-            <div className="rounded-sm border border-border/80 bg-card p-6 text-sm text-muted-foreground shadow-[0_10px_30px_rgba(0,0,0,0.08)]">
+            <div className="rounded-sm border border-border/80 bg-card p-6 text-sm text-muted-foreground shadow-lg">
               {t("preferences.loading")}
             </div>
           </div>
@@ -232,7 +232,7 @@ export function UserPreferencesPage() {
 
             <div id="preferences-tab-panel" role="tabpanel" aria-labelledby={`preferences-tabs-tab-${preferences.state.activeTab}`} tabIndex={0} className="space-y-6">
               {preferences.saveStatus === "error" && preferences.saveError ? (
-                <div className="rounded-sm border border-destructive/40 bg-card p-4 text-sm text-destructive shadow-[0_10px_30px_rgba(0,0,0,0.08)]">
+                <div className="rounded-sm border border-destructive/40 bg-card p-4 text-sm text-destructive shadow-lg">
                   {preferences.saveError}
                 </div>
               ) : null}
@@ -240,7 +240,7 @@ export function UserPreferencesPage() {
               {preferences.state.activeTab === "general" ? (
                 <div className="grid items-start gap-6 xl:grid-cols-2">
                   <div className="space-y-6">
-                    <section data-testid="preferences-theme-card" className="rounded-sm border border-border/80 bg-surface p-6 shadow-[0_10px_30px_rgba(0,0,0,0.08)]">
+                    <section data-testid="preferences-theme-card" className="rounded-sm border border-border/80 bg-surface p-6 shadow-lg">
                     <div className="flex items-start gap-3">
                       <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-sm bg-primary/10 text-primary">
                         <Palette className="h-5 w-5" aria-hidden="true" />
@@ -333,7 +333,7 @@ export function UserPreferencesPage() {
 
                     </section>
 
-                    <section data-testid="preferences-language-card" className="rounded-sm border border-border/80 bg-surface p-6 shadow-[0_10px_30px_rgba(0,0,0,0.08)]">
+                    <section data-testid="preferences-language-card" className="rounded-sm border border-border/80 bg-surface p-6 shadow-lg">
                       <div className="flex items-start gap-3">
                         <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-sm bg-primary/10 text-primary">
                           <Globe2 className="h-5 w-5" aria-hidden="true" />
@@ -379,7 +379,7 @@ export function UserPreferencesPage() {
                     </section>
                   </div>
 
-                  <section data-testid="preferences-schedule-card" className="rounded-sm border border-border/80 bg-surface p-6 shadow-[0_10px_30px_rgba(0,0,0,0.08)]">
+                  <section data-testid="preferences-schedule-card" className="rounded-sm border border-border/80 bg-surface p-6 shadow-lg">
                     <div className="flex items-start gap-3">
                       <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-sm bg-primary/10 text-primary">
                         <Clock3 className="h-5 w-5" aria-hidden="true" />
@@ -448,7 +448,7 @@ export function UserPreferencesPage() {
                   </section>
                 </div>
               ) : (
-                <section data-testid="preferences-notifications-card" className="rounded-sm border border-border/80 bg-surface p-6 shadow-[0_10px_30px_rgba(0,0,0,0.08)]">
+                <section data-testid="preferences-notifications-card" className="rounded-sm border border-border/80 bg-surface p-6 shadow-lg">
                   <div className="flex items-start gap-3">
                     <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-sm bg-primary/10 text-primary">
                       <BellRing className="h-5 w-5" aria-hidden="true" />

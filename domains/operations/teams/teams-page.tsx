@@ -172,7 +172,7 @@ export function TeamsPage() {
   }, [bulkUploading, canBulkUpload, fetchWithAuth, loadTeams, t, toast]);
 
   const renderStatus = useCallback((team: TeamRecord) => (
-    <span className={clsx("inline-flex rounded-full px-2.5 py-1 text-xs font-semibold", team.isActive ? "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200" : "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200")}>
+    <span className={clsx("inline-flex rounded-full px-2.5 py-1 text-xs font-semibold", team.isActive ? "bg-success-soft text-success-soft-foreground" : "bg-destructive-soft text-destructive-soft-foreground")}>
       {team.isActive ? t("teams.status.active") : t("teams.status.inactive")}
     </span>
   ), [t]);
@@ -180,8 +180,8 @@ export function TeamsPage() {
   const renderActions = useCallback((team: TeamRecord) => (
     <div className="flex items-center justify-end gap-2">
       {canGetBy && canUpdate && <button type="button" disabled={teamBusyId === team.id} onClick={(event) => { event.stopPropagation(); router.push(`/teams/${team.id}/`); }} className="inline-flex h-8 w-8 items-center justify-center text-foreground hover:text-primary disabled:opacity-50" title={t("teams.actions.edit")} aria-label={t("teams.actions.edit")}><SquarePen className="h-4 w-4" aria-hidden="true" /></button>}
-      {(team.isActive ? canDeactivate : canActivate) && <button type="button" disabled={teamBusyId === team.id} onClick={(event) => { event.stopPropagation(); void toggleStatus(team); }} className="inline-flex h-8 w-8 items-center justify-center hover:text-primary disabled:opacity-50" title={t(team.isActive ? "teams.actions.deactivate" : "teams.actions.activate")} aria-label={t(team.isActive ? "teams.actions.deactivate" : "teams.actions.activate")}>{teamBusyId === team.id ? <Loader2 className="h-4 w-4 animate-spin" /> : team.isActive ? <PowerOff className="h-4 w-4 text-red-500" /> : <Power className="h-4 w-4 text-green-500" />}</button>}
-      {canDelete && <button type="button" disabled={teamBusyId === team.id} onClick={(event) => { event.stopPropagation(); requestDelete(team); }} className="inline-flex h-8 w-8 items-center justify-center hover:text-destructive disabled:opacity-50" title={t("teams.actions.delete")} aria-label={t("teams.actions.delete")}><Trash2 className="h-4 w-4 text-red-500" /></button>}
+      {(team.isActive ? canDeactivate : canActivate) && <button type="button" disabled={teamBusyId === team.id} onClick={(event) => { event.stopPropagation(); void toggleStatus(team); }} className="inline-flex h-8 w-8 items-center justify-center hover:text-primary disabled:opacity-50" title={t(team.isActive ? "teams.actions.deactivate" : "teams.actions.activate")} aria-label={t(team.isActive ? "teams.actions.deactivate" : "teams.actions.activate")}>{teamBusyId === team.id ? <Loader2 className="h-4 w-4 animate-spin" /> : team.isActive ? <PowerOff className="h-4 w-4 text-destructive" /> : <Power className="h-4 w-4 text-success" />}</button>}
+      {canDelete && <button type="button" disabled={teamBusyId === team.id} onClick={(event) => { event.stopPropagation(); requestDelete(team); }} className="inline-flex h-8 w-8 items-center justify-center hover:text-destructive disabled:opacity-50" title={t("teams.actions.delete")} aria-label={t("teams.actions.delete")}><Trash2 className="h-4 w-4 text-destructive" /></button>}
     </div>
   ), [canActivate, canDeactivate, canDelete, canGetBy, canUpdate, requestDelete, router, t, teamBusyId, toggleStatus]);
 
@@ -204,7 +204,7 @@ export function TeamsPage() {
   return (
     <div data-testid="teams-page-root" className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <div className="gerit-calendar-scrollbar min-h-0 flex-1 overflow-auto bg-background px-4 py-4 sm:px-6 dark:bg-background">
-        <div className="mb-5 overflow-hidden rounded-sm border border-border/80 bg-card shadow-[0_10px_30px_rgba(0,0,0,0.08)] dark:border-border dark:bg-card dark:shadow-[0_10px_30px_rgba(0,0,0,0.45)]">
+        <div className="mb-5 overflow-hidden rounded-sm border border-border/80 bg-card shadow-lg dark:border-border dark:bg-card dark:shadow-2xl">
           <div className="flex items-center justify-between gap-4 border-b border-border/70 bg-muted px-6 py-5 dark:border-border dark:bg-muted">
             <div><h1 className="text-3xl font-semibold tracking-[0.03em] text-foreground dark:text-foreground">{t("teams.title")}</h1><p className="mt-1 text-sm uppercase tracking-[0.3em] text-muted-foreground dark:text-muted-foreground">{t("teams.subtitle")}</p></div>
             {gridToolbar}

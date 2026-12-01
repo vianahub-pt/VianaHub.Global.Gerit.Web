@@ -124,7 +124,7 @@ export function HubGrid<Item>({
   };
 
   return (
-    <section className="overflow-hidden rounded-sm border border-border/80 bg-background shadow-[0_10px_30px_rgba(0,0,0,0.08)] dark:border-border dark:bg-background dark:shadow-[0_10px_30px_rgba(0,0,0,0.45)]">
+    <section className="overflow-hidden rounded-sm border border-border/80 bg-background shadow-lg dark:border-border dark:bg-background dark:shadow-2xl">
       <div className="border-b border-border/80 bg-muted px-6 py-4 dark:border-border dark:bg-muted">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-1 flex-wrap items-center gap-3 min-w-[20rem]">
@@ -159,7 +159,7 @@ export function HubGrid<Item>({
                   className={clsx(
                     "h-10 min-w-[3rem] rounded-sm border px-3 text-[0.65rem] font-semibold uppercase tracking-[0.14em] transition-colors focus-visible:ring-2 focus-visible:ring-ring",
                     isActive
-                      ? "bg-foreground dark:bg-primary text-background dark:text-primary-foreground hover:border-ring hover:text-white"
+                      ? "bg-foreground dark:bg-primary text-background dark:text-primary-foreground hover:border-ring hover:text-primary-foreground"
                       : "border-ring dark:border-ring bg-muted dark:bg-muted text-foreground hover:bg-background hover:text-foreground",
                   )}
                 >

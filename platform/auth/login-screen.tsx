@@ -106,7 +106,7 @@ function LoginVisualFallback({ title, body }: { title: string; body: string }) {
       className="relative hidden h-[100dvh] overflow-hidden bg-background lg:block"
       aria-hidden="true"
     >
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_22%_32%,rgba(27,199,255,0.22),transparent_24%),radial-gradient(circle_at_36%_68%,rgba(255,146,74,0.16),transparent_18%),linear-gradient(135deg,#03131b_0%,#071d28_40%,#02070b_100%)]" />
+      <div className="absolute inset-0 bg-[radial-gradient(circle_at_22%_32%,hsl(var(--accent)/0.22),transparent_24%),radial-gradient(circle_at_36%_68%,hsl(var(--accent)/0.16),transparent_18%),linear-gradient(135deg,hsl(var(--background))_0%,hsl(var(--surface))_40%,hsl(var(--background))_100%)]" />
       <div className="absolute bottom-12 left-10 max-w-sm xl:left-14">
         <p className="font-sans text-xs uppercase tracking-[0.42em] text-primary">
           {title}
@@ -236,15 +236,15 @@ export function LoginScreen() {
     <div
       data-testid="login-screen-root"
       data-hydrated={mounted ? "true" : undefined}
-      className="relative h-[100dvh] overflow-hidden bg-background text-white"
+      className="relative h-[100dvh] overflow-hidden bg-background text-foreground"
     >
       <div className="relative grid h-[100dvh] lg:grid-cols-2">
         <LoginVisualPanel />
 
         <section className="relative flex h-[100dvh] items-center justify-center px-5 sm:px-8">
-          <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(3,14,19,0.7)_0%,rgba(3,14,19,0.96)_100%)] lg:bg-[linear-gradient(180deg,rgba(3,14,19,0)_0%,rgba(3,14,19,0)_100%)]" />
+          <div className="absolute inset-0 bg-[linear-gradient(180deg,hsl(var(--background)/0.70)_0%,hsl(var(--background)/0.96)_100%)] lg:bg-[linear-gradient(180deg,hsl(var(--background)/0)_0%,hsl(var(--background)/0)_100%)]" />
           <div
-            className="gerit-animate-enter relative w-full max-w-[24rem] rounded-[28px] border border-white/10 bg-background/88 p-6 shadow-[0_28px_90px_rgba(0,0,0,0.36)] supports-[backdrop-filter]:bg-background/72 supports-[backdrop-filter]:backdrop-blur-xl sm:p-7"
+            className="gerit-animate-enter relative w-full max-w-[24rem] rounded-[28px] border border-border bg-background/88 p-6 shadow-2xl supports-[backdrop-filter]:bg-background/72 supports-[backdrop-filter]:backdrop-blur-xl sm:p-7"
             role="region"
             aria-label={t("auth.login.title")}
           >
@@ -305,7 +305,7 @@ export function LoginScreen() {
                 {t("auth.login.subtitle")}
               </p>
             </div>
-            <hr className="my-6 border-white/10" />
+            <hr className="my-6 border-border" />
             <form
               className="mt-6 space-y-3"
               onSubmit={handleEmailSubmit}
@@ -331,10 +331,10 @@ export function LoginScreen() {
                   aria-describedby={
                     emailError !== "" ? emailErrorId : undefined
                   }
-                  className={`h-12 w-full rounded-full border bg-black/10 pl-11 pr-4 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring/55 ${
+                  className={`h-12 w-full rounded-full border bg-foreground/10 pl-11 pr-4 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring/55 ${
                     emailError !== ""
                       ? "border-destructive"
-                      : "border-white/10 focus:border-ring"
+                      : "border-border focus:border-ring"
                   }`}
                 />
               </div>
@@ -374,17 +374,17 @@ export function LoginScreen() {
                         ? passwordErrorId
                         : undefined
                     }
-                    className={`h-12 w-full rounded-full border bg-black/10 pl-11 pr-12 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring/55 disabled:opacity-70 ${
+                    className={`h-12 w-full rounded-full border bg-foreground/10 pl-11 pr-12 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring/55 disabled:opacity-70 ${
                       passwordError !== "" || authState.error
                         ? "border-destructive"
-                        : "border-white/10 focus:border-ring"
+                        : "border-border focus:border-ring"
                     }`}
                   />
                   <button
                     type="button"
                     onClick={() => setIsPasswordVisible((current) => !current)}
                     disabled={isAuthenticating}
-                    className="absolute right-3 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
+                    className="absolute right-3 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
                     aria-label={
                       isPasswordVisible
                         ? t("auth.login.hidePassword")

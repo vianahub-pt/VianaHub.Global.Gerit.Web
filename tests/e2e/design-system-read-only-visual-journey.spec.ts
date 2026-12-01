@@ -86,7 +86,7 @@ async function installVisualPointer(page: Page) {
   });
 }
 
-async function navigateThroughSidebar(page: Page) {
+async function navigateThroughSidebar(page: Page, reads: SafeRequest[]) {
   const sidebar = page.getByTestId("desktop-sidebar");
   await expect(sidebar).toBeVisible();
   const bareHref = surface.href.replace(/\/$/, "");
@@ -98,6 +98,14 @@ async function navigateThroughSidebar(page: Page) {
   }
 
   await expect(link).toBeVisible();
+  const root = page.getByTestId(surface.root);
+  if (capability === "user-preferences") {
+    await link.click();
+    await expect(root).toBeVisible();
+    await expect.poll(() => reads.some((read) => read.path.startsWith(safePath(surface.apiPath)) && read.status === 200), { timeout: 30_000 }).toBe(true);
+    return root;
+  }
+
   const pageResponse = page.waitForResponse((response) => {
     const url = new URL(response.url());
     return response.request().method() === "GET" &&
@@ -105,7 +113,6 @@ async function navigateThroughSidebar(page: Page) {
       url.pathname.startsWith(surface.apiPath);
   }, { timeout: 30_000 });
   await link.click();
-  const root = page.getByTestId(surface.root);
   await expect(root).toBeVisible();
   const response = await pageResponse;
   expect(response.status(), capability + " surface must load from the QA API").toBe(200);
@@ -128,9 +135,10 @@ async function ensureTheme(page: Page, target: "light" | "dark", blockedRequests
   expect(applied).toBe(target);
 }
 
-async function capture(page: Page, directory: string, name: string) {
+async function capture(page: Page, directory: string, name: string, capturedScreenshots: string[]) {
+  const fileName = name + ".png";
   await page.screenshot({
-    path: resolve(directory, name + ".png"),
+    path: resolve(directory, fileName),
     fullPage: false,
     animations: "disabled",
     maskColor: "#e9eef4",
@@ -148,6 +156,7 @@ async function capture(page: Page, directory: string, name: string) {
       "main input:not([type=hidden]), main textarea { color: transparent !important; text-shadow: none !important; }",
     ].join("\n"),
   });
+  capturedScreenshots.push(fileName);
 }
 
 test("synthetic business and preference writes are blocked before network", async ({ page }) => {
@@ -193,6 +202,7 @@ test("real QA visual surface in Light and Dark at Desktop and Mobile viewports",
   const reads: SafeRequest[] = [];
   const directory = resolve("test-results/design-system-read-only-visual", capability);
   await mkdir(directory, { recursive: true });
+  const capturedScreenshots: string[] = [];
 
   await installReadOnlyApiGuard(page, blockedRequests);
   await installVisualPointer(page);
@@ -210,9 +220,8 @@ test("real QA visual surface in Light and Dark at Desktop and Mobile viewports",
   await expect(preferencesReady).toHaveAttribute("data-preferences-hydrated", "true");
   await expect(page.getByTestId("theme-toggle")).toBeEnabled();
 
-  const root = await navigateThroughSidebar(page);
+  const root = await navigateThroughSidebar(page, reads);
   const combinations: Array<{ surface: "list" | "create" | "preferences"; theme: "light" | "dark"; viewport: "desktop" | "mobile"; width: number; height: number; overflow: boolean }> = [];
-  const supplementalScreenshots: string[] = [];
   if (capability !== "user-preferences") {
     await ensureTheme(page, "light", blockedRequests);
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -222,8 +231,7 @@ test("real QA visual surface in Light and Dark at Desktop and Mobile viewports",
       const filtered = waitForListRead(page);
       await search.fill("GERIT-VISUAL-NO-MATCH-" + Date.now().toString(36));
       await filtered;
-      await capture(page, directory, "list-light-desktop-search-empty");
-      supplementalScreenshots.push("list-light-desktop-search-empty.png");
+      await capture(page, directory, "list-light-desktop-search-empty", capturedScreenshots);
       const restored = waitForListRead(page);
       await search.fill(originalSearch);
       await restored;
@@ -239,8 +247,7 @@ test("real QA visual surface in Light and Dark at Desktop and Mobile viewports",
         const changed = waitForListRead(page);
         await options.nth(targetIndex).click();
         await changed;
-        await capture(page, directory, "list-light-desktop-filter-selected");
-        supplementalScreenshots.push("list-light-desktop-filter-selected.png");
+        await capture(page, directory, "list-light-desktop-filter-selected", capturedScreenshots);
         const restore = waitForListRead(page);
         await statusFilter.click();
         const restoredOptions = page.getByRole("option");
@@ -278,18 +285,18 @@ test("real QA visual surface in Light and Dark at Desktop and Mobile viewports",
       const overflow = layout.documentWidth > layout.width;
       expect(overflow, capability + " " + theme + "/" + viewport.name + " has horizontal page overflow").toBe(false);
       const suffix = theme + "-" + viewport.name;
-      await capture(page, directory, suffix);
+      await capture(page, directory, suffix, capturedScreenshots);
       combinations.push({ surface: capability === "user-preferences" ? "preferences" : "list", theme, viewport: viewport.name, width: layout.width, height: layout.height, overflow });
 
       if (viewport.name === "desktop") {
         const action = root.locator("button:not([disabled]), input:not([type=hidden]):not([disabled]), [role=button]:not([aria-disabled=true])").first();
         if (await action.count() && await action.isVisible()) {
           await action.hover();
-          await capture(page, directory, suffix + "-hover");
+          await capture(page, directory, suffix + "-hover", capturedScreenshots);
           await action.focus();
           await expect(action).toBeFocused();
           await page.keyboard.press("Tab");
-          await capture(page, directory, suffix + "-keyboard-focus");
+          await capture(page, directory, suffix + "-keyboard-focus", capturedScreenshots);
         }
       } else {
         const hamburger = page.getByTestId("hamburger-menu");
@@ -327,17 +334,17 @@ test("real QA visual surface in Light and Dark at Desktop and Mobile viewports",
         const overflow = layout.documentWidth > layout.width;
         expect(overflow, capability + " create " + theme + "/" + viewport.name + " has horizontal page overflow").toBe(false);
         const suffix = "create-" + theme + "-" + viewport.name;
-        await capture(page, directory, suffix);
+        await capture(page, directory, suffix, capturedScreenshots);
         combinations.push({ surface: "create", theme, viewport: viewport.name, width: layout.width, height: layout.height, overflow });
         if (viewport.name === "desktop") {
           const action = createRoot.locator("button:not([disabled]), input:not([type=hidden]):not([disabled]), [role=button]:not([aria-disabled=true])").first();
           if (await action.count() && await action.isVisible()) {
             await action.hover();
-            await capture(page, directory, suffix + "-hover");
+            await capture(page, directory, suffix + "-hover", capturedScreenshots);
             await action.focus();
             await expect(action).toBeFocused();
             await page.keyboard.press("Tab");
-            await capture(page, directory, suffix + "-keyboard-focus");
+            await capture(page, directory, suffix + "-keyboard-focus", capturedScreenshots);
           }
         }
       }
@@ -356,10 +363,7 @@ test("real QA visual surface in Light and Dark at Desktop and Mobile viewports",
     preferenceWrites: { attempted: preferenceWrites.length, reachedQa: false, blockedBeforeNetwork: true },
     combinations,
     businessReads: reads,
-    capturedScreenshots: [...supplementalScreenshots, ...combinations.flatMap(({ surface: surfaceName, theme, viewport }) => [
-      surfaceName + "-" + theme + "-" + viewport + ".png",
-      ...(viewport === "desktop" ? [surfaceName + "-" + theme + "-" + viewport + "-hover.png", surfaceName + "-" + theme + "-" + viewport + "-keyboard-focus.png"] : []),
-    ])],
+    capturedScreenshots,
   };
   await writeFile(resolve(directory, "read-only-visual-report.json"), JSON.stringify(report, null, 2), "utf8");
 

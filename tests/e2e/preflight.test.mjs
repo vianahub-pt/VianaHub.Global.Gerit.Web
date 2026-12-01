@@ -24,6 +24,8 @@ const config = {
 };
 const clientsCleanupSpec = await readFile("tests/e2e/clients-journey.spec.ts", "utf8");
 const designSystemReadOnlyVisualSpec = await readFile("tests/e2e/design-system-read-only-visual-journey.spec.ts", "utf8");
+const workspaceMenuConfig = await readFile("domains/workspace/workspace-menu-config.ts", "utf8");
+const workspaceShell = await readFile("shared/layout/workspace-shell.tsx", "utf8");
 const valid = {
   capability: "equipment-types",
   mode: "mutating",
@@ -153,6 +155,33 @@ test("read-only visual preflight selects the guarded real-QA journey for the sev
   assert.equal(unsupported.checks.readOnlyMutationGuard, false);
 });
 
+test("UserPreferences read-only visual journey follows its configured sidebar entry and authenticated API read", () => {
+  assert.match(workspaceMenuConfig, /key: "preferences"[\s\S]*?href: "\/preferences"/);
+  assert.ok(workspaceShell.includes('import { useWorkspaceMenuConfig } from "@/domains/workspace/workspace-menu-config"'));
+  assert.ok(workspaceShell.includes("const menuSections = useWorkspaceMenuConfig()"));
+  assert.ok(workspaceShell.includes("<HubMenu"));
+  assert.ok(designSystemReadOnlyVisualSpec.includes('"user-preferences": { href: "/preferences/"'));
+  assert.ok(designSystemReadOnlyVisualSpec.includes('const sidebar = page.getByTestId("desktop-sidebar")'));
+  assert.ok(designSystemReadOnlyVisualSpec.includes('reads.some((read) => read.path.startsWith(safePath(surface.apiPath)) && read.status === 200)'));
+  assert.ok(designSystemReadOnlyVisualSpec.includes("navigateThroughSidebar(page, reads)"));
+  assert.equal(designSystemReadOnlyVisualSpec.includes('const profileMenu = page.getByTestId("user-profile-menu-root")'), false);
+  assert.equal(designSystemReadOnlyVisualSpec.includes("page.goto(surface.href)"), false);
+});
+
+test("read-only visual report lists only screenshots successfully written by capture", () => {
+  const captureStart = designSystemReadOnlyVisualSpec.indexOf("async function capture(");
+  const reportStart = designSystemReadOnlyVisualSpec.indexOf("const report = {");
+  const reportEnd = designSystemReadOnlyVisualSpec.indexOf('await writeFile(resolve(directory, "read-only-visual-report.json")');
+  assert.ok(captureStart >= 0 && reportStart > captureStart && reportEnd > reportStart);
+  const captureBlock = designSystemReadOnlyVisualSpec.slice(captureStart, reportStart);
+  const reportBlock = designSystemReadOnlyVisualSpec.slice(reportStart, reportEnd);
+  const writeIndex = captureBlock.indexOf("await page.screenshot(");
+  const manifestIndex = captureBlock.indexOf("capturedScreenshots.push(fileName)");
+  assert.ok(writeIndex >= 0 && manifestIndex > writeIndex, "manifest entry must be recorded only after the screenshot write succeeds");
+  assert.ok(captureBlock.includes('path: resolve(directory, fileName)'));
+  assert.match(reportBlock, /combinations,[\s\S]*capturedScreenshots,/);
+  assert.equal(reportBlock.includes("flatMap"), false, "report must not synthesize screenshot filenames");
+});
 test("Actions preflight requires the canonical cleanup journey and both explicit mutation approvals", async () => {
   const spec = await readFile("tests/e2e/actions-journey.spec.ts", "utf8");
   const cleanup = await readFile("scripts/e2e/actions-cleanup.mjs", "utf8");

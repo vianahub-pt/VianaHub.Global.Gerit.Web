@@ -173,6 +173,13 @@ function hasDesignSystemReadOnlyVisualPlan(specText) {
     'teams: { href: "/teams/"',
     '"user-preferences": { href: "/preferences/"',
     'users: { href: "/users/"',
+    'if (capability === "user-preferences")',
+    'const sidebar = page.getByTestId("desktop-sidebar")',
+    'reads.some((read) => read.path.startsWith(safePath(surface.apiPath)) && read.status === 200)',
+    'await expect.poll(() => reads.some((read) => read.path.startsWith(safePath(surface.apiPath)) && read.status === 200)',
+    'navigateThroughSidebar(page, reads)',
+    'capturedScreenshots.push(fileName)',
+    '    capturedScreenshots,',
   ];
   return required.every((marker) => specText.includes(marker));
 }

@@ -766,8 +766,6 @@ export function EquipmentsPage() {
           </div>
 
           <HubGrid
-            title={t("equipments.title")}
-            subtitle={t("equipments.subtitle")}
             columns={equipmentColumns}
             items={equipments}
             renderRowCells={equipmentRowCells}

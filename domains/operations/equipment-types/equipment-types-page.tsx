@@ -186,7 +186,7 @@ export function EquipmentTypesPage() {
           {toolbar}
         </div>
       </div>
-      <HubGrid title={t("equipmentTypes.title")} subtitle={t("equipmentTypes.subtitle")} columns={columns} items={items}
+      <HubGrid columns={columns} items={items}
         renderRowCells={(item) => [item.name]}
         renderStatus={(item) => <span className={clsx("inline-flex rounded-full px-2.5 py-1 text-xs font-semibold", item.isActive ? "bg-success-soft text-success-soft-foreground" : "bg-destructive-soft text-destructive-soft-foreground")}>{t(item.isActive ? "equipmentTypes.status.active" : "equipmentTypes.status.inactive")}</span>}
         statusColumnLabel={t("equipmentTypes.table.status")} renderActions={renderActions} actionsColumnLabel={t("equipmentTypes.table.actions")}

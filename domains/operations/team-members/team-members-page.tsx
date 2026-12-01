@@ -782,8 +782,6 @@ export function TeamMembersPage() {
             </div>
           </div>
           <HubGrid
-            title={t("teamMembers.title")}
-            subtitle={t("teamMembers.subtitle")}
             columns={teamMemberColumns}
             items={teamMembers}
             renderRowCells={teamMemberRowCells}

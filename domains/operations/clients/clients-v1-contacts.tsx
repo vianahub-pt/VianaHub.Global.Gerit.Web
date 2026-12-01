@@ -408,8 +408,6 @@ export function ClientContactPersonsPanel({ clientId, active = true }: { clientI
           </form>
         </section> : null}
         {canRead ? <HubGrid
-            title={t("clients.contacts.title")}
-            subtitle={t("clients.contacts.subtitle")}
             columns={columns}
             items={pageData.items}
             renderRowCells={(contact) => [contact.name, contact.cellPhoneNumber || "—", t(contact.isPrimary ? "clients.contacts.value.yes" : "clients.contacts.value.no")]}

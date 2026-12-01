@@ -17,8 +17,6 @@ export interface HubGridColumn<Item> {
 }
 
 export interface HubGridProps<Item> {
-  title?: string;
-  subtitle?: string;
   columns: HubGridColumn<Item>[];
   items: Item[];
   renderRowCells: (item: Item) => ReactNode[];
@@ -60,8 +58,6 @@ export interface HubGridProps<Item> {
 }
 
 export function HubGrid<Item>({
-  title,
-  subtitle,
   columns,
   items,
   renderRowCells,

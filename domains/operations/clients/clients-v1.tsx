@@ -197,8 +197,7 @@ export function ClientListPage() {
           </div>
         </div>
         {error && <p role="alert" className="mb-5 rounded-sm border border-destructive/40 bg-card p-4 text-sm text-destructive">{error}</p>}
-        <HubGrid
-          title={t("clients.title")} subtitle={t("clients.subtitle")} columns={columns} items={items}
+        <HubGrid columns={columns} items={items}
           renderRowCells={(client) => [client.name ?? "—", client.phoneNumber ?? "—", client.partyTypeName ?? "—"]}
           renderStatus={(client) => <LifecycleBadge active={client.isActive} label={t(client.isActive ? "clients.status.active" : "clients.status.inactive")} />}
           statusColumnLabel={t("clients.table.status")} renderActions={renderActions} actionsColumnLabel={t("clients.table.actions")}

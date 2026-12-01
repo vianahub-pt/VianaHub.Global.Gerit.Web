@@ -248,8 +248,7 @@ export function ResourcesPage() {
           </div>
         </div>
         {!loading && !access.getPaged ? <section role="alert" className="rounded-sm border border-destructive/40 bg-card p-6 text-sm text-destructive">{t("resources.errors.permissionDenied")}</section> : null}
-        {access.getPaged ? <HubGrid
-          title={t("resources.title")} subtitle={t("resources.subtitle")} columns={columns} items={resources}
+        {access.getPaged ? <HubGrid columns={columns} items={resources}
           renderRowCells={(resource) => [resource.name]} renderStatus={renderStatus}
           statusColumnLabel={t("resources.table.status")} renderActions={renderResources}
           actionsColumnLabel={t("resources.table.actions")} rowDensity={rowDensity} densityOptions={densityOptions}

@@ -211,8 +211,7 @@ export function TeamsPage() {
           </div>
         </div>
         {!canRead ? <div role="alert" className="mb-4 rounded-sm border border-destructive/40 bg-card p-4 text-sm text-destructive">{t("teams.errors.permission")}</div> : null}
-        <HubGrid
-          title={t("teams.title")} subtitle={t("teams.subtitle")} columns={columns} items={teams}
+        <HubGrid columns={columns} items={teams}
           renderRowCells={(team) => [team.name]} renderStatus={renderStatus}
           statusColumnLabel={t("teams.table.status")} renderActions={renderActions}
           actionsColumnLabel={t("teams.table.actions")} rowDensity={rowDensity} densityOptions={densityOptions}

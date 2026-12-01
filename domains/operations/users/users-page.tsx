@@ -241,8 +241,7 @@ export function UsersPage() {
             {gridToolbar}
           </div>
         </div>
-        <HubGrid
-          title={t("users.title")} subtitle={t("users.subtitle")} columns={columns} items={users}
+        <HubGrid columns={columns} items={users}
           renderRowCells={renderCells} renderStatus={renderStatus}
           statusColumnLabel={t("users.table.status")} renderActions={renderActions}
           actionsColumnLabel={t("users.table.actions")} rowDensity={rowDensity} densityOptions={densityOptions}

@@ -9,8 +9,8 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 const legacyBudget = {
   // Debt ceilings measured on this branch after central CSS declarations were excluded.
   // Lower these ceilings when legacy styles are migrated; they are aggregate budgets, not per-file exceptions.
-  "fixed-tailwind-palette-class": 206,
-  "literal-color-value": 11,
+  "fixed-tailwind-palette-class": 148,
+  "literal-color-value": 0,
   "arbitrary-tailwind-color": 0,
   "named-css-color": 0,
 };
@@ -96,6 +96,41 @@ test("a apresentação de Clients permanece sem cores fixas e usa tokens semânt
   assert.match(clientsContacts, /bg-destructive-soft text-destructive-soft-foreground/);
 });
 
+test("Dashboard e Autenticação permanecem sem cores fixas e consomem tokens globais", () => {
+  const roots = ["domains/workspace/dashboard", "platform/auth"];
+  const collectPresentationFiles = (directory) => fs.readdirSync(path.join(root, directory), { withFileTypes: true })
+    .flatMap((entry) => {
+      const relativePath = `${directory}/${entry.name}`;
+      if (entry.isDirectory()) return collectPresentationFiles(relativePath);
+      return /\.(tsx|jsx|css)$/.test(entry.name) ? [relativePath] : [];
+    });
+  const files = roots.flatMap(collectPresentationFiles);
+  const remaining = scanRepository().violations.filter(item => roots.some(directory => item.file.startsWith(`${directory}/`)));
+  assert.deepEqual(remaining, []);
+  assert.ok(files.length > 0, "nenhum ficheiro de Dashboard/Autenticação foi verificado");
+  for (const file of files) {
+    const source = fs.readFileSync(path.join(root, file), "utf8");
+    assert.doesNotMatch(source, /(?:rgba?\s*\(|#[\da-f]{3,8}\b)/i, `${file} contém valor de cor literal`);
+  }
+
+  const dashboardInsights = fs.readFileSync(path.join(root, "domains/workspace/dashboard/dashboard-insights.tsx"), "utf8");
+  const dashboardHome = fs.readFileSync(path.join(root, "domains/workspace/dashboard/gerit-dashboard-home.tsx"), "utf8");
+  const loginScreen = fs.readFileSync(path.join(root, "platform/auth/login-screen.tsx"), "utf8");
+  const loginVisualPanel = fs.readFileSync(path.join(root, "platform/auth/login-visual-panel.tsx"), "utf8");
+  assert.match(dashboardInsights, /border-border bg-card/);
+  assert.match(dashboardInsights, /text-info/);
+  assert.match(dashboardInsights, /bg-secondary .*text-secondary-foreground/);
+  assert.match(dashboardInsights, /bg-muted/);
+  assert.match(dashboardHome, /bg-primary text-primary-foreground/);
+  assert.match(dashboardHome, /hsl\(var\(--primary\)\/0\.9\)/);
+  assert.match(loginScreen, /hsl\(var\(--accent\)\/0\.22\)/);
+  assert.match(loginScreen, /hsl\(var\(--background\)\/0\.70\)/);
+  assert.match(loginScreen, /border-border/);
+  assert.match(loginScreen, /bg-foreground\/10/);
+  assert.match(loginScreen, /text-foreground/);
+  assert.match(loginVisualPanel, /hsl\(var\(--background\)\/0\.18\)/);
+  assert.match(loginVisualPanel, /text-foreground\/80/);
+});
 test("Tailwind mantém apenas mapeamentos semânticos, sem cores literais próprias", () => {
   const tailwind = fs.readFileSync(path.join(root, "tailwind.config.js"), "utf8");
   assert.deepEqual(scanText(tailwind, "tailwind.config.js"), []);

@@ -37,6 +37,7 @@ test("Roles list gates each route and mutation by its operation grant", () => {
   assert.match(list, /role\.isActive \? access\.deactivate : access\.activate/);
   assert.match(list, /access\.delete \? <button/);
   assert.match(list, /access\.getPaged \? <HubGrid/);
+  assert.match(list, /bg-card shadow-lg dark:border-border dark:bg-card dark:shadow-2xl/);
   assert.match(list, /new FormData\(\)/);
   assert.match(list, /roles\/bulk-upload/);
   assert.match(list, /file\.name\.toLowerCase\(\)\.endsWith\("\.csv"\)/);

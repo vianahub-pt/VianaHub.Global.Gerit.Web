@@ -66,30 +66,6 @@ module.exports = {
   				DEFAULT: 'hsl(var(--card))',
   				foreground: 'hsl(var(--card-foreground))'
   			},
-  			clockfy: {
-  				blue: '#03A9F4',
-  				'blue-2': '#2F80ED',
-  				'blue-3': '#0288D1',
-  				'blue-cta': '#027DB6',
-                                  'blue-focus-light': '#003CE0',
-                                  'blue-focus-dark': '#B3C2FF',
-  				success: '#4CAF50',
-  				warning: '#FF9800',
-  				danger: '#BC3232',
-  				info: '#00BCD4',
-  				'gray-1': '#F2F6F8',
-  				'gray-2': '#E4EAEE',
-  				'gray-3': '#C6D2D9',
-  				'gray-4': '#9BA8B0',
-  				'gray-5': '#37474F',
-  				'gray-6': '#607D8B',
-  				'gray-7': '#546E7A',
-  				'gray-8': '#455A64',
-  				'gray-9': '#37474F',
-  				'gray-10': '#263238',
-  				'gray-11': '#1D272C',
-  				'gray-12': '#12191D'
-  			},
   			elevation: {
   				sunken: {
   					bg: 'hsl(var(--elevation-sunken))',

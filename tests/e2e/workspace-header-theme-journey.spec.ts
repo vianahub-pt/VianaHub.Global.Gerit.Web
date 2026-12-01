@@ -222,7 +222,7 @@ test("workspace header keeps HubSelect language and theme synchronized across pa
   await capturePage(page, "header-reduced-viewport.png");
 
   const hamburger = page.getByTestId("hamburger-menu");
-  const dialog = page.getByRole("dialog", { name: "Abrir menu" });
+  const dialog = page.getByRole("dialog", { name: "Navigation menu" });
   await hamburger.click();
   await expect(hamburger).toHaveAttribute("aria-expanded", "true");
   await expect(dialog).toBeVisible();

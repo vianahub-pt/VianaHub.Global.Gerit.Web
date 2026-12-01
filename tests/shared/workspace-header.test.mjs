@@ -49,6 +49,22 @@ test("WorkspaceShell exposes Header controls without a second theme implementati
   assert.match(nav, /shrink-0 items-center/);
 });
 
+test("WorkspaceShell localizes the accessible title of the mobile menu dialog", () => {
+  assert.match(shell, /mobileMenuTitle: t\("workspace\.mobileMenuTitle"\)/);
+  assert.match(shell, /<DialogPrimitive\.Title className="sr-only">\{copy\.mobileMenuTitle\}<\/DialogPrimitive\.Title>/);
+  assert.doesNotMatch(shell, /<DialogPrimitive\.Title[^>]*>Abrir menu/);
+  const expected = {
+    "pt-PT": "Menu de navegação",
+    "pt-BR": "Menu de navegação",
+    "en-US": "Navigation menu",
+    "es-ES": "Menú de navegación",
+  };
+  for (const [locale, title] of Object.entries(expected)) {
+    const messages = JSON.parse(read(`locales/${locale}/common.json`));
+    assert.equal(messages["workspace.mobileMenuTitle"], title, `${locale}: mobile menu title`);
+  }
+});
+
 test("all supported locales provide language labels and theme actions", () => {
   const locales = ["pt-PT", "pt-BR", "en-US", "es-ES"];
   for (const locale of locales) {

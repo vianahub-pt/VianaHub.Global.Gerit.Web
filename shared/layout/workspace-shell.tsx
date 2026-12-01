@@ -48,6 +48,7 @@ function WorkspaceShellFrame({ children, headerControls }: { children: ReactNode
       fallbackName: t("workspace.fallbackName"),
       fallbackEmail: t("workspace.fallbackEmail"),
       openDashboard: t("workspace.openDashboard"),
+      mobileMenuTitle: t("workspace.mobileMenuTitle"),
       toggleSidebar: t("workspace.toggleSidebar"),
     }),
     [t],
@@ -193,7 +194,7 @@ function WorkspaceShellFrame({ children, headerControls }: { children: ReactNode
             }
           }}
         >
-          <DialogPrimitive.Title className="sr-only">Abrir menu</DialogPrimitive.Title>
+          <DialogPrimitive.Title className="sr-only">{copy.mobileMenuTitle}</DialogPrimitive.Title>
           <div className="flex h-14 items-center justify-between border-b px-4">
             <GeritLogo variant="horizontal" width={120} height={30} />
             <DialogPrimitive.Close asChild>

@@ -448,8 +448,8 @@ export function ClientsPage() {
         className={clsx(
           "inline-flex rounded-full px-2.5 py-1 text-xs font-semibold",
           client.isActive
-            ? "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200"
-            : "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200",
+            ? "bg-success-soft text-success-soft-foreground"
+            : "bg-destructive-soft text-destructive-soft-foreground",
         )}
       >
         {client.isActive
@@ -488,8 +488,8 @@ export function ClientsPage() {
           }
         >
           {client.isActive
-            ? <PowerOff className="h-4 w-4 text-red-500 dark:text-red-400" />
-            : <Power className="h-4 w-4 text-green-500 dark:text-green-400" />
+            ? <PowerOff className="h-4 w-4 text-destructive" />
+            : <Power className="h-4 w-4 text-success" />
           }
         </button>
         <button
@@ -501,7 +501,7 @@ export function ClientsPage() {
           className="inline-flex h-10 w-10 items-center justify-center transition-colors hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring"
           title={t("clients.actions.delete")}
         >
-          <Trash2 className="h-4 w-4 text-red-500 dark:text-red-400" />
+          <Trash2 className="h-4 w-4 text-destructive" />
         </button>
       </div>
     ),

@@ -5,10 +5,11 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { scanRepository, scanText, summarize } from "../../scripts/design-system/audit-colors.mjs";
 
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const legacyBudget = {
   // Debt ceilings measured on this branch after central CSS declarations were excluded.
   // Lower these ceilings when legacy styles are migrated; they are aggregate budgets, not per-file exceptions.
-  "fixed-tailwind-palette-class": 376,
+  "fixed-tailwind-palette-class": 353,
   "literal-color-value": 11,
   "arbitrary-tailwind-color": 0,
   "named-css-color": 0,
@@ -56,8 +57,27 @@ test("inventário do repositório não excede a dívida legada medida e não rec
   }
 });
 
+test("as páginas de listagem de Clients migradas permanecem sem cores fora dos tokens", () => {
+  const migratedFiles = [
+    "domains/operations/clients/clients-page.tsx",
+    "domains/operations/clients/clients-v1.tsx",
+  ];
+  const remaining = scanRepository().violations.filter(item => migratedFiles.includes(item.file));
+  assert.deepEqual(remaining, []);
+
+  const clientsPage = fs.readFileSync(path.join(root, migratedFiles[0]), "utf8");
+  const clientsV1 = fs.readFileSync(path.join(root, migratedFiles[1]), "utf8");
+  assert.match(clientsPage, /client\.isActive\s*\?\s*"bg-success-soft text-success-soft-foreground"\s*:\s*"bg-destructive-soft text-destructive-soft-foreground"/);
+  assert.match(clientsPage, /<PowerOff className="h-4 w-4 text-destructive"/);
+  assert.match(clientsPage, /<Power className="h-4 w-4 text-success"/);
+  assert.match(clientsPage, /<Trash2 className="h-4 w-4 text-destructive"/);
+  assert.match(clientsV1, /active \? "bg-success-soft text-success-soft-foreground" : "bg-muted text-muted-foreground"/);
+  assert.match(clientsV1, /<PowerOff className="h-4 w-4 text-destructive"/);
+  assert.match(clientsV1, /<Power className="h-4 w-4 text-success"/);
+  assert.match(clientsV1, /<Trash2 className="h-4 w-4 text-destructive"/);
+});
+
 test("Tailwind mantém apenas mapeamentos semânticos, sem cores literais próprias", () => {
-  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
   const tailwind = fs.readFileSync(path.join(root, "tailwind.config.js"), "utf8");
   assert.deepEqual(scanText(tailwind, "tailwind.config.js"), []);
 });

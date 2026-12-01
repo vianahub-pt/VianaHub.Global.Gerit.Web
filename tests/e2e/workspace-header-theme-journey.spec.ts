@@ -206,6 +206,8 @@ test("workspace header keeps HubSelect language and theme synchronized across pa
   await expect(page.locator("html")).toHaveAttribute("lang", "en-US");
   expect(await isDark(page)).toBe(false);
 
+  await expect(page.getByTestId("hamburger-menu")).toBeHidden();
+  await expect(page.getByTestId("mobile-menu")).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(languageSelect).toBeVisible();
   await expect(themeButton).toBeVisible();
@@ -218,6 +220,50 @@ test("workspace header keeps HubSelect language and theme synchronized across pa
   const pageHasNoHorizontalOverflow = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
   expect(pageHasNoHorizontalOverflow).toBe(true);
   await capturePage(page, "header-reduced-viewport.png");
+
+  const hamburger = page.getByTestId("hamburger-menu");
+  const dialog = page.getByRole("dialog", { name: "Abrir menu" });
+  await hamburger.click();
+  await expect(hamburger).toHaveAttribute("aria-expanded", "true");
+  await expect(dialog).toBeVisible();
+  await expect(page.getByTestId("close-mobile-menu")).toBeFocused();
+
+  for (const key of ["Tab", "Shift+Tab"] as const) {
+    for (let index = 0; index < 12; index += 1) {
+      await page.keyboard.press(key);
+      const focusStayedInDialog = await dialog.evaluate((element) => element.contains(document.activeElement));
+      expect(focusStayedInDialog, `${key} focus escaped the mobile dialog`).toBe(true);
+    }
+  }
+
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(hamburger).toBeFocused();
+
+  await hamburger.click();
+  await page.getByTestId("close-mobile-menu").click();
+  await expect(dialog).toBeHidden();
+  await expect(hamburger).toBeFocused();
+
+  await hamburger.click();
+  await page.getByTestId("mobile-menu-backdrop").click({ position: { x: 380, y: 820 } });
+  await expect(dialog).toBeHidden();
+  await expect(hamburger).toBeFocused();
+
+  await hamburger.click();
+  const clientsSection = dialog.getByRole("button", { name: "Clients" });
+  await clientsSection.click();
+  await dialog.getByRole("link", { name: "Clients", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect.poll(() => new URL(page.url()).pathname).toBe("/clients/");
+  await expect(hamburger).not.toBeFocused();
+
+  await hamburger.click();
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await expect(dialog).toBeHidden();
+  await expect(hamburger).toBeHidden();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(hamburger).toBeVisible();
 
   expect(blockedBusinessWrites).toEqual([]);
   expect(preferenceWrites).toHaveLength(9);

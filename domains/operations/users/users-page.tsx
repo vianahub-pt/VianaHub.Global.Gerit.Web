@@ -198,8 +198,8 @@ export function UsersPage() {
 
   const renderStatus = useCallback((user: UserRecord) => (
     <span className={clsx("inline-flex rounded-full px-2.5 py-1 text-xs font-semibold", user.isActive
-      ? "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200"
-      : "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200")}>
+      ? "bg-success-soft text-success-soft-foreground"
+      : "bg-destructive-soft text-destructive-soft-foreground")}>
       {t(user.isActive ? "users.status.active" : "users.status.inactive")}
     </span>
   ), [t]);
@@ -210,8 +210,8 @@ export function UsersPage() {
     return (
       <div className="flex items-center justify-end gap-2">
         {canUpdate ? <button type="button" disabled={userBusyId === user.id || deleteSubmitting} onClick={(event) => { event.stopPropagation(); router.push(`/users/${user.id}/`); }} className="inline-flex h-8 w-8 items-center justify-center text-foreground hover:text-primary disabled:opacity-50" title={t("users.actions.edit")} aria-label={t("users.actions.edit")}><SquarePen className="h-4 w-4" /></button> : null}
-        {canToggle ? <button type="button" disabled={userBusyId === user.id || deleteSubmitting} onClick={(event) => { event.stopPropagation(); void toggleStatus(user); }} className="inline-flex h-8 w-8 items-center justify-center hover:text-primary disabled:opacity-50" title={t(user.isActive ? "users.actions.deactivate" : "users.actions.activate")} aria-label={t(user.isActive ? "users.actions.deactivate" : "users.actions.activate")}>{userBusyId === user.id ? <Loader2 className="h-4 w-4 animate-spin" /> : user.isActive ? <PowerOff className="h-4 w-4 text-red-500" /> : <Power className="h-4 w-4 text-green-500" />}</button> : null}
-        {canDelete ? <button type="button" disabled={userBusyId === user.id || deleteSubmitting} onClick={(event) => { event.stopPropagation(); requestDelete(user); }} className="inline-flex h-8 w-8 items-center justify-center hover:text-destructive disabled:opacity-50" title={t("users.actions.delete")} aria-label={t("users.actions.delete")}><Trash2 className="h-4 w-4 text-red-500" /></button> : null}
+        {canToggle ? <button type="button" disabled={userBusyId === user.id || deleteSubmitting} onClick={(event) => { event.stopPropagation(); void toggleStatus(user); }} className="inline-flex h-8 w-8 items-center justify-center hover:text-primary disabled:opacity-50" title={t(user.isActive ? "users.actions.deactivate" : "users.actions.activate")} aria-label={t(user.isActive ? "users.actions.deactivate" : "users.actions.activate")}>{userBusyId === user.id ? <Loader2 className="h-4 w-4 animate-spin" /> : user.isActive ? <PowerOff className="h-4 w-4 text-destructive" /> : <Power className="h-4 w-4 text-success" />}</button> : null}
+        {canDelete ? <button type="button" disabled={userBusyId === user.id || deleteSubmitting} onClick={(event) => { event.stopPropagation(); requestDelete(user); }} className="inline-flex h-8 w-8 items-center justify-center hover:text-destructive disabled:opacity-50" title={t("users.actions.delete")} aria-label={t("users.actions.delete")}><Trash2 className="h-4 w-4 text-destructive" /></button> : null}
       </div>
     );
   }, [canActivate, canDeactivate, canDelete, canUpdate, deleteSubmitting, requestDelete, router, t, toggleStatus, userBusyId]);
@@ -235,14 +235,13 @@ export function UsersPage() {
   return (
     <div data-testid="users-page-root" className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <div className="gerit-calendar-scrollbar min-h-0 flex-1 overflow-auto bg-background px-4 py-4 sm:px-6 dark:bg-background">
-        <div className="mb-5 overflow-hidden rounded-sm border border-border/80 bg-card shadow-[0_10px_30px_rgba(0,0,0,0.08)] dark:border-border dark:bg-card dark:shadow-[0_10px_30px_rgba(0,0,0,0.45)]">
+        <div className="mb-5 overflow-hidden rounded-sm border border-border/80 bg-card shadow-lg dark:border-border dark:bg-card dark:shadow-2xl">
           <div className="flex items-center justify-between gap-4 border-b border-border/70 bg-muted px-6 py-5 dark:border-border dark:bg-muted">
             <div><h1 className="text-3xl font-semibold tracking-[0.03em] text-foreground dark:text-foreground">{t("users.title")}</h1><p className="mt-1 text-sm uppercase tracking-[0.3em] text-muted-foreground dark:text-muted-foreground">{t("users.subtitle")}</p></div>
             {gridToolbar}
           </div>
         </div>
-        <HubGrid
-          title={t("users.title")} subtitle={t("users.subtitle")} columns={columns} items={users}
+        <HubGrid columns={columns} items={users}
           renderRowCells={renderCells} renderStatus={renderStatus}
           statusColumnLabel={t("users.table.status")} renderActions={renderActions}
           actionsColumnLabel={t("users.table.actions")} rowDensity={rowDensity} densityOptions={densityOptions}

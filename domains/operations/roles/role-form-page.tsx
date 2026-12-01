@@ -188,12 +188,12 @@ export function RoleFormPage({ roleId }: RoleFormPageProps) {
   return (
     <div data-testid={editing ? "role-details-page-root" : "roles-create-page-root"} className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <div className="gerit-calendar-scrollbar flex min-h-0 flex-1 flex-col overflow-auto bg-background px-4 py-4 sm:px-6 dark:bg-background">
-        <header className="mb-6 flex flex-col gap-4 rounded-sm border border-border/80 bg-card px-6 py-5 shadow-[0_10px_30px_rgba(0,0,0,0.08)] dark:border-border dark:bg-card sm:flex-row sm:items-center sm:justify-between">
+        <header className="mb-6 flex flex-col gap-4 rounded-sm border border-border/80 bg-card px-6 py-5 shadow-lg dark:border-border dark:bg-card sm:flex-row sm:items-center sm:justify-between">
           <div>
             <div className="flex flex-wrap items-center gap-3">
               <h1 className="text-2xl font-semibold text-foreground dark:text-foreground sm:text-3xl">{title}</h1>
               {currentRole ? (
-                <span data-testid="role-persisted-status" className={clsx("inline-flex rounded-full px-3 py-1 text-xs font-semibold", currentRole.isActive ? "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400" : "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400")}>
+                <span data-testid="role-persisted-status" className={clsx("inline-flex rounded-full px-3 py-1 text-xs font-semibold", currentRole.isActive ? "bg-success-soft text-success-soft-foreground" : "bg-destructive-soft text-destructive-soft-foreground")}>
                   {t(currentRole.isActive ? "roles.status.active" : "roles.status.inactive")}
                 </span>
               ) : null}
@@ -216,7 +216,7 @@ export function RoleFormPage({ roleId }: RoleFormPageProps) {
         ) : null}
         {!detailLoading && showForm ? (
           <form data-testid="role-form" onSubmit={(event) => void handleSubmit(event)} className="space-y-6">
-            <section data-testid="role-fields-section" className="rounded-sm border border-border/80 bg-surface p-6 shadow-[0_10px_30px_rgba(0,0,0,0.08)] dark:border-border dark:bg-surface">
+            <section data-testid="role-fields-section" className="rounded-sm border border-border/80 bg-surface p-6 shadow-lg dark:border-border dark:bg-surface">
               <div className="grid grid-cols-1 gap-6 sm:grid-cols-12">
                 <label data-testid="role-name-field" className="block sm:col-span-8 md:col-span-10">
                   <span className="mb-2 block text-xs font-semibold text-muted-foreground">{t("roles.form.name")}</span>

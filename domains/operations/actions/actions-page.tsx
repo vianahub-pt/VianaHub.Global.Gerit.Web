@@ -9,6 +9,7 @@ import { useTranslation } from "@/platform/i18n";
 import { useToast } from "@/shared/feedback";
 import { HubGrid, type HubGridColumn, type RowDensity } from "@/shared/hub-grid";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
+import { Button } from "@/shared/ui/button";
 
 interface ActionItem {
   id: number;
@@ -188,26 +189,26 @@ export function ActionsPage() {
   }, [bulkUploading, fetchWithAuth, loadActions, t, toast]);
 
   const renderStatus = useCallback((action: ActionItem) => (
-    <span className={clsx("inline-flex rounded-full px-2.5 py-1 text-xs font-semibold", action.isActive ? "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200" : "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200")}>
+    <span className={clsx("inline-flex rounded-full px-2.5 py-1 text-xs font-semibold", action.isActive ? "bg-success-soft text-success-soft-foreground" : "bg-destructive-soft text-destructive-soft-foreground")}>
       {action.isActive ? t("actions.status.active") : t("actions.status.inactive")}
     </span>
   ), [t]);
 
   const renderActions = useCallback((action: ActionItem) => (
     <div className="flex items-center justify-end gap-2">
-      <button type="button" disabled={actionBusyId === action.id} onClick={(event) => { event.stopPropagation(); router.push(`/actions/${action.id}/`); }} className="inline-flex h-8 w-8 items-center justify-center text-foreground hover:text-primary disabled:opacity-50" title={t("actions.actions.edit")} aria-label={t("actions.actions.edit")}><SquarePen className="h-4 w-4" /></button>
-      <button type="button" disabled={actionBusyId === action.id} onClick={(event) => { event.stopPropagation(); void toggleStatus(action); }} className="inline-flex h-8 w-8 items-center justify-center hover:text-primary disabled:opacity-50" title={t(action.isActive ? "actions.actions.deactivate" : "actions.actions.activate")} aria-label={t(action.isActive ? "actions.actions.deactivate" : "actions.actions.activate")}>{actionBusyId === action.id ? <Loader2 className="h-4 w-4 animate-spin" /> : action.isActive ? <PowerOff className="h-4 w-4 text-red-500" /> : <Power className="h-4 w-4 text-green-500" />}</button>
-      <button type="button" disabled={actionBusyId === action.id} onClick={(event) => { event.stopPropagation(); requestDelete(action); }} className="inline-flex h-8 w-8 items-center justify-center hover:text-destructive disabled:opacity-50" title={t("actions.actions.delete")} aria-label={t("actions.actions.delete")}><Trash2 className="h-4 w-4 text-red-500" /></button>
+      <Button type="button" variant="ghost" size="icon" disabled={actionBusyId === action.id} onClick={(event) => { event.stopPropagation(); router.push(`/actions/${action.id}/`); }} className="h-8 w-8 rounded-sm text-foreground hover:bg-transparent hover:text-primary disabled:opacity-50" title={t("actions.actions.edit")} aria-label={t("actions.actions.edit")}><SquarePen className="h-4 w-4" aria-hidden="true" /></Button>
+      <Button type="button" variant="ghost" size="icon" disabled={actionBusyId === action.id} onClick={(event) => { event.stopPropagation(); void toggleStatus(action); }} className="h-8 w-8 rounded-sm hover:bg-transparent hover:text-primary disabled:opacity-50" title={t(action.isActive ? "actions.actions.deactivate" : "actions.actions.activate")} aria-label={t(action.isActive ? "actions.actions.deactivate" : "actions.actions.activate")}>{actionBusyId === action.id ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : action.isActive ? <PowerOff className="h-4 w-4 text-destructive" aria-hidden="true" /> : <Power className="h-4 w-4 text-success" aria-hidden="true" />}</Button>
+      <Button type="button" variant="ghost" size="icon" disabled={actionBusyId === action.id} onClick={(event) => { event.stopPropagation(); requestDelete(action); }} className="h-8 w-8 rounded-sm hover:bg-transparent hover:text-destructive disabled:opacity-50" title={t("actions.actions.delete")} aria-label={t("actions.actions.delete")}><Trash2 className="h-4 w-4 text-destructive" aria-hidden="true" /></Button>
     </div>
   ), [actionBusyId, requestDelete, router, t, toggleStatus]);
 
   const gridToolbar = useMemo(() => (
     <div className="flex flex-wrap items-center gap-2">
-      <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-sm border border-border bg-card px-4 text-sm font-medium text-foreground transition-colors hover:border-border hover:bg-secondary dark:border-border dark:bg-card dark:text-muted-foreground dark:hover:bg-secondary">
+      <label className={clsx("inline-flex h-10 items-center gap-2 rounded-sm border border-border bg-card px-4 text-sm font-medium text-foreground transition-colors hover:border-border hover:bg-secondary focus-within:outline-none focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-within:ring-offset-background dark:border-border dark:bg-card dark:text-muted-foreground dark:hover:bg-secondary", bulkUploading ? "cursor-not-allowed opacity-50" : "cursor-pointer")}>
         {bulkUploading ? <Loader2 className="h-4 w-4 animate-spin text-primary" /> : null}{t("actions.bulk.upload.label")}
-        <input type="file" accept=".csv" className="hidden" disabled={bulkUploading} onChange={(event) => { void bulkUpload(event.currentTarget.files?.[0] ?? null); event.currentTarget.value = ""; }} />
+        <input type="file" accept=".csv" className="sr-only" disabled={bulkUploading} onChange={(event) => { void bulkUpload(event.currentTarget.files?.[0] ?? null); event.currentTarget.value = ""; }} />
       </label>
-      <button type="button" onClick={() => router.push("/actions/new/")} className="inline-flex h-10 items-center gap-2 rounded-sm bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover"><UserRoundPlus className="h-4 w-4" aria-hidden="true" />{t("actions.actions.add")}</button>
+      <Button type="button" onClick={() => router.push("/actions/new/")} className="h-10 gap-2 rounded-sm px-4 font-semibold"><UserRoundPlus className="h-4 w-4" aria-hidden="true" />{t("actions.actions.add")}</Button>
     </div>
   ), [bulkUpload, bulkUploading, router, t]);
 
@@ -220,14 +221,13 @@ export function ActionsPage() {
   return (
     <div data-testid="actions-page-root" className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <div className="gerit-calendar-scrollbar min-h-0 flex-1 overflow-auto bg-background px-4 py-4 sm:px-6 dark:bg-background">
-        <div className="mb-5 overflow-hidden rounded-sm border border-border/80 bg-card shadow-[0_10px_30px_rgba(0,0,0,0.08)] dark:border-border dark:bg-card dark:shadow-[0_10px_30px_rgba(0,0,0,0.45)]">
+        <div className="mb-5 overflow-hidden rounded-sm border border-border/80 bg-card shadow-lg dark:border-border dark:bg-card dark:shadow-2xl">
           <div className="flex items-center justify-between gap-4 border-b border-border/70 bg-muted px-6 py-5 dark:border-border dark:bg-muted">
             <div><h1 className="text-3xl font-semibold tracking-[0.03em] text-foreground dark:text-foreground">{t("actions.title")}</h1><p className="mt-1 text-sm uppercase tracking-[0.3em] text-muted-foreground dark:text-muted-foreground">{t("actions.subtitle")}</p></div>
             {gridToolbar}
           </div>
         </div>
-        <HubGrid
-          title={t("actions.title")} subtitle={t("actions.subtitle")} columns={columns} items={actions}
+        <HubGrid columns={columns} items={actions}
           renderRowCells={(action) => [action.name]} renderStatus={renderStatus}
           statusColumnLabel={t("actions.table.status")} renderActions={renderActions}
           actionsColumnLabel={t("actions.table.actions")} rowDensity={rowDensity} densityOptions={densityOptions}

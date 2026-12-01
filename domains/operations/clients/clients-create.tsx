@@ -1330,11 +1330,11 @@ export function ClientsCreatePage() {
       contact.phoneNumber ?? "-",
       contact.email ?? "-",
       contact.isPrimary ? (
-        <span className="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200">
+        <span className="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold bg-success-soft text-success-soft-foreground">
           {t("common.yes")}
         </span>
       ) : (
-        <span className="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400">
+        <span className="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold bg-muted text-muted-foreground">
           {t("common.no")}
         </span>
       ),
@@ -1378,8 +1378,8 @@ export function ClientsCreatePage() {
           }
         >
           {contact.isActive
-            ? <PowerOff className="h-4 w-4 text-red-500 dark:text-red-400" />
-            : <Power className="h-4 w-4 text-green-500 dark:text-green-400" />}
+            ? <PowerOff className="h-4 w-4 text-destructive" />
+            : <Power className="h-4 w-4 text-success" />}
         </button>
         <button
           type="button"
@@ -1387,7 +1387,7 @@ export function ClientsCreatePage() {
           className="inline-flex h-10 w-10 items-center justify-center transition-colors hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring"
           title={t("clients.actions.delete")}
         >
-          <Trash2 className="h-4 w-4 text-red-500 dark:text-red-400" />
+          <Trash2 className="h-4 w-4 text-destructive" />
         </button>
       </div>
     ),
@@ -1665,11 +1665,11 @@ export function ClientsCreatePage() {
       item.consentType ?? "-",
       item.consentOriginType ?? "-",
       item.granted ? (
-        <span className="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200">
+        <span className="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold bg-success-soft text-success-soft-foreground">
           {t("common.yes")}
         </span>
       ) : (
-        <span className="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400">
+        <span className="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold bg-muted text-muted-foreground">
           {t("common.no")}
         </span>
       ),
@@ -1714,8 +1714,8 @@ export function ClientsCreatePage() {
           }
         >
           {item.isActive
-            ? <PowerOff className="h-4 w-4 text-red-500 dark:text-red-400" />
-            : <Power className="h-4 w-4 text-green-500 dark:text-green-400" />}
+            ? <PowerOff className="h-4 w-4 text-destructive" />
+            : <Power className="h-4 w-4 text-success" />}
         </button>
         <button
           type="button"
@@ -1723,7 +1723,7 @@ export function ClientsCreatePage() {
           className="inline-flex h-10 w-10 items-center justify-center transition-colors hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring"
           title={t("clients.actions.delete")}
         >
-          <Trash2 className="h-4 w-4 text-red-500 dark:text-red-400" />
+          <Trash2 className="h-4 w-4 text-destructive" />
         </button>
       </div>
     ),
@@ -2437,8 +2437,8 @@ export function ClientsCreatePage() {
           }
         >
           {address.isActive
-            ? <PowerOff className="h-4 w-4 text-red-500 dark:text-red-400" />
-            : <Power className="h-4 w-4 text-green-500 dark:text-green-400" />}
+            ? <PowerOff className="h-4 w-4 text-destructive" />
+            : <Power className="h-4 w-4 text-success" />}
         </button>
         <button
           type="button"
@@ -2446,7 +2446,7 @@ export function ClientsCreatePage() {
           className="inline-flex h-10 w-10 items-center justify-center transition-colors hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring"
           title={t("clients.actions.delete")}
         >
-          <Trash2 className="h-4 w-4 text-red-500 dark:text-red-400" />
+          <Trash2 className="h-4 w-4 text-destructive" />
         </button>
       </div>
     ),
@@ -2515,7 +2515,7 @@ export function ClientsCreatePage() {
       <div data-testid="clients-create-page-root" className="flex min-h-0 flex-1 flex-col overflow-hidden">
         <div className="gerit-calendar-scrollbar flex min-h-0 flex-1 flex-col overflow-auto bg-background px-4 py-4 sm:px-6 dark:bg-background">
           {/* ---------- Header ---------- */}
-          <div className="mb-6 flex flex-col gap-4 rounded-sm border border-border/80 bg-card px-6 py-5 shadow-[0_10px_30px_rgba(0,0,0,0.08)] dark:border-border dark:bg-card sm:flex-row sm:items-center sm:justify-between">
+          <div className="mb-6 flex flex-col gap-4 rounded-sm border border-border/80 bg-card px-6 py-5 shadow-lg dark:border-border dark:bg-card sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-4">
               <button
                 type="button"
@@ -2547,7 +2547,7 @@ export function ClientsCreatePage() {
                 panel: (
                   <form onSubmit={(e) => void handleSubmit(e)} className="space-y-6">
                     {/* Client type selector */}
-                    <div className="rounded-sm border border-border/80 bg-surface p-6 shadow-[0_10px_30px_rgba(0,0,0,0.08)] dark:border-border dark:bg-surface">
+                    <div className="rounded-sm border border-border/80 bg-surface p-6 shadow-lg dark:border-border dark:bg-surface">
                       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                         <SelectField
                           label={t("clients.form.clientType")}

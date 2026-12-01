@@ -688,7 +688,7 @@ function GeritDashboardHomeContent() {
             </button>
 
             {rangePickerOpen ? (
-              <div className="gerit-animate-enter absolute right-0 top-11 z-30 flex w-[48rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-sm border border-border bg-card shadow-[0_24px_48px_rgba(15,23,42,0.14)] dark:border-border dark:bg-card dark:shadow-[0_24px_48px_rgba(0,0,0,0.4)]">
+              <div className="gerit-animate-enter absolute right-0 top-11 z-30 flex w-[48rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-sm border border-border bg-card shadow-xl">
                 <div className="w-40 shrink-0 border-r border-border bg-secondary py-2 dark:border-border dark:bg-secondary">
                   {rangeShortcuts.map((shortcut) => (
                     <button
@@ -852,7 +852,7 @@ function GeritDashboardHomeContent() {
                     className={clsx(
                       "inline-flex h-8 w-8 items-center justify-center rounded-full text-sm font-semibold",
                       isSameDay(cell.date, referenceDate)
-                        ? "bg-primary text-white"
+                        ? "bg-primary text-primary-foreground"
                         : cell.isCurrentMonth
                           ? "text-inherit"
                           : "text-inherit/90",
@@ -996,11 +996,11 @@ function GeritDashboardHomeContent() {
                           {day.isToday && containsCurrentTime ? (
                             <>
                               <span
-                                className="absolute left-2 h-2 w-2 -translate-y-1/2 rounded-full bg-primary shadow-[0_0_12px_rgba(17,183,255,0.9)]"
+                                className="absolute left-2 h-2 w-2 -translate-y-1/2 rounded-full bg-primary shadow-[0_0_12px_hsl(var(--primary)/0.9)]"
                                 style={{ top: `${currentTimeOffset}%` }}
                               />
                               <span
-                                className="absolute left-3 h-[0.18rem] w-[82%] -translate-y-1/2 rounded-full bg-primary shadow-[0_0_18px_rgba(17,183,255,0.7)]"
+                                className="absolute left-3 h-[0.18rem] w-[82%] -translate-y-1/2 rounded-full bg-primary shadow-[0_0_18px_hsl(var(--primary)/0.7)]"
                                 style={{ top: `${currentTimeOffset}%` }}
                               />
                             </>

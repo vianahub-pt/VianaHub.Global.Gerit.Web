@@ -6,6 +6,7 @@
   :root {
     --background: 208 30% 96%; /* #F2F5F8 */
     --foreground: 0 0% 4%; /* #0A0A0A */
+    --scrim: 0 0% 0%; /* Modal dimming layer */
     --card: 0 0% 100%; /* #FFFFFF */
     --card-foreground: 0 0% 4%; /* #0A0A0A */
     --popover: 0 0% 100%; /* #FFFFFF */
@@ -68,6 +69,7 @@
   .dark {
     --background: 210 20% 4%; /* #080A0C */
     --foreground: 208 30% 96%; /* #F2F5F8 */
+    --scrim: 0 0% 0%; /* Modal dimming layer */
     --card: 210 20% 11%; /* #161C22 */
     --card-foreground: 208 30% 96%; /* #F2F5F8 */
     --popover: 210 20% 11%; /* #161C22 */
@@ -157,11 +159,11 @@
 @keyframes gerit-pulse {
   0%,
   100% {
-    box-shadow: 0 0 0 0 rgba(14, 165, 233, 0.14);
+    box-shadow: 0 0 0 0 hsl(var(--primary) / 0.14);
   }
 
   50% {
-    box-shadow: 0 0 0 12px rgba(14, 165, 233, 0);
+    box-shadow: 0 0 0 12px hsl(var(--primary) / 0);
   }
 }
 
@@ -197,11 +199,11 @@
 }
 
 html:not(.dark) .gerit-calendar-scrollbar {
-  scrollbar-color: #c4ccd2 #eef1f4;
+  scrollbar-color: hsl(var(--input)) hsl(var(--muted));
 }
 
 html.dark .gerit-calendar-scrollbar {
-  scrollbar-color: #36525d #07161d;
+  scrollbar-color: hsl(var(--input)) hsl(var(--muted));
 }
 
 .gerit-calendar-scrollbar::-webkit-scrollbar {
@@ -210,23 +212,23 @@ html.dark .gerit-calendar-scrollbar {
 }
 
 html:not(.dark) .gerit-calendar-scrollbar::-webkit-scrollbar-track {
-  background: #eef1f4;
+  background: hsl(var(--muted));
 }
 
 html.dark .gerit-calendar-scrollbar::-webkit-scrollbar-track {
-  background: #07161d;
+  background: hsl(var(--muted));
 }
 
 html:not(.dark) .gerit-calendar-scrollbar::-webkit-scrollbar-thumb {
-  border: 2px solid #eef1f4;
+  border: 2px solid hsl(var(--muted));
   border-radius: 9999px;
-  background: #c4ccd2;
+  background: hsl(var(--input));
 }
 
 html.dark .gerit-calendar-scrollbar::-webkit-scrollbar-thumb {
-  border: 2px solid #07161d;
+  border: 2px solid hsl(var(--muted));
   border-radius: 9999px;
-  background: #36525d;
+  background: hsl(var(--input));
 }
 
 @media (prefers-reduced-motion: reduce) {

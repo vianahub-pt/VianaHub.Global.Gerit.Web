@@ -46,7 +46,7 @@ export function HubSwitch({ checked, onCheckedChange, className, testId, disable
             aria-hidden="true"
             className={cn("pointer-events-none flex h-7 w-12 items-center rounded-full px-1 transition-colors peer-focus-visible:outline-none peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-background", checked ? "bg-primary" : "bg-muted", disabled && "cursor-not-allowed opacity-50", "dark:bg-muted", checked ? "dark:bg-primary" : "dark:bg-muted")}
           >
-            <span className={cn("h-5 w-5 rounded-full bg-white shadow-sm transition-transform", checked && "translate-x-5")} />
+            <span className={cn("h-5 w-5 rounded-full bg-primary-foreground shadow-sm transition-transform", checked && "translate-x-5")} />
           </span>
         </span>
         {stateLabel !== undefined ? <span className="text-sm text-foreground">{stateLabel}</span> : null}

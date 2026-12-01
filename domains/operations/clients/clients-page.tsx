@@ -448,8 +448,8 @@ export function ClientsPage() {
         className={clsx(
           "inline-flex rounded-full px-2.5 py-1 text-xs font-semibold",
           client.isActive
-            ? "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200"
-            : "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200",
+            ? "bg-success-soft text-success-soft-foreground"
+            : "bg-destructive-soft text-destructive-soft-foreground",
         )}
       >
         {client.isActive
@@ -488,8 +488,8 @@ export function ClientsPage() {
           }
         >
           {client.isActive
-            ? <PowerOff className="h-4 w-4 text-red-500 dark:text-red-400" />
-            : <Power className="h-4 w-4 text-green-500 dark:text-green-400" />
+            ? <PowerOff className="h-4 w-4 text-destructive" />
+            : <Power className="h-4 w-4 text-success" />
           }
         </button>
         <button
@@ -501,7 +501,7 @@ export function ClientsPage() {
           className="inline-flex h-10 w-10 items-center justify-center transition-colors hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring"
           title={t("clients.actions.delete")}
         >
-          <Trash2 className="h-4 w-4 text-red-500 dark:text-red-400" />
+          <Trash2 className="h-4 w-4 text-destructive" />
         </button>
       </div>
     ),
@@ -512,7 +512,7 @@ export function ClientsPage() {
     <>
       <div data-testid="clients-page-root" className="flex min-h-0 flex-1 flex-col overflow-hidden">
         <div className="gerit-calendar-scrollbar min-h-0 flex-1 overflow-auto bg-background px-4 py-4 sm:px-6 dark:bg-background">
-          <div className="mb-5 overflow-hidden rounded-sm border border-border/80 bg-card shadow-[0_10px_30px_rgba(0,0,0,0.08)] dark:border-border dark:bg-card dark:shadow-[0_10px_30px_rgba(0,0,0,0.45)]">
+          <div className="mb-5 overflow-hidden rounded-sm border border-border/80 bg-card shadow-lg dark:border-border dark:bg-card dark:shadow-2xl">
             <div className="flex items-center justify-between gap-4 border-b border-border/70 bg-muted px-6 py-5 dark:border-border dark:bg-muted">
               <div>
                 <h1 className="text-3xl font-semibold tracking-[0.03em] text-foreground dark:text-foreground">
@@ -529,8 +529,6 @@ export function ClientsPage() {
           </div>
 
           <HubGrid
-            title={t("clients.title")}
-            subtitle={t("clients.subtitle")}
             columns={clientColumns}
             items={clients}
             renderRowCells={clientRowCells}

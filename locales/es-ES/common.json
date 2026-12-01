@@ -50,6 +50,7 @@
   "workspace.fallbackName": "vianahub.pt",
   "workspace.fallbackEmail": "vianahub.pt@gmail.com",
   "workspace.openDashboard": "Abrir panel",
+  "workspace.mobileMenuTitle": "Menú de navegación",
   "workspace.toggleSidebar": "Alternar barra lateral",
   "workspace.menu.expandSection": "Expandir sección",
   "workspace.menu.collapseSection": "Colapsar sección",

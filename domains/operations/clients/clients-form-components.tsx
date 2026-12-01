@@ -236,7 +236,7 @@ export function FormField({
         className="text-sm font-semibold text-muted-foreground dark:text-muted-foreground"
       >
         {label}
-        {required && <span className="ml-0.5 text-red-500">*</span>}
+        {required && <span className="ml-0.5 text-destructive">*</span>}
       </label>
       <Input
         id={inputId}
@@ -249,12 +249,12 @@ export function FormField({
         aria-describedby={error && errorId ? `${errorId}-error` : undefined}
         className={clsx(
           error
-            ? "border-red-500 focus-visible:border-red-500 focus-visible:ring-red-500/55"
+            ? "border-destructive focus-visible:border-destructive focus-visible:ring-destructive/55"
             : "",
         )}
       />
       {error && errorId && (
-        <p id={`${errorId}-error`} className="text-xs text-red-500" role="alert">
+        <p id={`${errorId}-error`} className="text-xs text-destructive" role="alert">
           {error}
         </p>
       )}

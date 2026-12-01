@@ -125,7 +125,7 @@ test("Tailwind expõe tokens e controlos usam borda e focus ring integrais", () 
     assert.ok(tailwind.includes("'" + token + "'") || tailwind.includes(token + ":"), "Tailwind não mapeia " + token);
   }
   for (const token of ["success-foreground", "success-soft-foreground", "warning-foreground", "warning-soft-foreground", "info-foreground", "info-soft-foreground", "destructive-soft-foreground"]) {
-    assert.ok(tailwind.includes("hsl(var(--" + token + "))"), "Tailwind não mapeia " + token);
+    assert.ok(tailwind.includes("hslToken(\"" + token + "\")"), "Tailwind não mapeia " + token + " com suporte a alpha");
   }
   for (const file of ["shared/ui/input.tsx", "shared/ui/select.tsx", "shared/ui/hub-select.tsx"]) {
     const source = fs.readFileSync(path.join(root, file), "utf8");
@@ -135,9 +135,18 @@ test("Tailwind expõe tokens e controlos usam borda e focus ring integrais", () 
   }
 });
 
-test("Tailwind aliases de focus mantêm os valores Light e Dark canónicos", () => {
-  assert.match(tailwind, /blue-focus-light.*#003CE0/);
-  assert.match(tailwind, /blue-focus-dark.*#B3C2FF/);
+test("Tailwind não expõe uma paleta paralela clockfy", () => {
+  assert.doesNotMatch(tailwind, /\bclockfy\s*:/);
+  assert.doesNotMatch(tailwind, /clockfy-/);
+});
+
+test("efeitos globais usam tokens e o thumb do scrollbar mantém contraste não textual", () => {
+  assert.match(css, /box-shadow:\s*0 0 0 0 hsl\(var\(--primary\) \/ 0\.14\)/);
+  assert.match(css, /html:not\(\.dark\) \.gerit-calendar-scrollbar\s*\{\s*scrollbar-color:\s*hsl\(var\(--input\)\) hsl\(var\(--muted\)\)/);
+  assert.match(css, /html\.dark \.gerit-calendar-scrollbar\s*\{\s*scrollbar-color:\s*hsl\(var\(--input\)\) hsl\(var\(--muted\)\)/);
+  for (const theme of ["light", "dark"]) {
+    expectContrast(themeTokens(theme), "input", "muted", 3, theme + " scrollbar thumb/muted track");
+  }
 });
 
 test("consumidores primary usam o token hover nomeado", () => {

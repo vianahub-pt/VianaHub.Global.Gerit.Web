@@ -320,8 +320,8 @@ export function ClientContactPersonsPanel({ clientId, active = true }: { clientI
 
   const renderStatus = useCallback((contact: ClientContactPersonSummary) => (
     <span className={"inline-flex rounded-full px-2.5 py-1 text-xs font-semibold " + (contact.isActive
-      ? "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200"
-      : "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200")}>
+      ? "bg-success-soft text-success-soft-foreground"
+      : "bg-destructive-soft text-destructive-soft-foreground")}>
       {t(contact.isActive ? "clients.status.active" : "clients.status.inactive")}
     </span>
   ), [t]);
@@ -332,7 +332,7 @@ export function ClientContactPersonsPanel({ clientId, active = true }: { clientI
     return (
       <div className="flex items-center justify-end gap-2">
         {canUpdate && canGetBy ? <button type="button" data-testid={`client-contact-edit-${contact.id}`} disabled={busyId === contact.id || detailLoading} onClick={(event) => { event.stopPropagation(); revealFormIfOutsideViewport(); void beginEdit(contact.id); }} className="inline-flex h-8 w-8 items-center justify-center text-foreground hover:text-primary disabled:opacity-50" title={t("clients.contacts.actions.edit")} aria-label={t("clients.contacts.actions.edit")}><SquarePen className="h-4 w-4" aria-hidden="true" /></button> : null}
-        {canToggle ? <button type="button" disabled={busyId === contact.id} onClick={(event) => { event.stopPropagation(); void toggleStatus(contact); }} className="inline-flex h-8 w-8 items-center justify-center text-foreground hover:text-primary disabled:opacity-50" title={t(contact.isActive ? "clients.actions.deactivate" : "clients.actions.activate")} aria-label={t(contact.isActive ? "clients.actions.deactivate" : "clients.actions.activate")}>{busyId === contact.id ? <Loader2 className="h-4 w-4 animate-spin" /> : contact.isActive ? <PowerOff className="h-4 w-4 text-red-500" aria-hidden="true" /> : <Power className="h-4 w-4 text-green-500" aria-hidden="true" />}</button> : null}
+        {canToggle ? <button type="button" disabled={busyId === contact.id} onClick={(event) => { event.stopPropagation(); void toggleStatus(contact); }} className="inline-flex h-8 w-8 items-center justify-center text-foreground hover:text-primary disabled:opacity-50" title={t(contact.isActive ? "clients.actions.deactivate" : "clients.actions.activate")} aria-label={t(contact.isActive ? "clients.actions.deactivate" : "clients.actions.activate")}>{busyId === contact.id ? <Loader2 className="h-4 w-4 animate-spin" /> : contact.isActive ? <PowerOff className="h-4 w-4 text-destructive" aria-hidden="true" /> : <Power className="h-4 w-4 text-success" aria-hidden="true" />}</button> : null}
         {canDelete ? <button type="button" disabled={busyId === contact.id} onClick={(event) => { event.stopPropagation(); deleteTarget.current = contact; setDeleteOpen(true); }} className="inline-flex h-8 w-8 items-center justify-center text-destructive hover:text-destructive disabled:opacity-50" title={t("clients.actions.delete")} aria-label={t("clients.actions.delete")}><Trash2 className="h-4 w-4" aria-hidden="true" /></button> : null}
       </div>
     );
@@ -345,7 +345,7 @@ export function ClientContactPersonsPanel({ clientId, active = true }: { clientI
   }, [page, pageData.totalPages]);
 
   if (clientId === null) {
-    return <section data-testid="client-contact-persons-unavailable" className="rounded-sm border border-border/80 bg-surface p-6 shadow-[0_10px_30px_rgba(0,0,0,0.08)]"><h2 className="text-lg font-semibold text-foreground">{t("clients.contacts.title")}</h2><p className="mt-2 text-sm text-muted-foreground">{t("clients.contacts.errors.clientRequired")}</p></section>;
+    return <section data-testid="client-contact-persons-unavailable" className="rounded-sm border border-border/80 bg-surface p-6 shadow-lg"><h2 className="text-lg font-semibold text-foreground">{t("clients.contacts.title")}</h2><p className="mt-2 text-sm text-muted-foreground">{t("clients.contacts.errors.clientRequired")}</p></section>;
   }
 
   if (!isHydrating && isAuthenticated && !canRead) {
@@ -365,7 +365,7 @@ export function ClientContactPersonsPanel({ clientId, active = true }: { clientI
     return (
       <section data-testid="client-contact-person-panel" className="space-y-4">
         {error ? <p role="alert" data-testid="client-contact-error" className="rounded-sm border border-destructive/40 bg-card p-4 text-sm text-destructive">{error}<button type="button" onClick={() => void loadPage()} className="ml-3 underline">{t("clients.contacts.actions.retry")}</button></p> : null}
-        {canRead || canCreate || canUpdate ? <section data-testid="client-contact-inline-form-panel" className="rounded-sm border border-border/80 bg-surface p-6 shadow-[0_10px_30px_rgba(0,0,0,0.08)]">
+        {canRead || canCreate || canUpdate ? <section data-testid="client-contact-inline-form-panel" className="rounded-sm border border-border/80 bg-surface p-6 shadow-lg">
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-lg font-semibold text-foreground">{t(mode === "edit" ? "clients.contacts.actions.edit" : mode === "create" ? "clients.contacts.actions.new" : "clients.contacts.form.selectToEdit")}</h2>
             <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
@@ -408,8 +408,6 @@ export function ClientContactPersonsPanel({ clientId, active = true }: { clientI
           </form>
         </section> : null}
         {canRead ? <HubGrid
-            title={t("clients.contacts.title")}
-            subtitle={t("clients.contacts.subtitle")}
             columns={columns}
             items={pageData.items}
             renderRowCells={(contact) => [contact.name, contact.cellPhoneNumber || "—", t(contact.isPrimary ? "clients.contacts.value.yes" : "clients.contacts.value.no")]}

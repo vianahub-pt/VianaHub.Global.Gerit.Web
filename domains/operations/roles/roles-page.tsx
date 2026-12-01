@@ -167,7 +167,7 @@ export function RolesPage() {
   }, [bulkUploading, fetchWithAuth, loadRoles, t, toast]);
 
   const renderStatus = useCallback((role: RoleRecord) => (
-    <span className={clsx("inline-flex rounded-full px-2.5 py-1 text-xs font-semibold", role.isActive ? "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200" : "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200")}>
+    <span className={clsx("inline-flex rounded-full px-2.5 py-1 text-xs font-semibold", role.isActive ? "bg-success-soft text-success-soft-foreground" : "bg-destructive-soft text-destructive-soft-foreground")}>
       {role.isActive ? t("roles.status.active") : t("roles.status.inactive")}
     </span>
   ), [t]);
@@ -175,8 +175,8 @@ export function RolesPage() {
   const renderActions = useCallback((role: RoleRecord) => (
     <div className="flex items-center justify-end gap-2">
       {access.getBy ? <button type="button" disabled={busyRoleId === role.id} onClick={(event) => { event.stopPropagation(); router.push(`/roles/${role.id}/`); }} className="inline-flex h-8 w-8 items-center justify-center text-foreground hover:text-primary disabled:opacity-50" title={t("roles.actions.edit")} aria-label={t("roles.actions.edit")}><SquarePen className="h-4 w-4" aria-hidden="true" /></button> : null}
-      {(role.isActive ? access.deactivate : access.activate) ? <button type="button" disabled={busyRoleId === role.id} onClick={(event) => { event.stopPropagation(); void toggleStatus(role); }} className="inline-flex h-8 w-8 items-center justify-center hover:text-primary disabled:opacity-50" title={t(role.isActive ? "roles.actions.deactivate" : "roles.actions.activate")} aria-label={t(role.isActive ? "roles.actions.deactivate" : "roles.actions.activate")}>{busyRoleId === role.id ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : role.isActive ? <PowerOff className="h-4 w-4 text-red-500" aria-hidden="true" /> : <Power className="h-4 w-4 text-green-500" aria-hidden="true" />}</button> : null}
-      {access.delete ? <button type="button" disabled={busyRoleId === role.id} onClick={(event) => { event.stopPropagation(); requestDelete(role); }} className="inline-flex h-8 w-8 items-center justify-center hover:text-destructive disabled:opacity-50" title={t("roles.actions.delete")} aria-label={t("roles.actions.delete")}><Trash2 className="h-4 w-4 text-red-500" aria-hidden="true" /></button> : null}
+      {(role.isActive ? access.deactivate : access.activate) ? <button type="button" disabled={busyRoleId === role.id} onClick={(event) => { event.stopPropagation(); void toggleStatus(role); }} className="inline-flex h-8 w-8 items-center justify-center hover:text-primary disabled:opacity-50" title={t(role.isActive ? "roles.actions.deactivate" : "roles.actions.activate")} aria-label={t(role.isActive ? "roles.actions.deactivate" : "roles.actions.activate")}>{busyRoleId === role.id ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : role.isActive ? <PowerOff className="h-4 w-4 text-destructive" aria-hidden="true" /> : <Power className="h-4 w-4 text-success" aria-hidden="true" />}</button> : null}
+      {access.delete ? <button type="button" disabled={busyRoleId === role.id} onClick={(event) => { event.stopPropagation(); requestDelete(role); }} className="inline-flex h-8 w-8 items-center justify-center hover:text-destructive disabled:opacity-50" title={t("roles.actions.delete")} aria-label={t("roles.actions.delete")}><Trash2 className="h-4 w-4 text-destructive" aria-hidden="true" /></button> : null}
     </div>
   ), [access.activate, access.deactivate, access.delete, access.getBy, busyRoleId, requestDelete, router, t, toggleStatus]);
 
@@ -200,15 +200,14 @@ export function RolesPage() {
   return (
     <div data-testid="roles-page-root" className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <div className="gerit-calendar-scrollbar min-h-0 flex-1 overflow-auto bg-background px-4 py-4 sm:px-6 dark:bg-background">
-        <div className="mb-5 overflow-hidden rounded-sm border border-border/80 bg-card shadow-[0_10px_30px_rgba(0,0,0,0.08)] dark:border-border dark:bg-card">
+        <div className="mb-5 overflow-hidden rounded-sm border border-border/80 bg-card shadow-lg dark:border-border dark:bg-card dark:shadow-2xl">
           <div className="flex items-center justify-between gap-4 border-b border-border/70 bg-muted px-6 py-5 dark:border-border dark:bg-muted">
             <div><h1 className="text-3xl font-semibold tracking-[0.03em] text-foreground">{t("roles.title")}</h1><p className="mt-1 text-sm uppercase tracking-[0.3em] text-muted-foreground">{t("roles.subtitle")}</p></div>
             {gridToolbar}
           </div>
         </div>
         {!loading && !access.getPaged ? <section role="alert" className="rounded-sm border border-destructive/40 bg-card p-6 text-sm text-destructive">{t("roles.errors.permissionDenied")}</section> : null}
-        {access.getPaged ? <HubGrid
-          title={t("roles.title")} subtitle={t("roles.subtitle")} columns={columns} items={roles}
+        {access.getPaged ? <HubGrid columns={columns} items={roles}
           renderRowCells={(role) => [role.name]} renderStatus={renderStatus} statusColumnLabel={t("roles.table.status")}
           renderActions={renderActions} actionsColumnLabel={t("roles.table.actions")} rowDensity={rowDensity}
           densityOptions={densityOptions} onDensityChange={setRowDensity} sortBy="Name" sortDirection={sortDirection}

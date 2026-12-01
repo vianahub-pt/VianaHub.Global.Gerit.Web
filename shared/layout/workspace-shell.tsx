@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
+import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { ChevronLeft, ChevronRight, Menu, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, useId } from "react";
 import type { ReactNode } from "react";
@@ -19,6 +20,7 @@ import { useWorkspaceMenuConfig } from "@/domains/workspace/workspace-menu-confi
 
 function WorkspaceShellFrame({ children, headerControls }: { children: ReactNode; headerControls?: ReactNode }) {
   const router = useRouter();
+  const pathname = usePathname();
   const { resolvedTheme } = useTheme();
   const { isAuthenticated, isHydrating, session } = useAuth();
   const { state, toggleSidebar } = useDashboardShell();
@@ -28,8 +30,9 @@ function WorkspaceShellFrame({ children, headerControls }: { children: ReactNode
   const [hoveredSection, setHoveredSection] = useState<string | null>(null);
   const [sectionIconTop, setSectionIconTop] = useState<number>(0);
   const menuSections = useWorkspaceMenuConfig();
-  const mobileMenuRef = useRef<HTMLDivElement>(null);
   const hamburgerRef = useRef<HTMLButtonElement>(null);
+  const mobileMenuCloseRef = useRef<HTMLButtonElement>(null);
+  const mobileMenuPathnameRef = useRef(pathname);
   const generatedId = useId();
 
   const isDark = mounted ? resolvedTheme === "dark" : false;
@@ -45,6 +48,7 @@ function WorkspaceShellFrame({ children, headerControls }: { children: ReactNode
       fallbackName: t("workspace.fallbackName"),
       fallbackEmail: t("workspace.fallbackEmail"),
       openDashboard: t("workspace.openDashboard"),
+      mobileMenuTitle: t("workspace.mobileMenuTitle"),
       toggleSidebar: t("workspace.toggleSidebar"),
     }),
     [t],
@@ -61,16 +65,26 @@ function WorkspaceShellFrame({ children, headerControls }: { children: ReactNode
   }, [isAuthenticated, isHydrating, router]);
 
   useEffect(() => {
+    if (mobileMenuOpen && pathname !== mobileMenuPathnameRef.current) {
+      setMobileMenuOpen(false);
+    }
+  }, [mobileMenuOpen, pathname]);
+
+  useEffect(() => {
     if (!mobileMenuOpen) return;
-    const handleKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setMobileMenuOpen(false);
-        hamburgerRef.current?.focus();
-      }
+    const desktopViewport = window.matchMedia("(min-width: 1024px)");
+    const closeOnDesktop = () => {
+      if (desktopViewport.matches) setMobileMenuOpen(false);
     };
-    document.addEventListener("keydown", handleKey);
-    return () => document.removeEventListener("keydown", handleKey);
+    closeOnDesktop();
+    desktopViewport.addEventListener("change", closeOnDesktop);
+    return () => desktopViewport.removeEventListener("change", closeOnDesktop);
   }, [mobileMenuOpen]);
+
+  const handleMobileMenuOpenChange = useCallback((open: boolean) => {
+    if (open) mobileMenuPathnameRef.current = pathname;
+    setMobileMenuOpen(open);
+  }, [pathname]);
 
   // Close floating panel when clicking outside the sidebar
   useEffect(() => {
@@ -90,6 +104,7 @@ function WorkspaceShellFrame({ children, headerControls }: { children: ReactNode
   }
 
   return (
+    <DialogPrimitive.Root open={mobileMenuOpen} onOpenChange={handleMobileMenuOpenChange}>
     <SidebarProvider open={!state.sidebarCollapsed} onOpenChange={(open) => { if (open !== !state.sidebarCollapsed) toggleSidebar(); }}>
       <div
         id={`workspace-shell-${generatedId}`}
@@ -100,19 +115,18 @@ function WorkspaceShellFrame({ children, headerControls }: { children: ReactNode
         <HubNav
         left={
           <>
-            <button
-              ref={hamburgerRef}
-              id={`hamburger-menu-${generatedId}`}
-              type="button"
-              data-testid="hamburger-menu"
-              className="lg:hidden inline-flex h-10 w-10 items-center justify-center rounded-md text-muted-foreground hover:text-foreground"
-              onClick={() => setMobileMenuOpen(true)}
-              aria-label="Abrir menu"
-              aria-expanded={mobileMenuOpen}
-              aria-controls="mobile-menu"
-            >
-              <Menu className="h-5 w-5" />
-            </button>
+            <DialogPrimitive.Trigger asChild>
+              <button
+                ref={hamburgerRef}
+                id={`hamburger-menu-${generatedId}`}
+                type="button"
+                data-testid="hamburger-menu"
+                className="lg:hidden inline-flex h-10 w-10 items-center justify-center rounded-md text-muted-foreground hover:text-foreground"
+                aria-label="Abrir menu"
+              >
+                <Menu className="h-5 w-5" />
+              </button>
+            </DialogPrimitive.Trigger>
             <Link
               href="/"
               className="flex items-center justify-center rounded-lg transition-colors hover:bg-secondary px-2 py-1"
@@ -154,44 +168,55 @@ function WorkspaceShellFrame({ children, headerControls }: { children: ReactNode
         }
       />
 
-      {mobileMenuOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden">
-          <div
-            className="fixed inset-0 bg-black/50"
-            onClick={() => setMobileMenuOpen(false)}
-          />
-          <aside
-            id="mobile-menu"
-            ref={mobileMenuRef}
-            data-testid="mobile-menu"
-            role="dialog"
-            aria-modal="true"
-            className="fixed inset-y-0 left-0 z-50 w-64 bg-card shadow-xl animate-slide-in-left"
-          >
-            <div className="flex h-14 items-center justify-between border-b px-4">
-              <GeritLogo variant="horizontal" width={120} height={30} />
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Overlay
+          data-testid="mobile-menu-backdrop"
+          className="fixed inset-0 z-50 bg-scrim/50 lg:hidden"
+          onClick={() => handleMobileMenuOpenChange(false)}
+        />
+        <DialogPrimitive.Content
+          id="mobile-menu"
+          data-testid="mobile-menu"
+          className="fixed inset-y-0 left-0 z-50 w-64 bg-card shadow-xl animate-slide-in-left lg:hidden"
+          onOpenAutoFocus={(event) => {
+            event.preventDefault();
+            mobileMenuCloseRef.current?.focus({ preventScroll: true });
+          }}
+          onCloseAutoFocus={(event) => {
+            const trigger = hamburgerRef.current;
+            if (
+              pathname !== mobileMenuPathnameRef.current ||
+              !trigger ||
+              trigger.disabled ||
+              trigger.getClientRects().length === 0
+            ) {
+              event.preventDefault();
+            }
+          }}
+        >
+          <DialogPrimitive.Title className="sr-only">{copy.mobileMenuTitle}</DialogPrimitive.Title>
+          <div className="flex h-14 items-center justify-between border-b px-4">
+            <GeritLogo variant="horizontal" width={120} height={30} />
+            <DialogPrimitive.Close asChild>
               <button
+                ref={mobileMenuCloseRef}
                 id={`close-mobile-menu-${generatedId}`}
                 type="button"
                 data-testid="close-mobile-menu"
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  hamburgerRef.current?.focus();
-                }}
                 className="inline-flex h-10 w-10 items-center justify-center rounded-md text-muted-foreground hover:text-foreground"
                 aria-label="Fechar menu"
               >
                 <X className="h-5 w-5" />
               </button>
-            </div>
-            <HubMenu
-              sections={menuSections}
-              collapsed={false}
-              onToggleCollapse={toggleSidebar}
-            />
-          </aside>
-        </div>
-      )}
+            </DialogPrimitive.Close>
+          </div>
+          <HubMenu
+            sections={menuSections}
+            collapsed={false}
+            onToggleCollapse={toggleSidebar}
+          />
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
 
       <div
         className="flex min-h-0 w-full min-w-0 flex-1 overflow-hidden"
@@ -249,6 +274,7 @@ function WorkspaceShellFrame({ children, headerControls }: { children: ReactNode
       </div>
       </div>
     </SidebarProvider>
+    </DialogPrimitive.Root>
   );
 }
 

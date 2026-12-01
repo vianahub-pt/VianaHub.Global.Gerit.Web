@@ -73,7 +73,7 @@ function SelectField({ label, value, onChange, options, disabled, required, plac
 }
 
 function LifecycleBadge({ active, label }: { active: boolean; label: string }) {
-  return <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${active ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200" : "bg-muted text-muted-foreground"}`}>{label}</span>;
+  return <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${active ? "bg-success-soft text-success-soft-foreground" : "bg-muted text-muted-foreground"}`}>{label}</span>;
 }
 
 export function ClientListPage() {
@@ -173,8 +173,8 @@ export function ClientListPage() {
   const renderActions = (client: ClientRecord): ReactNode => <div className="flex items-center justify-end gap-1">
     {canUpdate && canGetBy && <button type="button" className="inline-flex h-8 w-8 items-center justify-center text-foreground hover:text-primary disabled:opacity-50" aria-label={t("clients.actions.edit")} title={t("clients.actions.edit")} onClick={(event) => { event.stopPropagation(); openDetail(client); }}><SquarePen className="h-4 w-4" aria-hidden="true" /></button>}
 
-    {((client.isActive && canDeactivate) || (!client.isActive && canActivate)) && <button type="button" className="inline-flex h-8 w-8 items-center justify-center hover:text-primary disabled:opacity-50" disabled={busyId === client.id} aria-label={t(client.isActive ? "clients.v1.actions.deactivate" : "clients.v1.actions.activate")} title={t(client.isActive ? "clients.v1.actions.deactivate" : "clients.v1.actions.activate")} onClick={(event) => { event.stopPropagation(); void toggleLifecycle(client); }}>{client.isActive ? <PowerOff className="h-4 w-4 text-red-500" aria-hidden="true" /> : <Power className="h-4 w-4 text-green-500" aria-hidden="true" />}</button>}
-    {canDelete && <button type="button" className="inline-flex h-8 w-8 items-center justify-center hover:text-destructive disabled:opacity-50" disabled={busyId === client.id} aria-label={t("clients.actions.delete")} title={t("clients.actions.delete")} onClick={(event) => { event.stopPropagation(); setDeleteTarget(client); }}><Trash2 className="h-4 w-4 text-red-500" aria-hidden="true" /></button>}
+    {((client.isActive && canDeactivate) || (!client.isActive && canActivate)) && <button type="button" className="inline-flex h-8 w-8 items-center justify-center hover:text-primary disabled:opacity-50" disabled={busyId === client.id} aria-label={t(client.isActive ? "clients.v1.actions.deactivate" : "clients.v1.actions.activate")} title={t(client.isActive ? "clients.v1.actions.deactivate" : "clients.v1.actions.activate")} onClick={(event) => { event.stopPropagation(); void toggleLifecycle(client); }}>{client.isActive ? <PowerOff className="h-4 w-4 text-destructive" aria-hidden="true" /> : <Power className="h-4 w-4 text-success" aria-hidden="true" />}</button>}
+    {canDelete && <button type="button" className="inline-flex h-8 w-8 items-center justify-center hover:text-destructive disabled:opacity-50" disabled={busyId === client.id} aria-label={t("clients.actions.delete")} title={t("clients.actions.delete")} onClick={(event) => { event.stopPropagation(); setDeleteTarget(client); }}><Trash2 className="h-4 w-4 text-destructive" aria-hidden="true" /></button>}
   </div>;
   if (!isHydrating && isAuthenticated && !canRead) return (
     <div data-testid="clients-page-root" className="flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -187,7 +187,7 @@ export function ClientListPage() {
   return (
     <div data-testid="clients-page-root" className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <div className="gerit-calendar-scrollbar min-h-0 flex-1 overflow-auto bg-background px-4 py-4 sm:px-6">
-        <div className="mb-5 overflow-hidden rounded-sm border border-border/80 bg-card shadow-[0_10px_30px_rgba(0,0,0,0.08)] dark:border-border dark:bg-card dark:shadow-[0_10px_30px_rgba(0,0,0,0.45)]">
+        <div className="mb-5 overflow-hidden rounded-sm border border-border/80 bg-card shadow-lg dark:border-border dark:bg-card dark:shadow-2xl">
           <div className="flex flex-col gap-4 border-b border-border/70 bg-muted px-6 py-5 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h1 className="text-3xl font-semibold tracking-[0.03em] text-foreground">{t("clients.title")}</h1>
@@ -197,8 +197,7 @@ export function ClientListPage() {
           </div>
         </div>
         {error && <p role="alert" className="mb-5 rounded-sm border border-destructive/40 bg-card p-4 text-sm text-destructive">{error}</p>}
-        <HubGrid
-          title={t("clients.title")} subtitle={t("clients.subtitle")} columns={columns} items={items}
+        <HubGrid columns={columns} items={items}
           renderRowCells={(client) => [client.name ?? "—", client.phoneNumber ?? "—", client.partyTypeName ?? "—"]}
           renderStatus={(client) => <LifecycleBadge active={client.isActive} label={t(client.isActive ? "clients.status.active" : "clients.status.inactive")} />}
           statusColumnLabel={t("clients.table.status")} renderActions={renderActions} actionsColumnLabel={t("clients.table.actions")}
@@ -456,7 +455,7 @@ export function ClientFormPage({ clientId }: { clientId?: string }) {
   return (
     <div data-testid={isEditingRoute ? "client-detail-page" : "client-create-page"} className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <div className="gerit-calendar-scrollbar flex min-h-0 flex-1 flex-col overflow-auto bg-background px-4 py-4 sm:px-6">
-        <header className="mb-6 flex flex-col gap-4 rounded-sm border border-border/80 bg-card px-6 py-5 shadow-[0_10px_30px_rgba(0,0,0,0.08)] sm:flex-row sm:items-center sm:justify-between">
+        <header className="mb-6 flex flex-col gap-4 rounded-sm border border-border/80 bg-card px-6 py-5 shadow-lg sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-4">
             <button type="button" onClick={() => router.push("/clients/")} className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-secondary hover:text-primary" title={t("clients.actions.back")} aria-label={t("clients.actions.back")}><ArrowLeft className="h-5 w-5" /></button>
             <div>
@@ -468,7 +467,7 @@ export function ClientFormPage({ clientId }: { clientId?: string }) {
             </div>
           </div>
           {isEditingRoute && client && <div className="flex flex-wrap items-center gap-2 self-start sm:self-center">
-            {((client.isActive && canDeactivate) || (!client.isActive && canActivate)) && <button type="button" className="inline-flex items-center gap-2 rounded-sm border border-input bg-card px-4 py-2 text-sm font-semibold text-foreground transition-colors hover:border-ring hover:text-primary disabled:opacity-50" data-testid="client-lifecycle-toggle" disabled={lifecycleSubmitting} onClick={() => void toggleLifecycle()}>{lifecycleSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : client.isActive ? <PowerOff className="h-4 w-4 text-red-500" aria-hidden="true" /> : <Power className="h-4 w-4 text-green-500" aria-hidden="true" />}{t(client.isActive ? "clients.v1.actions.deactivate" : "clients.v1.actions.activate")}</button>}
+            {((client.isActive && canDeactivate) || (!client.isActive && canActivate)) && <button type="button" className="inline-flex items-center gap-2 rounded-sm border border-input bg-card px-4 py-2 text-sm font-semibold text-foreground transition-colors hover:border-ring hover:text-primary disabled:opacity-50" data-testid="client-lifecycle-toggle" disabled={lifecycleSubmitting} onClick={() => void toggleLifecycle()}>{lifecycleSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : client.isActive ? <PowerOff className="h-4 w-4 text-destructive" aria-hidden="true" /> : <Power className="h-4 w-4 text-success" aria-hidden="true" />}{t(client.isActive ? "clients.v1.actions.deactivate" : "clients.v1.actions.activate")}</button>}
 
             {canDelete && <button type="button" className="inline-flex items-center gap-2 rounded-sm border border-destructive/40 bg-card px-4 py-2 text-sm font-semibold text-destructive transition-colors hover:border-destructive" data-testid="client-delete" onClick={() => setDeleteOpen(true)}><Trash2 className="h-4 w-4" />{t("clients.actions.delete")}</button>}
           </div>}
@@ -490,7 +489,7 @@ export function ClientFormPage({ clientId }: { clientId?: string }) {
         <div hidden={selectedTab !== "client"}>
         {loading || catalogsLoading ? <div role="status" className="flex items-center justify-center py-20"><Loader2 className="h-8 w-8 animate-spin text-primary" /><span className="ml-3 text-sm text-muted-foreground">{t("clients.loading")}</span></div> : (
           <form onSubmit={(event) => void submit(event)} className="space-y-6" data-testid="client-form">
-            <section data-testid="client-fields-section" className="rounded-sm border border-border/80 bg-surface p-6 shadow-[0_10px_30px_rgba(0,0,0,0.08)]">
+            <section data-testid="client-fields-section" className="rounded-sm border border-border/80 bg-surface p-6 shadow-lg">
               <fieldset disabled={fieldsDisabled} data-testid="client-fields-grid" className="grid grid-cols-1 gap-x-5 gap-y-5 lg:grid-cols-3">
                 <SelectField label={t("clients.v1.fields.partyType")} value={values.partyTypeId} onChange={(value) => setValues((current) => ({ ...current, partyTypeId: value, ...(value === "1" ? { companyRegistrationNumber: "", economicActivityCode: "", numberOfEmployees: "" } : { birthDate: "", gender: "", nationality: "" }) }))} options={activePartyTypes.map((item: CatalogOption) => ({ value: String(item.id), label: item.name }))} disabled={fieldsDisabled || isEditingRoute} required placeholder={t("clients.v1.select")} testId="client-party-type" className="lg:col-start-1 lg:row-start-1" preserveOptionOrder />
                 <SelectField label={t("clients.v1.fields.acquisitionSource")} value={values.acquisitionSourceTypeId} onChange={(value) => updateValue("acquisitionSourceTypeId", value)} options={activeSources.map((item) => ({ value: String(item.id), label: item.name }))} disabled={fieldsDisabled} required placeholder={t("clients.v1.select")} testId="client-acquisition-source" className="lg:col-start-2 lg:row-start-1" />
@@ -550,7 +549,7 @@ export function ClientFormPage({ clientId }: { clientId?: string }) {
         </div>
         {(["documents", "fiscalData"] as const).map((tabId) => (
           <div key={tabId} hidden={selectedTab !== tabId}>
-            <section className="rounded-sm border border-border/80 bg-surface p-6 shadow-[0_10px_30px_rgba(0,0,0,0.08)]">
+            <section className="rounded-sm border border-border/80 bg-surface p-6 shadow-lg">
               <h2 className="text-lg font-semibold text-foreground">{relatedTabs.find((item) => item.id === tabId)?.label}</h2>
               <p className="mt-2 text-sm text-muted-foreground">{relatedTabContent[tabId]}</p>
             </section>

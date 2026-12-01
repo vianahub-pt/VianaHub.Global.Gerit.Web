@@ -320,8 +320,8 @@ export function ClientContactPersonsPanel({ clientId, active = true }: { clientI
 
   const renderStatus = useCallback((contact: ClientContactPersonSummary) => (
     <span className={"inline-flex rounded-full px-2.5 py-1 text-xs font-semibold " + (contact.isActive
-      ? "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200"
-      : "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200")}>
+      ? "bg-success-soft text-success-soft-foreground"
+      : "bg-destructive-soft text-destructive-soft-foreground")}>
       {t(contact.isActive ? "clients.status.active" : "clients.status.inactive")}
     </span>
   ), [t]);
@@ -332,7 +332,7 @@ export function ClientContactPersonsPanel({ clientId, active = true }: { clientI
     return (
       <div className="flex items-center justify-end gap-2">
         {canUpdate && canGetBy ? <button type="button" data-testid={`client-contact-edit-${contact.id}`} disabled={busyId === contact.id || detailLoading} onClick={(event) => { event.stopPropagation(); revealFormIfOutsideViewport(); void beginEdit(contact.id); }} className="inline-flex h-8 w-8 items-center justify-center text-foreground hover:text-primary disabled:opacity-50" title={t("clients.contacts.actions.edit")} aria-label={t("clients.contacts.actions.edit")}><SquarePen className="h-4 w-4" aria-hidden="true" /></button> : null}
-        {canToggle ? <button type="button" disabled={busyId === contact.id} onClick={(event) => { event.stopPropagation(); void toggleStatus(contact); }} className="inline-flex h-8 w-8 items-center justify-center text-foreground hover:text-primary disabled:opacity-50" title={t(contact.isActive ? "clients.actions.deactivate" : "clients.actions.activate")} aria-label={t(contact.isActive ? "clients.actions.deactivate" : "clients.actions.activate")}>{busyId === contact.id ? <Loader2 className="h-4 w-4 animate-spin" /> : contact.isActive ? <PowerOff className="h-4 w-4 text-red-500" aria-hidden="true" /> : <Power className="h-4 w-4 text-green-500" aria-hidden="true" />}</button> : null}
+        {canToggle ? <button type="button" disabled={busyId === contact.id} onClick={(event) => { event.stopPropagation(); void toggleStatus(contact); }} className="inline-flex h-8 w-8 items-center justify-center text-foreground hover:text-primary disabled:opacity-50" title={t(contact.isActive ? "clients.actions.deactivate" : "clients.actions.activate")} aria-label={t(contact.isActive ? "clients.actions.deactivate" : "clients.actions.activate")}>{busyId === contact.id ? <Loader2 className="h-4 w-4 animate-spin" /> : contact.isActive ? <PowerOff className="h-4 w-4 text-destructive" aria-hidden="true" /> : <Power className="h-4 w-4 text-success" aria-hidden="true" />}</button> : null}
         {canDelete ? <button type="button" disabled={busyId === contact.id} onClick={(event) => { event.stopPropagation(); deleteTarget.current = contact; setDeleteOpen(true); }} className="inline-flex h-8 w-8 items-center justify-center text-destructive hover:text-destructive disabled:opacity-50" title={t("clients.actions.delete")} aria-label={t("clients.actions.delete")}><Trash2 className="h-4 w-4" aria-hidden="true" /></button> : null}
       </div>
     );

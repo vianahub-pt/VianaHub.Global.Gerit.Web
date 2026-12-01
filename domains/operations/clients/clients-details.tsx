@@ -2440,11 +2440,11 @@ export function ClientsDetailsPage({ clientId: clientIdProp }: { clientId?: stri
       contact.phoneNumber ?? "-",
       contact.email ?? "-",
       contact.isPrimary ? (
-        <span className="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200">
+        <span className="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold bg-success-soft text-success-soft-foreground">
           {t("common.yes")}
         </span>
       ) : (
-        <span className="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400">
+        <span className="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold bg-muted text-muted-foreground">
           {t("common.no")}
         </span>
       ),
@@ -2488,8 +2488,8 @@ export function ClientsDetailsPage({ clientId: clientIdProp }: { clientId?: stri
           }
         >
           {contact.isActive
-            ? <PowerOff className="h-4 w-4 text-red-500 dark:text-red-400" />
-            : <Power className="h-4 w-4 text-green-500 dark:text-green-400" />}
+            ? <PowerOff className="h-4 w-4 text-destructive" />
+            : <Power className="h-4 w-4 text-success" />}
         </button>
         <button
           type="button"
@@ -2497,7 +2497,7 @@ export function ClientsDetailsPage({ clientId: clientIdProp }: { clientId?: stri
           className="inline-flex h-10 w-10 items-center justify-center transition-colors hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring"
           title={t("clients.actions.delete")}
         >
-          <Trash2 className="h-4 w-4 text-red-500 dark:text-red-400" />
+          <Trash2 className="h-4 w-4 text-destructive" />
         </button>
       </div>
     ),
@@ -2603,20 +2603,20 @@ export function ClientsDetailsPage({ clientId: clientIdProp }: { clientId?: stri
       contact.cellPhoneNumber ?? "-",
       contact.email ?? "-",
       contact.isWhatsapp ? (
-        <span className="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200">
+        <span className="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold bg-success-soft text-success-soft-foreground">
           {t("common.yes")}
         </span>
       ) : (
-        <span className="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400">
+        <span className="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold bg-muted text-muted-foreground">
           {t("common.no")}
         </span>
       ),
       contact.isPrimary ? (
-        <span className="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200">
+        <span className="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold bg-success-soft text-success-soft-foreground">
           {t("common.yes")}
         </span>
       ) : (
-        <span className="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400">
+        <span className="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold bg-muted text-muted-foreground">
           {t("common.no")}
         </span>
       ),
@@ -2660,8 +2660,8 @@ export function ClientsDetailsPage({ clientId: clientIdProp }: { clientId?: stri
           }
         >
           {contact.isActive
-            ? <PowerOff className="h-4 w-4 text-red-500 dark:text-red-400" />
-            : <Power className="h-4 w-4 text-green-500 dark:text-green-400" />}
+            ? <PowerOff className="h-4 w-4 text-destructive" />
+            : <Power className="h-4 w-4 text-success" />}
         </button>
         <button
           type="button"
@@ -2669,7 +2669,7 @@ export function ClientsDetailsPage({ clientId: clientIdProp }: { clientId?: stri
           className="inline-flex h-10 w-10 items-center justify-center transition-colors hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring"
           title={t("clients.actions.delete")}
         >
-          <Trash2 className="h-4 w-4 text-red-500 dark:text-red-400" />
+          <Trash2 className="h-4 w-4 text-destructive" />
         </button>
       </div>
     ),
@@ -2809,8 +2809,8 @@ export function ClientsDetailsPage({ clientId: clientIdProp }: { clientId?: stri
           }
         >
           {address.isActive
-            ? <PowerOff className="h-4 w-4 text-red-500 dark:text-red-400" />
-            : <Power className="h-4 w-4 text-green-500 dark:text-green-400" />}
+            ? <PowerOff className="h-4 w-4 text-destructive" />
+            : <Power className="h-4 w-4 text-success" />}
         </button>
         <button
           type="button"
@@ -2818,7 +2818,7 @@ export function ClientsDetailsPage({ clientId: clientIdProp }: { clientId?: stri
           className="inline-flex h-10 w-10 items-center justify-center transition-colors hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring"
           title={t("clients.actions.delete")}
         >
-          <Trash2 className="h-4 w-4 text-red-500 dark:text-red-400" />
+          <Trash2 className="h-4 w-4 text-destructive" />
         </button>
       </div>
     ),
@@ -2919,11 +2919,11 @@ export function ClientsDetailsPage({ clientId: clientIdProp }: { clientId?: stri
       item.vatNumber ?? "-",
       item.fiscalCountry ?? "-",
       item.isVatRegistered ? (
-        <span className="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200">
+        <span className="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold bg-success-soft text-success-soft-foreground">
           {t("common.yes")}
         </span>
       ) : (
-        <span className="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400">
+        <span className="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold bg-muted text-muted-foreground">
           {t("common.no")}
         </span>
       ),
@@ -2969,8 +2969,8 @@ export function ClientsDetailsPage({ clientId: clientIdProp }: { clientId?: stri
           }
         >
           {item.isActive
-            ? <PowerOff className="h-4 w-4 text-red-500 dark:text-red-400" />
-            : <Power className="h-4 w-4 text-green-500 dark:text-green-400" />}
+            ? <PowerOff className="h-4 w-4 text-destructive" />
+            : <Power className="h-4 w-4 text-success" />}
         </button>
         <button
           type="button"
@@ -2978,7 +2978,7 @@ export function ClientsDetailsPage({ clientId: clientIdProp }: { clientId?: stri
           className="inline-flex h-10 w-10 items-center justify-center transition-colors hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring"
           title={t("clients.actions.delete")}
         >
-          <Trash2 className="h-4 w-4 text-red-500 dark:text-red-400" />
+          <Trash2 className="h-4 w-4 text-destructive" />
         </button>
       </div>
     ),
@@ -3097,11 +3097,11 @@ export function ClientsDetailsPage({ clientId: clientIdProp }: { clientId?: stri
       item.consentType ?? "-",
       item.consentOriginType ?? "-",
       item.granted ? (
-        <span className="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200">
+        <span className="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold bg-success-soft text-success-soft-foreground">
           {t("common.yes")}
         </span>
       ) : (
-        <span className="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400">
+        <span className="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold bg-muted text-muted-foreground">
           {t("common.no")}
         </span>
       ),
@@ -3146,8 +3146,8 @@ export function ClientsDetailsPage({ clientId: clientIdProp }: { clientId?: stri
           }
         >
           {item.isActive
-            ? <PowerOff className="h-4 w-4 text-red-500 dark:text-red-400" />
-            : <Power className="h-4 w-4 text-green-500 dark:text-green-400" />}
+            ? <PowerOff className="h-4 w-4 text-destructive" />
+            : <Power className="h-4 w-4 text-success" />}
         </button>
         <button
           type="button"
@@ -3155,7 +3155,7 @@ export function ClientsDetailsPage({ clientId: clientIdProp }: { clientId?: stri
           className="inline-flex h-10 w-10 items-center justify-center transition-colors hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring"
           title={t("clients.actions.delete")}
         >
-          <Trash2 className="h-4 w-4 text-red-500 dark:text-red-400" />
+          <Trash2 className="h-4 w-4 text-destructive" />
         </button>
       </div>
     ),
@@ -4344,8 +4344,8 @@ export function ClientsDetailsPage({ clientId: clientIdProp }: { clientId?: stri
                       className={clsx(
                         "inline-flex rounded-full px-3 py-1 text-xs font-semibold",
                         client.isActive
-                          ? "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400"
-                          : "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400",
+                          ? "bg-success-soft text-success-soft-foreground"
+                          : "bg-destructive-soft text-destructive-soft-foreground",
                       )}
                     >
                       {client.isActive ? t("clients.status.active") : t("clients.status.inactive")}
@@ -4365,8 +4365,8 @@ export function ClientsDetailsPage({ clientId: clientIdProp }: { clientId?: stri
                   className={clsx(
                     "inline-flex items-center gap-2 rounded-sm border px-4 py-2 text-sm font-semibold transition-colors",
                     client.isActive
-                      ? "border-red-300 bg-white text-red-700 hover:bg-red-50 dark:border-red-800 dark:bg-transparent dark:text-red-400 dark:hover:bg-red-950/30"
-                      : "border-green-300 bg-white text-green-700 hover:bg-green-50 dark:border-green-800 dark:bg-transparent dark:text-green-400 dark:hover:bg-green-950/30",
+                      ? "border-destructive/40 bg-card text-destructive hover:bg-destructive-soft"
+                      : "border-success/40 bg-card text-success hover:bg-success-soft",
                   )}
                 >
                   <Power className="h-4 w-4" />

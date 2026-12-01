@@ -8,6 +8,7 @@ const select = read("shared/ui/select.tsx");
 const textarea = read("shared/ui/textarea.tsx");
 const toggle = read("shared/ui/hub-switch.tsx");
 const tabs = read("shared/ui/hub-tabs.tsx");
+const alertDialog = read("shared/ui/alert-dialog.tsx");
 const client = read("domains/operations/clients/clients-v1.tsx");
 const legacyClientFields = read("domains/operations/clients/clients-form-components.tsx");
 const preferences = read("domains/identity/preferences/user-preferences-page.tsx");
@@ -133,4 +134,13 @@ test("Client V1 and legacy Client fields both use HubSelect and preserve callbac
   assert.match(toggleField, /<HubSwitch[\s\S]*?checked=\{checked\}[\s\S]*?onCheckedChange=\{onChange\}/);
   assert.ok(toggleField.includes('aria-labelledby={labelId + " " + valueId}'));
   assert.ok(toggleField.includes("{checked ? onLabel : offLabel}"));
+});
+
+test("AlertDialog keeps safe viewport gutters on narrow screens", () => {
+  assert.match(alertDialog, /w-\[calc\(100%-2rem\)\] max-w-lg/);
+});
+
+test("AlertDialog action and cancel controls expose semantic visible keyboard focus", () => {
+  const focusRing = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
+  assert.equal(alertDialog.split(focusRing).length - 1, 2);
 });

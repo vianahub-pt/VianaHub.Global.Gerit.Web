@@ -13,39 +13,88 @@ O responsável pelo projeto classifica os ambientes Gerit atuais como testes, QA
 
 Domínio público, HTTPS, Cloudflare, publicação de containers, workflows, deploy remoto e nomes de Environments não alteram essa classificação.
 
-## Modos e autorização
+## Autorização e opt-ins
 
-- read-only informa que a execução se limita a leitura e autenticação.
-- Jornadas mutativas exigem autorização explícita do responsável em cada execução e uma opção explícita no comando. Credenciais configuradas não são prova de autorização.
-- A autorização concedida nesta tarefa cobre exclusivamente a jornada EquipmentTypes no ambiente QA/Homologação e somente os registos temporários criados pela execução.
-- Não existe autorização genérica permanente de mutação, nem autorização para alterar dados preexistentes de outros utilizadores.
-- Para solicitar outra capability ou outro ambiente, obtenha autorização delimitada antes da execução.
+- read-only limita a execução à leitura e autenticação.
+- Jornadas mutativas precisam de autorização funcional concedida fora do runner e dos opt-ins técnicos específicos de cada execução. Um flag registra intenção técnica; não concede autorização funcional.
+- --mutating-approved é obrigatório para qualquer jornada mutativa local. Actions, Roles, Resources, Teams, UserPreferences e Users também exigem a opção específica indicada na tabela.
+- O preflight só autoriza capabilities com contrato explícito. Uma capability desconhecida ou sem contrato falha fechada.
+- Mutação em produção nunca é permitida por estes contratos. O destino deve ser a API QA e a aplicação local em http://127.0.0.1:3100.
+- Credenciais, tokens e o UUID de Users não devem ser persistidos em ficheiros versionados. O UUID de Users é uma variável efémera do processo.
 
-O script não persiste credenciais nem tokens. O relatório de preflight informa somente se cada credencial está configurada.
+| Capability | Opt-ins do runner | Requisitos adicionais |
+| --- | --- | --- |
+| EquipmentTypes | --mutating-approved | Manifesto de cleanup anterior limpo; a spec confirma DELETE HTTP 200 e leitura posterior HTTP 410. |
+| Actions | --mutating-approved --actions-qa-approved | Identidade QA configurada e manifesto limpo; recuperação de cleanup usa também --actions-cleanup-recovery. |
+| Roles | --mutating-approved --roles-qa-approved | Identidade QA configurada e manifesto limpo; recuperação de cleanup usa também --roles-cleanup-recovery. |
+| Resources | --mutating-approved --resources-qa-approved | Identidade QA configurada e manifesto limpo; recuperação de cleanup usa também --resources-cleanup-recovery. |
+| Teams | --mutating-approved --teams-qa-approved | Identidade QA, destino QA exato e reconciliação determinística dos registos e CSV no finally. |
+| UserPreferences | --mutating-approved --user-preferences-qa-approved | Identidade QA, destino QA exato e restauração do snapshot API e do storage do browser no finally. |
+| Users | --mutating-approved --users-qa-approved | E2E_USERS_QA_MUTATION_APPROVAL deve conter um UUID novo no ambiente do processo; API QA exata, identidade configurada e inventário cleanup aprovado. |
+| Clients | --mutating-approved | Requer E2E_CLIENT_QA_MUTATION_APPROVAL=true; modos mockado e somente leitura continuam separados. |
 
-## Pré-condições, dados e cleanup
+Users só seleciona tests/e2e/users-journey.spec.ts quando a variável contém um UUID válido. Sem UUID, o runner seleciona users-self-password.spec.ts, que é uma regressão não mutativa. Um UUID inválido com intenção mutativa falha antes do build.
 
-O preflight valida Windows, workspace, branch, worktree, configuração local, credenciais, capability e spec canônica, porta, build E2E correspondente às fontes e presença do cleanup. Working tree suja é permitida e preservada.
+A configuração do UUID de Users é lida somente do ambiente do processo; qualquer valor encontrado em .env.e2e.local é ignorado. Isto evita reutilizar acidentalmente uma aprovação por execução.
 
-EquipmentTypes cria nomes com prefixo único por execução, descobre apenas esses nomes, remove apenas os recursos criados pela jornada e confirma GET 410. Uma falha de cleanup torna a jornada falha e deve ser tratada antes de nova execução.
+## Preflight, identidade e cleanup
+
+O runner valida Windows Host, workspace, worktree registada, HEAD, estado e escopo dos ficheiros alterados, URL local, origem QA, credenciais, capability, spec canónica, contrato de cleanup, porta e fingerprint do build. O estágio prepare permite que o runner gere um build E2E fresco; o estágio execution valida esse build antes de iniciar Playwright.
+
+Os journeys mutativos confirmam a identidade, tenant e grants necessários antes das operações. A API deriva o tenant da autenticação; não envie TenantId explícito.
+
+- EquipmentTypes, Actions, Roles e Resources mantêm manifestos persistentes de criação, conflito, exclusão e GET 410. Manifestos pendentes ou ambíguos bloqueiam uma nova execução.
+- Teams reconcilia os IDs próprios e descobre/remover apenas os registos CSV do run atual.
+- UserPreferences captura os valores originais, restaura os dados persistidos e o storage local mesmo em falhas e verifica a igualdade com o snapshot.
+- Users usa inventário por run, remove os registos criados e as associações abrangidas pela jornada, e verifica a exclusão por leitura posterior.
+- Se um cleanup falhar, o run falha e novas mutações devem aguardar reconciliação.
+
+Uma worktree suja só é aceite para smoke mutativo quando todos os ficheiros alterados estão na allowlist da capability selecionada. Isto permite testar a correção em desenvolvimento sem aceitar alterações não relacionadas.
 
 ## Comandos
 
-Validar configuração sem iniciar build, browser ou requests de escrita:
+Todos os exemplos usam o runner oficial. Em Windows local, o runner prepara o build, repete os preflights, inicia Chromium headed, maximiza a janela e aplica o slow motion configurado.
 
-    node scripts/e2e/preflight.mjs equipment-types --mode read-only
-
-Validar a autorização delimitada para a jornada mutativa EquipmentTypes:
-
-    node scripts/e2e/preflight.mjs equipment-types --mode mutating --mutating-approved
-
-Executar o runner oficial, que repete o preflight, prepara um build E2E fresco, executa somente a spec canônica em Chromium headed com janela maximizada e slowMo=300, e encerra os recursos geridos por Playwright:
+### Teams
 
     $env:E2E_VISUAL = "true"
-    npm run test:e2e:capability -- --scope equipment-types --mutating-approved equipment-types
+    npm run test:e2e:capability -- --scope teams --mutating-approved --teams-qa-approved teams
 
-Executar autotestes sem rede ou mutações:
+### UserPreferences
+
+    $env:E2E_VISUAL = "true"
+    npm run test:e2e:capability -- --scope user-preferences --mutating-approved --user-preferences-qa-approved user-preferences
+
+### Users
+
+    $env:E2E_VISUAL = "true"
+    $env:E2E_USERS_QA_MUTATION_APPROVAL = [guid]::NewGuid().ToString()
+    npm run test:e2e:capability -- --scope users --mutating-approved --users-qa-approved users
+    Remove-Item Env:E2E_USERS_QA_MUTATION_APPROVAL
+
+Use um UUID novo em cada execução. Não reutilize nem grave o UUID em .env.e2e.local.
+
+Para verificar apenas os pré-requisitos mutativos antes do build, o preflight aceita --stage prepare, por exemplo:
+
+    node scripts/e2e/preflight.mjs teams --mode mutating --stage prepare --mutating-approved --teams-qa-approved
+
+O runner oficial repete esse preflight e também executa a validação do build antes do browser; prefira-o para smokes.
+
+### Autotestes sem rede ou mutações
 
     node scripts/e2e/preflight.mjs --self-test
     node scripts/e2e/select-capabilities.mjs --self-test
     node scripts/e2e/run-capability.mjs --self-test
+
+Os testes comportamentais do preflight e dos contratos Users também fazem parte de npm test.
+
+## Incluir uma futura capability mutativa
+
+1. Adicionar o slug exato a MUTATING_QA_CAPABILITIES e declarar o opt-in específico em MUTATING_QA_APPROVAL_OPTIONS, quando aplicável.
+2. Exigir no runner scope único, --mutating-approved, o opt-in próprio, e propagar as variáveis apenas em execução local.
+3. Implementar no preflight verificações explícitas de destino QA, identidade/grants e cleanup; não conceder autorização por wildcard nem apenas por a capability existir.
+4. Proteger a spec contra execução direta sem opt-in e exigir o destino local/QA apropriado.
+5. Adicionar testes comportamentais positivos e negativos para a autorização, UUIDs, destino, cleanup, seleção da spec e rejeição de capabilities desconhecidas.
+6. Documentar o comando, variáveis efémeras e verificação de cleanup antes de ativar a capability.
+
+Uma autorização técnica válida nunca substitui a autorização funcional, a validação de identidade, o isolamento por tenant ou o cleanup determinístico.

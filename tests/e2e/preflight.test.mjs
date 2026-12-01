@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { combinePreflightResults, evaluateGenericPreflight, evaluatePreflight } from "../../scripts/e2e/preflight.mjs";
+import { MUTATING_QA_CAPABILITIES } from "../../scripts/e2e/mutating-capabilities.mjs";
 import { runCapabilityLifecycle } from "../../scripts/e2e/runner-core.mjs";
 
 const git = {
@@ -288,6 +289,60 @@ test("journey guards block dirty files outside selected scope while generic prov
   });
   assert.equal(result.status, "PREFLIGHT_BLOCKED");
   assert.equal(result.checks.workingTreePreserved, false);
+});
+
+test("mutating capability contracts authorize only explicit per-capability QA opt-ins", async () => {
+  assert.deepEqual(new Set(MUTATING_QA_CAPABILITIES), new Set(["actions", "clients", "equipment-types", "resources", "roles", "teams", "user-preferences", "users"]));
+  const specs = {
+    teams: await readFile("tests/e2e/teams-journey.spec.ts", "utf8"),
+    "user-preferences": await readFile("tests/e2e/user-preferences-journey.spec.ts", "utf8"),
+    users: await readFile("tests/e2e/users-journey.spec.ts", "utf8"),
+  };
+  const usersAuthorization = await readFile("tests/users/users-e2e-authorization.ts", "utf8");
+  const approvals = { teamsMutationApproved: false, userPreferencesMutationApproved: false, usersMutationApproved: false };
+  const options = {
+    teams: { teamsMutationApproved: true },
+    "user-preferences": { userPreferencesMutationApproved: true },
+    users: { usersMutationApproved: true, config: { ...config, E2E_USERS_QA_MUTATION_APPROVAL: "11111111-1111-4111-8111-111111111111" } },
+  };
+  for (const capability of ["teams", "user-preferences", "users"]) {
+    const common = {
+      ...valid, capability, mutatingApproved: true, stage: "prepare",
+      config: { ...config, E2E_USERS_QA_MUTATION_APPROVAL: "11111111-1111-4111-8111-111111111111" },
+      readText: async (path) => {
+        if (String(path).endsWith("users-e2e-authorization.ts")) return usersAuthorization;
+        for (const [slug, specText] of Object.entries(specs)) if (String(path).endsWith(slug + "-journey.spec.ts")) return specText;
+        return "missing fixture";
+      },
+    };
+    const pending = await evaluatePreflight({ ...common, ...approvals });
+    assert.equal(pending.authorization, "MUTATING_AUTHORIZATION_PENDING", capability);
+    const approved = await evaluatePreflight({ ...common, ...options[capability] });
+    assert.equal(approved.status, "PRECHECK_CONFIG_PASS", capability);
+    assert.equal(approved.authorization, "MUTATING_AUTHORIZATION_CONFIRMED", capability);
+    assert.equal(approved.checks.cleanupPlan, true, capability);
+  }
+  const usersWithoutId = await evaluatePreflight({
+    ...valid, capability: "users", mutatingApproved: true, usersMutationApproved: true, stage: "prepare",
+    config: { ...config }, readText: async (path) => String(path).endsWith("users-e2e-authorization.ts") ? usersAuthorization : specs.users,
+  });
+  assert.equal(usersWithoutId.checks.usersApprovalIdValid, false);
+  assert.equal(usersWithoutId.authorization, "MUTATING_AUTHORIZATION_PENDING");
+  const usersInvalidId = await evaluatePreflight({
+    ...valid, capability: "users", mutatingApproved: true, usersMutationApproved: true, stage: "prepare",
+    config: { ...config, E2E_USERS_QA_MUTATION_APPROVAL: "invalid" }, readText: async (path) => String(path).endsWith("users-e2e-authorization.ts") ? usersAuthorization : specs.users,
+  });
+  assert.equal(usersInvalidId.checks.usersApprovalIdValid, false);
+  const usersWrongEndpoint = await evaluatePreflight({
+    ...valid, capability: "users", mutatingApproved: true, usersMutationApproved: true, stage: "prepare",
+    config: { ...config, E2E_USERS_QA_MUTATION_APPROVAL: "11111111-1111-4111-8111-111111111111", GERIT_API_BASE_URL: "https://gerit-api.vianahub.pt/v1" },
+    readText: async (path) => String(path).endsWith("users-e2e-authorization.ts") ? usersAuthorization : specs.users,
+  });
+  assert.equal(usersWrongEndpoint.checks.usersQaEndpointExact, false);
+  assert.equal(usersWrongEndpoint.authorization, "MUTATING_AUTHORIZATION_PENDING");
+  const unknown = await evaluatePreflight({ ...valid, capability: "unknown", mutatingApproved: true });
+  assert.equal(unknown.checks.capabilityAllowed, false);
+  assert.equal(unknown.authorization, "MUTATING_AUTHORIZATION_PENDING");
 });
 
 test("preflight separates read-only authorization from pending mutating authorization", async () => {

@@ -12,6 +12,9 @@ import { acquireE2ERunLock } from "./run-lock.mjs";
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(scriptDirectory, "../..");
 const require = createRequire(import.meta.url);
+const DESIGN_SYSTEM_VISUAL_CAPABILITIES = Object.freeze([
+  "actions", "roles", "resources", "equipment-types", "teams", "user-preferences", "users",
+]);
 
 function fail(message) {
   console.error(`[E2E capability] ${message}`);
@@ -28,6 +31,9 @@ function getRunPlan(capability, env = process.env, { mockedVisual = false, readO
   }
   if (readOnlyVisual && capability === "clients") {
     return { spec: "tests/e2e/client-address-read-only-journey.spec.ts", project: "journey", mode: "read-only-visual" };
+  }
+  if (readOnlyVisual && DESIGN_SYSTEM_VISUAL_CAPABILITIES.includes(capability)) {
+    return { spec: "tests/e2e/design-system-read-only-visual-journey.spec.ts", project: "journey", mode: "read-only-visual" };
   }
   if (mockedVisual && capability === "clients") {
     return {
@@ -102,7 +108,7 @@ function applyResourcesMutationApproval(environment, capability, localExecution,
   return result;
 }
 
-function getE2EEnvironment(env, { localExecution, mockedVisual, readOnlyVisual, actionsRuntimeConfig = {} }) {
+function getE2EEnvironment(env, { localExecution, mockedVisual, readOnlyVisual, visualCapability, actionsRuntimeConfig = {} }) {
   if (!localExecution) return env;
   const result = { ...env, E2E_VISUAL: "true", E2E_SANITIZED_ARTIFACTS: "true" };
   for (const key of ["E2E_BASE_URL", "GERIT_API_BASE_URL"]) {
@@ -116,7 +122,13 @@ function getE2EEnvironment(env, { localExecution, mockedVisual, readOnlyVisual, 
       "E2E_CLIENT_ADDRESS_QA_EXPECTED_USER_ID", "E2E_CLIENT_ADDRESS_QA_EXPECTED_TENANT_ID",
     ]) delete result[key];
   }
-  if (readOnlyVisual) result.E2E_READ_ONLY_VISUAL = "true";
+  delete result.E2E_READ_ONLY_VISUAL;
+  delete result.E2E_READ_ONLY_VISUAL_CAPABILITY;
+  delete result.E2E_READ_ONLY_HOMOLOGATION_STATUS;
+  if (readOnlyVisual) {
+    result.E2E_READ_ONLY_VISUAL = "true";
+    if (visualCapability && visualCapability !== "clients") result.E2E_READ_ONLY_VISUAL_CAPABILITY = visualCapability;
+  }
   delete result.E2E_ALLOW_EXISTING_STORAGE_STATE;
   return result;
 }
@@ -191,15 +203,16 @@ function parseInvocation(args) {
   }
   if (actionsQaApproved && (capabilities.length !== 1 || capabilities[0] !== "actions" || !mutatingApproved || mockedVisual || readOnlyVisual)) throw new Error("Actions QA approval requires one Actions scope, --mutating-approved, and canonical mutating mode.");
   if (actionsCleanupRecovery && (capabilities.length !== 1 || capabilities[0] !== "actions" || !mutatingApproved || !actionsQaApproved || mockedVisual || readOnlyVisual)) throw new Error("Actions cleanup recovery requires Actions scope and both explicit mutation approvals.");
-  if (capabilities.includes("actions") && (capabilities.length !== 1 || !mutatingApproved || !actionsQaApproved || mockedVisual || readOnlyVisual)) throw new Error("Actions real QA journey requires one Actions scope and both explicit per-run mutation approvals.");
+  if (capabilities.includes("actions") && !readOnlyVisual && (capabilities.length !== 1 || !mutatingApproved || !actionsQaApproved || mockedVisual)) throw new Error("Actions real QA journey requires one Actions scope and both explicit per-run mutation approvals.");
   if (rolesCleanupRecovery && (capabilities.length !== 1 || capabilities[0] !== "roles" || !mutatingApproved || !rolesQaApproved || mockedVisual || readOnlyVisual)) throw new Error("Roles cleanup recovery requires Roles scope and both explicit mutation approvals.");
   if (rolesQaApproved && (capabilities.length !== 1 || capabilities[0] !== "roles" || !mutatingApproved || mockedVisual || readOnlyVisual)) {
     throw new Error("Roles QA approval requires one Roles scope, --mutating-approved, and canonical mutating mode.");
   }
   if (resourcesQaApproved && (capabilities.length !== 1 || capabilities[0] !== "resources" || !mutatingApproved || mockedVisual || readOnlyVisual)) throw new Error("Resources QA approval requires one Resources scope, --mutating-approved, and canonical mutating mode.");
   if (resourcesCleanupRecovery && (capabilities.length !== 1 || capabilities[0] !== "resources" || !mutatingApproved || !resourcesQaApproved || mockedVisual || readOnlyVisual)) throw new Error("Resources cleanup recovery requires Resources scope and both explicit mutation approvals.");
-  if (readOnlyVisual && (capabilities.length !== 1 || capabilities[0] !== "clients" || mutatingApproved || mockedVisual)) {
-    throw new Error("Read-only visual mode is limited to one clients scope and cannot include mutation approval.");
+  const readOnlyVisualCapabilities = ["clients", ...DESIGN_SYSTEM_VISUAL_CAPABILITIES];
+  if (readOnlyVisual && (capabilities.length !== 1 || !readOnlyVisualCapabilities.includes(capabilities[0]) || mutatingApproved || mockedVisual)) {
+    throw new Error("Read-only visual mode is limited to one explicitly supported capability and cannot include mutation approval.");
   }
   return { capabilities, scope, scopeApproved, mutatingApproved, mockedVisual, readOnlyVisual, actionsQaApproved, actionsCleanupRecovery, rolesQaApproved, rolesCleanupRecovery, resourcesQaApproved, resourcesCleanupRecovery };
 }
@@ -276,6 +289,16 @@ function selfTest() {
   assert.equal(explicitlyMockedEnvironment.E2E_CLIENT_ADDRESS_MODE, "mocked");
   assert.equal(explicitlyMockedEnvironment.E2E_VISUAL, "true");
   assert.equal(explicitlyMockedEnvironment.E2E_CLIENT_ADDRESS_MUTATING_APPROVED, undefined);
+  const designSystemVisualEnvironment = getE2EEnvironment({}, {
+    localExecution: true, mockedVisual: false, readOnlyVisual: true, visualCapability: "roles",
+  });
+  assert.equal(designSystemVisualEnvironment.E2E_READ_ONLY_VISUAL, "true");
+  assert.equal(designSystemVisualEnvironment.E2E_READ_ONLY_VISUAL_CAPABILITY, "roles");
+  const noVisualEnvironment = getE2EEnvironment({ E2E_READ_ONLY_VISUAL: "true", E2E_READ_ONLY_VISUAL_CAPABILITY: "roles" }, {
+    localExecution: true, mockedVisual: false, readOnlyVisual: false,
+  });
+  assert.equal(noVisualEnvironment.E2E_READ_ONLY_VISUAL, undefined);
+  assert.equal(noVisualEnvironment.E2E_READ_ONLY_VISUAL_CAPABILITY, undefined);
   const actionsConfiguredEnvironment = getE2EEnvironment({}, {
     localExecution: true, mockedVisual: false, readOnlyVisual: false,
     actionsRuntimeConfig: { E2E_BASE_URL: "http://127.0.0.1:3100", GERIT_API_BASE_URL: "https://gerit-api.vianahub.pt" },
@@ -313,8 +336,17 @@ function selfTest() {
   assert.deepEqual(parseInvocation(["--scope", "clients", "--read-only-visual", "clients"]), {
     capabilities: ["clients"], scope: ["clients"], scopeApproved: false, mutatingApproved: false, mockedVisual: false, readOnlyVisual: true, actionsQaApproved: false, actionsCleanupRecovery: false, rolesQaApproved: false, rolesCleanupRecovery: false, resourcesQaApproved: false, resourcesCleanupRecovery: false,
   });
+  for (const capability of DESIGN_SYSTEM_VISUAL_CAPABILITIES) {
+    assert.deepEqual(getRunPlan(capability, {}, { readOnlyVisual: true }), {
+      spec: "tests/e2e/design-system-read-only-visual-journey.spec.ts", project: "journey", mode: "read-only-visual",
+    });
+    assert.equal(getBatchPlan([capability], {}, { readOnlyVisual: true }).nonmutatingCapabilities[0], capability);
+    assert.equal(parseInvocation(["--scope", capability, "--read-only-visual", capability]).capabilities[0], capability);
+  }
   assert.throws(() => parseInvocation(["--scope", "clients", "--read-only-visual", "clients", "--mutating-approved"]), /cannot include mutation approval/);
-  assert.throws(() => parseInvocation(["--scope", "users", "--read-only-visual", "users"]), /limited to one clients scope/);
+  assert.throws(() => parseInvocation(["--scope", "authentication", "--read-only-visual", "authentication"]), /explicitly supported capability/);
+  assert.throws(() => parseInvocation(["--scope", "user-preferences", "--read-only-visual", "user-preferences", "--mutating-approved"]), /cannot include mutation approval/);
+  assert.throws(() => parseInvocation(["--scope", "user-preferences,users", "--scope-approved", "--read-only-visual", "user-preferences", "users"]), /one explicitly supported capability/);
   assert.throws(() => parseInvocation(["--scope", "clients", "--mocked-visual", "clients", "--mutating-approved"]), /read-only/);
   assert.throws(() => parseInvocation(["--scope", "clients,users", "--scope-approved", "--mocked-visual", "clients", "users"]), /read-only/);
   assert.equal(parseInvocation(["--scope", "actions", "--mutating-approved", "--actions-qa-approved", "actions"]).actionsQaApproved, true);
@@ -348,8 +380,8 @@ const localExecution = process.platform === "win32" && process.env.CI !== "true"
 if (invocation.mockedVisual && (!localExecution || capabilities.length !== 1 || !["clients", "teams"].includes(capabilities[0]))) {
   fail("Mocked visual mode is available only for one supported local Windows-host capability run.");
 }
-if (invocation.readOnlyVisual && (!localExecution || capabilities.length !== 1 || capabilities[0] !== "clients")) {
-  fail("Read-only visual mode is available only for one local Windows-host Client run.");
+if (invocation.readOnlyVisual && (!localExecution || capabilities.length !== 1 || !["clients", ...DESIGN_SYSTEM_VISUAL_CAPABILITIES].includes(capabilities[0]))) {
+  fail("Read-only visual mode is available only for one explicitly supported local Windows-host capability run.");
 }
 
 const batchPlan = getBatchPlan(capabilities, process.env, { mockedVisual: invocation.mockedVisual, readOnlyVisual: invocation.readOnlyVisual });
@@ -364,6 +396,7 @@ const e2eEnvironment = { ...getE2EEnvironment(process.env, {
   localExecution,
   mockedVisual: invocation.mockedVisual,
   readOnlyVisual: invocation.readOnlyVisual,
+  visualCapability: capabilities[0],
   actionsRuntimeConfig: capabilities[0] === "actions" ? actionsRuntimeConfig : {},
 }) };
 Object.assign(e2eEnvironment, applyEquipmentTypesMutationApproval(e2eEnvironment, capabilities[0], localExecution, mutatingApproved));
@@ -371,7 +404,7 @@ Object.assign(e2eEnvironment, applyActionsMutationApproval(e2eEnvironment, capab
 Object.assign(e2eEnvironment, applyRolesMutationApproval(e2eEnvironment, capabilities[0], localExecution, mutatingApproved, invocation.rolesQaApproved, invocation.rolesCleanupRecovery));
 Object.assign(e2eEnvironment, applyResourcesMutationApproval(e2eEnvironment, capabilities[0], localExecution, mutatingApproved, invocation.resourcesQaApproved, invocation.resourcesCleanupRecovery));
 const readOnlyHomologationStatusPath = invocation.readOnlyVisual
-  ? resolve(repoRoot, "test-results/client-address-read-only", "homologation-status-" + Date.now() + "-" + process.pid + ".json")
+  ? resolve(repoRoot, capabilities[0] === "clients" ? "test-results/client-address-read-only" : "test-results/design-system-read-only-visual", "homologation-status-" + Date.now() + "-" + process.pid + ".json")
   : null;
 if (invocation.readOnlyVisual) {
   e2eEnvironment.E2E_READ_ONLY_VISUAL = "true";
@@ -405,7 +438,7 @@ if (invocation.mockedVisual) {
   console.log("[E2E capability] Local mocked visual mode selected. Only the selected capability's mocked visual journey will run; mutating approval is not accepted in this mode.");
 }
 if (invocation.readOnlyVisual) {
-  console.log("[E2E capability] Local QA read-only visual journey selected. Only explicit authentication POSTs and GET/HEAD business requests are permitted by the spec guard.");
+  console.log("[E2E capability] Local QA read-only visual journey selected. The spec guard permits only exact authentication POSTs and same-origin GET/HEAD business reads; other writes are aborted before network.");
 }
 const playwrightArgs = [playwrightCli, "test", ...batchPlan.specs, ...batchPlan.projects.map((project) => `--project=${project}`)];
 if (invocation.actionsCleanupRecovery) playwrightArgs.push("--grep=Actions cleanup recovery");

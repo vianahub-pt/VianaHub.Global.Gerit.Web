@@ -23,6 +23,7 @@ const config = {
   E2E_USER_PASSWORD: "configured",
 };
 const clientsCleanupSpec = await readFile("tests/e2e/clients-journey.spec.ts", "utf8");
+const designSystemReadOnlyVisualSpec = await readFile("tests/e2e/design-system-read-only-visual-journey.spec.ts", "utf8");
 const valid = {
   capability: "equipment-types",
   mode: "mutating",
@@ -98,6 +99,58 @@ test("preflight accepts only scoped dirty Client files for local mocked visual v
   });
   assert.equal(result.status, "PRECHECK_CONFIG_PASS");
   assert.equal(result.authorization, "READ_ONLY_AUTHORIZED");
+});
+
+test("read-only visual preflight selects the guarded real-QA journey for the seven design-system capabilities", async () => {
+  const capabilities = ["actions", "roles", "resources", "equipment-types", "teams", "user-preferences", "users"];
+  for (const capability of capabilities) {
+    const result = await evaluatePreflight({
+      ...valid,
+      capability,
+      mode: "read-only",
+      readOnlyVisual: true,
+      mutatingApproved: false,
+      stage: "prepare",
+      git: withBranch("feature/design-system-seven-visual-readonly"),
+      fileExists: (candidate) => String(candidate).endsWith("design-system-read-only-visual-journey.spec.ts"),
+      readText: async () => designSystemReadOnlyVisualSpec,
+    });
+    assert.equal(result.status, "PRECHECK_CONFIG_PASS", capability);
+    assert.equal(result.authorization, "READ_ONLY_AUTHORIZED", capability);
+    assert.equal(result.checks.readOnlyMutationGuard, true, capability);
+    assert.equal(result.checks.cleanupPlan, true, capability);
+  }
+
+  const shared = {
+    ...valid,
+    capability: "actions",
+    mode: "read-only",
+    readOnlyVisual: true,
+    mutatingApproved: false,
+    stage: "prepare",
+    git: withBranch("feature/design-system-seven-visual-readonly"),
+    fileExists: (candidate) => String(candidate).endsWith("design-system-read-only-visual-journey.spec.ts"),
+    readText: async () => designSystemReadOnlyVisualSpec.replace('route.abort("blockedbyclient")', 'route.continue()'),
+  };
+  const weakenedGuard = await evaluatePreflight(shared);
+  assert.equal(weakenedGuard.status, "PREFLIGHT_BLOCKED");
+  assert.equal(weakenedGuard.checks.readOnlyMutationGuard, false);
+
+  const unrelatedDirtyTree = await evaluatePreflight({
+    ...shared,
+    readText: async () => designSystemReadOnlyVisualSpec,
+    git: { ...withBranch("feature/design-system-seven-visual-readonly"), dirty: true, changedFiles: [".env.e2e.example"] },
+  });
+  assert.equal(unrelatedDirtyTree.status, "PREFLIGHT_BLOCKED");
+  assert.equal(unrelatedDirtyTree.checks.workingTreePreserved, false);
+
+  const unsupported = await evaluatePreflight({
+    ...shared,
+    capability: "authentication",
+    readText: async () => designSystemReadOnlyVisualSpec,
+  });
+  assert.equal(unsupported.status, "PREFLIGHT_BLOCKED");
+  assert.equal(unsupported.checks.readOnlyMutationGuard, false);
 });
 
 test("Actions preflight requires the canonical cleanup journey and both explicit mutation approvals", async () => {

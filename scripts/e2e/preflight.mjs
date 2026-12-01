@@ -15,6 +15,9 @@ const scriptDir = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(scriptDir, "../..");
 const expectedRepo = "C:\\git\\VianaHub.Global.Gerit.Web";
 const policy = JSON.parse(await readFile(resolve(scriptDir, "environment-policy.json"), "utf8"));
+const DESIGN_SYSTEM_VISUAL_CAPABILITIES = new Set([
+  "actions", "roles", "resources", "equipment-types", "teams", "user-preferences", "users",
+]);
 
 function parseEnvFile(text) {
   const values = {};
@@ -145,6 +148,33 @@ function hasReadOnlyClientAddressPlan(specText) {
     specText.includes("QA_READ_ONLY_HOMOLOGATION_INCOMPLETE_FIXTURE_UNAVAILABLE") &&
     specText.includes("blockedRequests") &&
     specText.includes("expect(blockedRequests).toEqual([])");
+}
+
+function hasDesignSystemReadOnlyVisualPlan(specText) {
+  const required = [
+    'page.context().route("**/*"',
+    "classifyReadOnlyApiRequest",
+    'route.abort("blockedbyclient")',
+    "allow-authentication",
+    "allow-business-read",
+    "E2E_READ_ONLY_VISUAL_CAPABILITY",
+    "authenticateFromLogin(page)",
+    'getByTestId("theme-toggle")',
+    "page.setViewportSize",
+    "width: 1440, height: 900",
+    "width: 390, height: 844",
+    "page.waitForResponse",
+    "blockedRequests.every",
+    "synthetic business and preference writes are blocked before network",
+    'actions: { href: "/actions/"',
+    'roles: { href: "/roles/"',
+    'resources: { href: "/resources/"',
+    '"equipment-types": { href: "/equipment-types/"',
+    'teams: { href: "/teams/"',
+    '"user-preferences": { href: "/preferences/"',
+    'users: { href: "/users/"',
+  ];
+  return required.every((marker) => specText.includes(marker));
 }
 
 function hasTeamsMockedVisualPlan(specText) {
@@ -301,15 +331,18 @@ export async function evaluatePreflight({
   checks.credentialsConfigured = !requiresCredentials || Boolean(config.E2E_USER_EMAIL && config.E2E_USER_PASSWORD);
   checks.capabilityAllowed = CAPABILITIES.includes(capability);
 
-  const selectedSpec = readOnlyVisual && capability === "clients"
-    ? "client-address-read-only-journey.spec.ts"
+  const selectedSpec = readOnlyVisual
+    ? capability === "clients" ? "client-address-read-only-journey.spec.ts" : "design-system-read-only-visual-journey.spec.ts"
     : mockedVisual && capability === "teams"
       ? "teams-form-mocked-journey.spec.ts"
       : capability + "-journey.spec.ts";
   const spec = resolve(repoRoot, "tests", "e2e", selectedSpec);
   checks.canonicalSpec = checks.capabilityAllowed && fileExists(spec);
   if (readOnlyVisual) {
-    checks.readOnlyMutationGuard = capability === "clients" && checks.canonicalSpec && hasReadOnlyClientAddressPlan(await readText(spec));
+    const specText = checks.canonicalSpec ? await readText(spec) : "";
+    checks.readOnlyMutationGuard = checks.canonicalSpec && (capability === "clients"
+      ? hasReadOnlyClientAddressPlan(specText)
+      : DESIGN_SYSTEM_VISUAL_CAPABILITIES.has(capability) && hasDesignSystemReadOnlyVisualPlan(specText));
     checks.cleanupPlan = checks.readOnlyMutationGuard;
   } else if (mockedVisual && capability === "teams" && checks.canonicalSpec) {
     checks.cleanupPlan = hasTeamsMockedVisualPlan(await readText(spec));
@@ -394,8 +427,8 @@ function parseArgs(args) {
   if (result.rolesCleanupRecovery && (!result.rolesMutationApproved || result.capability !== "roles" || result.mode !== "mutating")) throw new Error("Roles cleanup recovery requires Roles mutation approvals and mutating mode.");
   if (result.resourcesMutationApproved && (result.capability !== "resources" || result.mode !== "mutating" || !result.mutatingApproved)) throw new Error("Resources QA approval requires Resources mutating mode and --mutating-approved.");
   if (result.resourcesCleanupRecovery && (!result.resourcesMutationApproved || result.capability !== "resources" || result.mode !== "mutating")) throw new Error("Resources cleanup recovery requires Resources mutation approvals and mutating mode.");
-  if (result.readOnlyVisual && (result.capability !== "clients" || result.mode !== "read-only" || result.mutatingApproved)) {
-    throw new Error("Read-only visual preflight requires Client read-only mode without mutation approval.");
+  if (result.readOnlyVisual && ((result.capability !== "clients" && !DESIGN_SYSTEM_VISUAL_CAPABILITIES.has(result.capability)) || result.mode !== "read-only" || result.mutatingApproved)) {
+    throw new Error("Read-only visual preflight requires one explicitly supported capability without mutation approval.");
   }
   return result;
 }
@@ -536,7 +569,7 @@ async function selfTest() {
   });
   assert.equal(readOnlyWithoutGuard.status, "PREFLIGHT_BLOCKED");
   assert.equal(readOnlyWithoutGuard.checks.readOnlyMutationGuard, false);
-  assert.throws(() => parseArgs(["clients", "--read-only-visual"]), /Client read-only mode/);
+  assert.throws(() => parseArgs(["clients", "--read-only-visual"]), /explicitly supported capability/);
   const readOnly = await evaluatePreflight({ ...common, mode: "read-only", mutatingApproved: false });
   assert.equal(readOnly.authorization, "READ_ONLY_AUTHORIZED");
   const missingCleanup = await evaluatePreflight({ ...common, readText: async () => "randomUUID" });

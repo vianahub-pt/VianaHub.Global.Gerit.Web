@@ -11,6 +11,7 @@ import { Input, readOnlyInputClasses } from "@/shared/ui/input";
 import { Textarea } from "@/shared/ui/textarea";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 import { HubSwitch } from "@/shared/ui/hub-switch";
+import { Button } from "@/shared/ui/button";
 import {
   emptyActionCreateFormState,
   isActionForRoute,
@@ -179,7 +180,7 @@ export function ActionFormPage({ actionId }: ActionFormPageProps) {
             <div>
               <div className="flex items-center gap-3">
                 <h1 className="text-2xl font-semibold text-foreground dark:text-foreground sm:text-3xl">{pageTitle}</h1>
-                {editing && currentAction ? <span className={clsx("inline-flex rounded-full px-3 py-1 text-xs font-semibold", currentAction.isActive ? "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400" : "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400")}>{t(currentAction.isActive ? "actions.status.active" : "actions.status.inactive")}</span> : null}
+                {editing && currentAction ? <span className={clsx("inline-flex rounded-full px-3 py-1 text-xs font-semibold", currentAction.isActive ? "bg-success-soft text-success-soft-foreground" : "bg-destructive-soft text-destructive-soft-foreground")}>{t(currentAction.isActive ? "actions.status.active" : "actions.status.inactive")}</span> : null}
               </div>
               <p className="mt-1 text-sm uppercase tracking-[0.3em] text-muted-foreground dark:text-muted-foreground">{t("actions.form.subtitle")}</p>
             </div>
@@ -207,9 +208,9 @@ export function ActionFormPage({ actionId }: ActionFormPageProps) {
               </div>
             </section>
             <div className="flex flex-wrap justify-start gap-3">
-              <button type="button" onClick={() => router.push("/actions/")} disabled={submitting || deleteSubmitting} className="inline-flex items-center gap-2 rounded-sm border border-input bg-card px-6 py-2.5 text-sm font-semibold text-foreground transition-colors hover:border-ring hover:text-primary disabled:opacity-50"><ArrowLeft className="h-4 w-4" aria-hidden="true" />{t("actions.actions.back")}</button>
-              {editing && currentAction && canDelete ? <button type="button" onClick={() => setDeleteConfirmOpen(true)} disabled={submitting || deleteSubmitting} className="inline-flex items-center gap-2 rounded-sm border border-destructive/40 bg-card px-6 py-2.5 text-sm font-semibold text-destructive transition-colors hover:border-destructive disabled:opacity-50"><Trash2 className="h-4 w-4" aria-hidden="true" />{t("actions.actions.delete")}</button> : null}
-              <button type="submit" disabled={submitting || deleteSubmitting || !canSave || (editing && currentAction === null)} className="inline-flex items-center gap-2 rounded-sm bg-primary px-6 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-50">{submitting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Save className="h-4 w-4" aria-hidden="true" />}{t("actions.actions.save")}</button>
+              <Button type="button" variant="outline" onClick={() => router.push("/actions/")} disabled={submitting || deleteSubmitting} className="h-10 gap-2 rounded-sm border-input bg-card px-6 font-semibold hover:border-ring hover:bg-card hover:text-primary"><ArrowLeft className="h-4 w-4" aria-hidden="true" />{t("actions.actions.back")}</Button>
+              {editing && currentAction && canDelete ? <Button type="button" variant="outline" onClick={() => setDeleteConfirmOpen(true)} disabled={submitting || deleteSubmitting} className="h-10 gap-2 rounded-sm border-destructive/40 bg-card px-6 font-semibold text-destructive hover:border-destructive hover:bg-card hover:text-destructive"><Trash2 className="h-4 w-4" aria-hidden="true" />{t("actions.actions.delete")}</Button> : null}
+              <Button type="submit" disabled={submitting || deleteSubmitting || !canSave || (editing && currentAction === null)} className="h-10 gap-2 rounded-sm px-6 font-semibold">{submitting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Save className="h-4 w-4" aria-hidden="true" />}{t("actions.actions.save")}</Button>
             </div>
           </form>
         ) : null}

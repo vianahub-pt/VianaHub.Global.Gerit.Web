@@ -125,7 +125,7 @@ test("Tailwind expõe tokens e controlos usam borda e focus ring integrais", () 
     assert.ok(tailwind.includes("'" + token + "'") || tailwind.includes(token + ":"), "Tailwind não mapeia " + token);
   }
   for (const token of ["success-foreground", "success-soft-foreground", "warning-foreground", "warning-soft-foreground", "info-foreground", "info-soft-foreground", "destructive-soft-foreground"]) {
-    assert.ok(tailwind.includes("hsl(var(--" + token + "))"), "Tailwind não mapeia " + token);
+    assert.ok(tailwind.includes("hslToken(\"" + token + "\")"), "Tailwind não mapeia " + token + " com suporte a alpha");
   }
   for (const file of ["shared/ui/input.tsx", "shared/ui/select.tsx", "shared/ui/hub-select.tsx"]) {
     const source = fs.readFileSync(path.join(root, file), "utf8");

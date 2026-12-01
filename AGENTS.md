@@ -4,7 +4,7 @@ Este documento define a arquitetura, as convenções técnicas e os guardrails d
 
 ## Stack e comandos
 
-- Next.js 15 App Router, React 18, TypeScript 5 em modo strict.
+- Next.js 16.4.6 App Router, React 18, TypeScript 5 em modo strict.
 - Tailwind CSS 3, shadcn/ui, `next-i18next`, React Query e Winston.
 - Node.js `>=24.0.0 <25`; npm `>=10`.
 - `npm run dev`, `npm run build`, `npm run lint`, `npm run clean`.

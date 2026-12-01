@@ -157,7 +157,7 @@ function WorkspaceShellFrame({ children, headerControls }: { children: ReactNode
       {mobileMenuOpen && (
         <div className="fixed inset-0 z-50 lg:hidden">
           <div
-            className="fixed inset-0 bg-black/50"
+            className="fixed inset-0 bg-scrim/50"
             onClick={() => setMobileMenuOpen(false)}
           />
           <aside

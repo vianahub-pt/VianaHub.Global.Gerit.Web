@@ -3,7 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const sourceDirectories = ["app", "components", "core", "domains", "pages", "platform", "public", "shared", "src"];
+const sourceDirectories = ["app", "components", "core", "domains", "hooks", "lib", "pages", "platform", "public", "shared", "src"];
 const sourceExtensions = new Set([".css", ".js", ".jsx", ".mjs", ".mts", ".svg", ".ts", ".tsx"]);
 const centralSources = new Set(["app/globals.css", "tailwind.config.js"]);
 const utilityPrefixes = "bg|text|border|ring|ring-offset|outline|shadow|fill|stroke|decoration|accent|caret|divide|from|via|to|placeholder";

@@ -6,6 +6,7 @@
   :root {
     --background: 208 30% 96%; /* #F2F5F8 */
     --foreground: 0 0% 4%; /* #0A0A0A */
+    --scrim: 0 0% 0%; /* Modal dimming layer */
     --card: 0 0% 100%; /* #FFFFFF */
     --card-foreground: 0 0% 4%; /* #0A0A0A */
     --popover: 0 0% 100%; /* #FFFFFF */
@@ -68,6 +69,7 @@
   .dark {
     --background: 210 20% 4%; /* #080A0C */
     --foreground: 208 30% 96%; /* #F2F5F8 */
+    --scrim: 0 0% 0%; /* Modal dimming layer */
     --card: 210 20% 11%; /* #161C22 */
     --card-foreground: 208 30% 96%; /* #F2F5F8 */
     --popover: 210 20% 11%; /* #161C22 */

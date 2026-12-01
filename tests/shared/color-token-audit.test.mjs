@@ -9,7 +9,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 const legacyBudget = {
   // Debt ceilings measured on this branch after central CSS declarations were excluded.
   // Lower these ceilings when legacy styles are migrated; they are aggregate budgets, not per-file exceptions.
-  "fixed-tailwind-palette-class": 353,
+  "fixed-tailwind-palette-class": 206,
   "literal-color-value": 11,
   "arbitrary-tailwind-color": 0,
   "named-css-color": 0,
@@ -57,16 +57,22 @@ test("inventário do repositório não excede a dívida legada medida e não rec
   }
 });
 
-test("as páginas de listagem de Clients migradas permanecem sem cores fora dos tokens", () => {
-  const migratedFiles = [
-    "domains/operations/clients/clients-page.tsx",
-    "domains/operations/clients/clients-v1.tsx",
-  ];
-  const remaining = scanRepository().violations.filter(item => migratedFiles.includes(item.file));
+test("a apresentação de Clients permanece sem cores fixas e usa tokens semânticos", () => {
+  const clientsFiles = fs.readdirSync(path.join(root, "domains/operations/clients"))
+    .filter(file => file.endsWith(".tsx"))
+    .map(file => `domains/operations/clients/${file}`);
+  const remaining = scanRepository().violations.filter(item => item.file.startsWith("domains/operations/clients/"));
   assert.deepEqual(remaining, []);
 
-  const clientsPage = fs.readFileSync(path.join(root, migratedFiles[0]), "utf8");
-  const clientsV1 = fs.readFileSync(path.join(root, migratedFiles[1]), "utf8");
+  assert.ok(clientsFiles.length > 0, "nenhum ficheiro de apresentação de Clients foi verificado");
+  const clientsPage = fs.readFileSync(path.join(root, "domains/operations/clients/clients-page.tsx"), "utf8");
+  const clientsV1 = fs.readFileSync(path.join(root, "domains/operations/clients/clients-v1.tsx"), "utf8");
+  const clientsCreate = fs.readFileSync(path.join(root, "domains/operations/clients/clients-create.tsx"), "utf8");
+  const clientsDetails = fs.readFileSync(path.join(root, "domains/operations/clients/clients-details.tsx"), "utf8");
+  const clientsForm = fs.readFileSync(path.join(root, "domains/operations/clients/clients-form-components.tsx"), "utf8");
+  const clientsAddresses = fs.readFileSync(path.join(root, "domains/operations/clients/clients-v1-addresses.tsx"), "utf8");
+  const clientsContacts = fs.readFileSync(path.join(root, "domains/operations/clients/clients-v1-contacts.tsx"), "utf8");
+
   assert.match(clientsPage, /client\.isActive\s*\?\s*"bg-success-soft text-success-soft-foreground"\s*:\s*"bg-destructive-soft text-destructive-soft-foreground"/);
   assert.match(clientsPage, /<PowerOff className="h-4 w-4 text-destructive"/);
   assert.match(clientsPage, /<Power className="h-4 w-4 text-success"/);
@@ -75,6 +81,19 @@ test("as páginas de listagem de Clients migradas permanecem sem cores fora dos 
   assert.match(clientsV1, /<PowerOff className="h-4 w-4 text-destructive"/);
   assert.match(clientsV1, /<Power className="h-4 w-4 text-success"/);
   assert.match(clientsV1, /<Trash2 className="h-4 w-4 text-destructive"/);
+  assert.match(clientsCreate, /bg-success-soft text-success-soft-foreground/);
+  assert.match(clientsCreate, /<PowerOff className="h-4 w-4 text-destructive"/);
+  assert.match(clientsCreate, /<Power className="h-4 w-4 text-success"/);
+  assert.match(clientsCreate, /<Trash2 className="h-4 w-4 text-destructive"/);
+  assert.match(clientsDetails, /bg-success-soft text-success-soft-foreground/);
+  assert.match(clientsDetails, /bg-destructive-soft text-destructive-soft-foreground/);
+  assert.match(clientsDetails, /border-destructive\/40 bg-card text-destructive hover:bg-destructive-soft/);
+  assert.match(clientsDetails, /border-success\/40 bg-card text-success hover:bg-success-soft/);
+  assert.match(clientsForm, /border-destructive focus-visible:border-destructive focus-visible:ring-destructive\/55/);
+  assert.match(clientsForm, /text-xs text-destructive/);
+  assert.match(clientsAddresses, /address\.isActive \? "bg-success-soft text-success-soft-foreground" : "bg-muted text-muted-foreground"/);
+  assert.match(clientsContacts, /bg-success-soft text-success-soft-foreground/);
+  assert.match(clientsContacts, /bg-destructive-soft text-destructive-soft-foreground/);
 });
 
 test("Tailwind mantém apenas mapeamentos semânticos, sem cores literais próprias", () => {

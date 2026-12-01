@@ -169,7 +169,7 @@ export function HubImage({
         </button>
       ) : null}
       {fileError ? <p role="alert" className="text-sm text-destructive">{fileError}</p> : null}
-      {pendingFile ? <p role="status" aria-live="polite" className="text-sm text-amber-700 dark:text-amber-400">{t("hubImage.uploadUnavailable")}</p> : null}
+      {pendingFile ? <p role="status" aria-live="polite" className="text-sm text-warning">{t("hubImage.uploadUnavailable")}</p> : null}
       {!pendingFile && previewStatus === "success" ? <p role="status" aria-live="polite" className="text-xs text-muted-foreground">{t("hubImage.loaded")}</p> : null}
     </section>
   );

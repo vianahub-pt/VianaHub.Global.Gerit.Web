@@ -550,8 +550,8 @@ export function EquipmentsPage() {
         className={clsx(
           "inline-flex rounded-full px-2.5 py-1 text-xs font-semibold",
           equipment.isActive
-            ? "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200"
-            : "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200",
+            ? "bg-success-soft text-success-soft-foreground"
+            : "bg-destructive-soft text-destructive-soft-foreground",
         )}
       >
         {equipment.isActive
@@ -590,8 +590,8 @@ export function EquipmentsPage() {
           }
         >
           {equipment.isActive
-            ? <PowerOff className="h-4 w-4 text-red-500 dark:text-red-400" />
-            : <Power className="h-4 w-4 text-green-500 dark:text-green-400" />}
+            ? <PowerOff className="h-4 w-4 text-destructive" />
+            : <Power className="h-4 w-4 text-success" />}
         </button>
         <button
           type="button"
@@ -602,7 +602,7 @@ export function EquipmentsPage() {
           className="inline-flex h-8 w-8 items-center justify-center transition-colors hover:text-destructive"
           title={t("equipments.actions.delete")}
         >
-          <Trash2 className="h-4 w-4 text-red-500 dark:text-red-400" />
+          <Trash2 className="h-4 w-4 text-destructive" />
         </button>
       </div>
     ),
@@ -749,7 +749,7 @@ export function EquipmentsPage() {
   return (
       <div data-testid="equipments-page-root" className="flex min-h-0 flex-1 flex-col overflow-hidden">
         <div className="gerit-calendar-scrollbar min-h-0 flex-1 overflow-auto bg-background px-4 py-4 sm:px-6 dark:bg-background">
-          <div className="mb-5 overflow-hidden rounded-sm border border-border/80 bg-card shadow-[0_10px_30px_rgba(0,0,0,0.08)] dark:border-border dark:bg-card dark:shadow-[0_10px_30px_rgba(0,0,0,0.45)]">
+          <div className="mb-5 overflow-hidden rounded-sm border border-border/80 bg-card shadow-lg dark:border-border dark:bg-card dark:shadow-2xl">
             <div className="flex items-center justify-between gap-4 border-b border-border/70 bg-muted px-6 py-5 dark:border-border dark:bg-muted">
               <div>
                 <h1 className="text-3xl font-semibold tracking-[0.03em] text-foreground dark:text-foreground">

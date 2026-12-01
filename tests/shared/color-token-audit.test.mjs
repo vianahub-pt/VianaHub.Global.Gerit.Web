@@ -1,19 +1,44 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { scanRepository, scanText, summarize } from "../../scripts/design-system/audit-colors.mjs";
+import { scanRepository, scanText } from "../../scripts/design-system/audit-colors.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const legacyBudget = {
-  // Debt ceilings measured on this branch after central CSS declarations were excluded.
-  // Lower these ceilings when legacy styles are migrated; they are aggregate budgets, not per-file exceptions.
-  "fixed-tailwind-palette-class": 148,
-  "literal-color-value": 0,
-  "arbitrary-tailwind-color": 0,
-  "named-css-color": 0,
-};
+const colorDebtBaseline = JSON.parse(fs.readFileSync(path.join(root, "tests/shared/fixtures/color-debt-baseline.json"), "utf8"));
+
+function findingIdentityCounts(findings) {
+  const findingsByLine = new Map();
+  const lineSeparator = String.fromCharCode(0);
+  for (const finding of findings) {
+    const lineKey = finding.file + lineSeparator + finding.line;
+    if (!findingsByLine.has(lineKey)) findingsByLine.set(lineKey, []);
+    findingsByLine.get(lineKey).push(finding);
+  }
+  const counts = new Map();
+  for (const finding of findings) {
+    let context = finding.purpose;
+    for (const sameLineFinding of findingsByLine.get(finding.file + lineSeparator + finding.line)) {
+      context = context.replaceAll(sameLineFinding.occurrence, "<color>");
+    }
+    const normalizedContext = context.replace(/\s+/g, " ").trim();
+    const contextHash = createHash("sha256").update(normalizedContext).digest("hex");
+    const identity = JSON.stringify([finding.file, finding.category, finding.occurrence, contextHash]);
+    counts.set(identity, (counts.get(identity) ?? 0) + 1);
+  }
+  return counts;
+}
+
+function assertFindingsWithinBaseline(findings, baselineOccurrences) {
+  const baselineCounts = new Map(baselineOccurrences.map(([file, category, occurrence, contextHash, count]) => [
+    JSON.stringify([file, category, occurrence, contextHash]), count,
+  ]));
+  for (const [identity, count] of findingIdentityCounts(findings)) {
+    assert.ok((baselineCounts.get(identity) ?? 0) >= count, `finding de cor novo ou deslocado fora da baseline: ${identity}`);
+  }
+}
 
 test("deteta cores fixas, classes de paleta Tailwind e cores arbitrárias com linha", () => {
   const source = [
@@ -46,15 +71,43 @@ test("não sinaliza consumo de tokens semânticos ou funções CSS com variávei
   assert.deepEqual(scanText(source, "fixture.tsx"), []);
 });
 
-test("inventário do repositório não excede a dívida legada medida e não recria clockfy", () => {
+test("deteta cores literais em utilities arbitrárias sem confundir consumo de tokens", () => {
+  const findings = scanText([
+    '<div className="shadow-[0_10px_30px_rgba(0,0,0,0.08)]" />',
+    '<div className="ring-[0_0_0_2px_rgba(1,2,3,0.2)]" />',
+    '<div className="ring-[0_0_0_1px_hsl(var(--primary)/0.1)]" />',
+  ].join("\n"), "fixture.tsx");
+  assert.deepEqual(findings.map(({ category, occurrence }) => ({ category, occurrence })), [
+    { category: "arbitrary-tailwind-color", occurrence: "shadow-[0_10px_30px_rgba(0,0,0,0.08)]" },
+    { category: "arbitrary-tailwind-color", occurrence: "ring-[0_0_0_2px_rgba(1,2,3,0.2)]" },
+  ]);
+});
+
+test("inventário global não introduz finding novo nem permite compensação entre módulos", () => {
   const result = scanRepository();
-  const summary = summarize(result.violations);
   assert.equal(result.clockfyDefinitionPresent, false, "a paleta paralela clockfy foi reintroduzida");
   assert.deepEqual(result.clockfyReferences, [], "há referências clockfy em fontes de produto");
-  for (const [category, maximum] of Object.entries(legacyBudget)) {
-    const actual = summary.byCategory[category] ?? 0;
-    assert.ok(actual <= maximum, `${category}: ${actual} ocorrências excedem o limite legado ${maximum}`);
-  }
+  assert.equal(colorDebtBaseline.baselineCommit, "532f0e5735d45e13581e67c75e61dbf63b9e8e20");
+  assert.equal(colorDebtBaseline.findings, 204);
+  assert.equal(colorDebtBaseline.occurrences.reduce((total, [, , , , count]) => total + count, 0), colorDebtBaseline.findings);
+  assertFindingsWithinBaseline(result.violations, colorDebtBaseline.occurrences);
+
+  const remaining = result.violations.map(({ file, category, occurrence }) => ({ file, category, occurrence }));
+  assert.deepEqual(remaining, [
+    { file: "components/ui/sheet.tsx", category: "fixed-tailwind-palette-class", occurrence: "bg-black/80" },
+    { file: "shared/layout/workspace-shell.tsx", category: "fixed-tailwind-palette-class", occurrence: "bg-black/50" },
+    { file: "shared/ui/alert-dialog.tsx", category: "fixed-tailwind-palette-class", occurrence: "bg-black/50" },
+  ]);
+});
+
+test("a baseline mantém a identidade do finding após deslocação de linha e rejeita novo contexto", () => {
+  const initial = [{ file: "fixture.tsx", line: 2, category: "fixed-tailwind-palette-class", occurrence: "bg-red-500", purpose: '<div className="bg-red-500" />' }];
+  const shifted = [{ ...initial[0], line: 80 }];
+  const baseline = [...findingIdentityCounts(initial)].map(([identity, count]) => [...JSON.parse(identity), count]);
+  assert.doesNotThrow(() => assertFindingsWithinBaseline(shifted, baseline));
+  assert.throws(() => assertFindingsWithinBaseline([
+    { ...initial[0], file: "another-module.tsx", purpose: '<section className="bg-red-500" />' },
+  ], baseline), /finding de cor novo ou deslocado/);
 });
 
 test("a apresentação de Clients permanece sem cores fixas e usa tokens semânticos", () => {

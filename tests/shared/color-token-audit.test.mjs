@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
@@ -7,38 +6,6 @@ import { fileURLToPath } from "node:url";
 import { scanRepository, scanText } from "../../scripts/design-system/audit-colors.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const colorDebtBaseline = JSON.parse(fs.readFileSync(path.join(root, "tests/shared/fixtures/color-debt-baseline.json"), "utf8"));
-
-function findingIdentityCounts(findings) {
-  const findingsByLine = new Map();
-  const lineSeparator = String.fromCharCode(0);
-  for (const finding of findings) {
-    const lineKey = finding.file + lineSeparator + finding.line;
-    if (!findingsByLine.has(lineKey)) findingsByLine.set(lineKey, []);
-    findingsByLine.get(lineKey).push(finding);
-  }
-  const counts = new Map();
-  for (const finding of findings) {
-    let context = finding.purpose;
-    for (const sameLineFinding of findingsByLine.get(finding.file + lineSeparator + finding.line)) {
-      context = context.replaceAll(sameLineFinding.occurrence, "<color>");
-    }
-    const normalizedContext = context.replace(/\s+/g, " ").trim();
-    const contextHash = createHash("sha256").update(normalizedContext).digest("hex");
-    const identity = JSON.stringify([finding.file, finding.category, finding.occurrence, contextHash]);
-    counts.set(identity, (counts.get(identity) ?? 0) + 1);
-  }
-  return counts;
-}
-
-function assertFindingsWithinBaseline(findings, baselineOccurrences) {
-  const baselineCounts = new Map(baselineOccurrences.map(([file, category, occurrence, contextHash, count]) => [
-    JSON.stringify([file, category, occurrence, contextHash]), count,
-  ]));
-  for (const [identity, count] of findingIdentityCounts(findings)) {
-    assert.ok((baselineCounts.get(identity) ?? 0) >= count, `finding de cor novo ou deslocado fora da baseline: ${identity}`);
-  }
-}
 
 test("deteta cores fixas, classes de paleta Tailwind e cores arbitrárias com linha", () => {
   const source = [
@@ -83,31 +50,13 @@ test("deteta cores literais em utilities arbitrárias sem confundir consumo de t
   ]);
 });
 
-test("inventário global não introduz finding novo nem permite compensação entre módulos", () => {
+test("auditoria global exige tolerância zero e mantém as cores de marca visíveis", () => {
   const result = scanRepository();
+  assert.deepEqual(result.violations, [], "há violações de cores fora das fontes centrais");
   assert.equal(result.clockfyDefinitionPresent, false, "a paleta paralela clockfy foi reintroduzida");
   assert.deepEqual(result.clockfyReferences, [], "há referências clockfy em fontes de produto");
-  assert.equal(colorDebtBaseline.baselineCommit, "532f0e5735d45e13581e67c75e61dbf63b9e8e20");
-  assert.equal(colorDebtBaseline.findings, 204);
-  assert.equal(colorDebtBaseline.occurrences.reduce((total, [, , , , count]) => total + count, 0), colorDebtBaseline.findings);
-  assertFindingsWithinBaseline(result.violations, colorDebtBaseline.occurrences);
-
-  const remaining = result.violations.map(({ file, category, occurrence }) => ({ file, category, occurrence }));
-  assert.deepEqual(remaining, [
-    { file: "components/ui/sheet.tsx", category: "fixed-tailwind-palette-class", occurrence: "bg-black/80" },
-    { file: "shared/layout/workspace-shell.tsx", category: "fixed-tailwind-palette-class", occurrence: "bg-black/50" },
-    { file: "shared/ui/alert-dialog.tsx", category: "fixed-tailwind-palette-class", occurrence: "bg-black/50" },
-  ]);
-});
-
-test("a baseline mantém a identidade do finding após deslocação de linha e rejeita novo contexto", () => {
-  const initial = [{ file: "fixture.tsx", line: 2, category: "fixed-tailwind-palette-class", occurrence: "bg-red-500", purpose: '<div className="bg-red-500" />' }];
-  const shifted = [{ ...initial[0], line: 80 }];
-  const baseline = [...findingIdentityCounts(initial)].map(([identity, count]) => [...JSON.parse(identity), count]);
-  assert.doesNotThrow(() => assertFindingsWithinBaseline(shifted, baseline));
-  assert.throws(() => assertFindingsWithinBaseline([
-    { ...initial[0], file: "another-module.tsx", purpose: '<section className="bg-red-500" />' },
-  ], baseline), /finding de cor novo ou deslocado/);
+  assert.equal(result.brandArtworkColors.length, 24, "as cores SVG de marca devem continuar no relatório");
+  assert.ok(result.findings.some(item => item.category === "static-brand-artwork-color" && item.file.startsWith("public/logo/")));
 });
 
 test("a apresentação de Clients permanece sem cores fixas e usa tokens semânticos", () => {

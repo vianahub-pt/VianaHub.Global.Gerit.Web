@@ -127,10 +127,10 @@ export function UserProfileMenu({
           </div>
 
           <div className="border-b border-border px-6 pb-6 pt-3 text-center dark:border-border">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-primary text-[1.9rem] font-semibold text-primary-foreground">
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-primary text-gerit-profile-avatar font-semibold text-primary-foreground">
               {initials}
             </div>
-            <p className="mt-4 text-[1.65rem] font-semibold leading-none text-foreground dark:text-foreground">
+            <p className="mt-4 text-gerit-profile-name font-semibold leading-none text-foreground dark:text-foreground">
               {displayName}
             </p>
             <p className="mt-3 text-sm text-muted-foreground dark:text-muted-foreground">
@@ -142,7 +142,7 @@ export function UserProfileMenu({
             <button
               type="button"
               onClick={handleProfileClick}
-              className="flex w-full items-center gap-3 px-2 py-4 text-left text-[1.08rem] text-muted-foreground transition-colors hover:text-foreground dark:text-muted-foreground dark:hover:text-foreground"
+              className="flex w-full items-center gap-3 px-2 py-4 text-left text-gerit-profile-menu-item text-muted-foreground transition-colors hover:text-foreground dark:text-muted-foreground dark:hover:text-foreground"
             >
               <UserCircle2
                 className="h-5 w-5 text-muted-foreground dark:text-muted-foreground"
@@ -154,7 +154,7 @@ export function UserProfileMenu({
             <button
               type="button"
               onClick={handlePreferencesClick}
-              className="flex w-full items-center gap-3 border-t border-border px-2 py-4 text-left text-[1.08rem] text-muted-foreground transition-colors hover:text-foreground dark:border-border dark:text-muted-foreground dark:hover:text-foreground"
+              className="flex w-full items-center gap-3 border-t border-border px-2 py-4 text-left text-gerit-profile-menu-item text-muted-foreground transition-colors hover:text-foreground dark:border-border dark:text-muted-foreground dark:hover:text-foreground"
             >
               <Settings
                 className="h-5 w-5 text-muted-foreground dark:text-muted-foreground"
@@ -166,7 +166,7 @@ export function UserProfileMenu({
             <button
               type="button"
               onClick={handleSignOutClick}
-              className="flex w-full items-center gap-3 border-t border-border px-2 py-4 text-left text-[1.08rem] text-muted-foreground transition-colors hover:text-foreground dark:border-border dark:text-muted-foreground dark:hover:text-foreground"
+              className="flex w-full items-center gap-3 border-t border-border px-2 py-4 text-left text-gerit-profile-menu-item text-muted-foreground transition-colors hover:text-foreground dark:border-border dark:text-muted-foreground dark:hover:text-foreground"
             >
               <LogOut
                 className="h-5 w-5 text-muted-foreground dark:text-muted-foreground"

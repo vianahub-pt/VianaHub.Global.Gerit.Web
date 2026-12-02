@@ -25,7 +25,7 @@ export default function DashboardInsights({ labels }: DashboardInsightsProps) {
   return (
     <aside data-testid="dashboard-insights-root" className="gerit-animate-enter flex flex-col gap-4">
       <section className="rounded-[28px] border border-border bg-card p-5 shadow-lg">
-        <p className="text-xs font-semibold uppercase tracking-[0.3em] text-info">
+        <p className="text-xs font-semibold uppercase tracking-gerit-overline text-info">
           {labels.insightsTitle}
         </p>
         <h2 className="mt-3 text-xl font-semibold text-foreground">
@@ -50,7 +50,7 @@ export default function DashboardInsights({ labels }: DashboardInsightsProps) {
       </section>
 
       <section className="rounded-[28px] border border-border bg-card p-5 shadow-lg">
-        <h3 className="text-sm font-semibold uppercase tracking-[0.28em] text-muted-foreground">
+        <h3 className="text-sm font-semibold uppercase tracking-gerit-insight-heading text-muted-foreground">
           {labels.activityTitle}
         </h3>
         <ul className="mt-4 space-y-3">
@@ -66,7 +66,7 @@ export default function DashboardInsights({ labels }: DashboardInsightsProps) {
       </section>
 
       <section className="rounded-[28px] border border-border bg-card p-5 shadow-lg">
-        <h3 className="text-sm font-semibold uppercase tracking-[0.28em] text-muted-foreground">
+        <h3 className="text-sm font-semibold uppercase tracking-gerit-insight-heading text-muted-foreground">
           {labels.agendaTitle}
         </h3>
         <ul className="mt-4 space-y-3">

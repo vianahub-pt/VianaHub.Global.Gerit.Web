@@ -165,7 +165,7 @@ export function TeamFormPage({ teamId }: TeamFormPageProps) {
               <h1 className="text-2xl font-semibold text-foreground dark:text-foreground sm:text-3xl">{pageTitle}</h1>
               {currentTeam ? <span data-testid="team-persisted-status" className={clsx("inline-flex rounded-full px-3 py-1 text-xs font-semibold", currentTeam.isActive ? "bg-success-soft text-success-soft-foreground" : "bg-destructive-soft text-destructive-soft-foreground")}>{t(currentTeam.isActive ? "teams.status.active" : "teams.status.inactive")}</span> : null}
             </div>
-            <p className="mt-1 text-sm uppercase tracking-[0.3em] text-muted-foreground dark:text-muted-foreground">{t("teams.form.subtitle")}</p>
+            <p className="mt-1 text-sm uppercase tracking-gerit-overline text-muted-foreground dark:text-muted-foreground">{t("teams.form.subtitle")}</p>
           </div>
         </div>
 

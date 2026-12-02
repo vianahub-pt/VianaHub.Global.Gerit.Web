@@ -100,4 +100,8 @@ Os indicadores não reavaliados permanecem nos valores do relatório visual #166
 
 ## Entrega
 
-Os detalhes do commit, número/URL do PR e checks CI serão registrados aqui após a criação e validação remota. O merge continua reservado à revisão humana; nenhum deploy foi realizado.
+- Commit da implementação e da documentação inicial: `051c5d29428062d20356bd8fd4dad542f4419ccb` (`fix(security): remediate npm dependency advisories`).
+- PR [#460 para `develop`](https://github.com/vianahub-pt/VianaHub.Global.Gerit.Web/pull/460), aberto, `MERGEABLE` e `CLEAN` na verificação do commit de implementação.
+- CI no commit `051c5d2`: Build PASS (32s), Lint PASS (29s) e Typecheck PASS (30s).
+
+Este registro de entrega é um commit documental adicional. O resultado dos checks no HEAD final do PR será confirmado antes de encerrar. O merge continua reservado à revisão humana; nenhum deploy foi realizado.

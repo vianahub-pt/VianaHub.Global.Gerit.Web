@@ -1,6 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { authorizeCapabilityQaMutation } from "../../scripts/e2e/mutating-capabilities.mjs";
 
 type StepOutcome = "PASS" | "FAIL" | "BLOCKED" | "RECOVERED" | "NOT_EXECUTED";
 type Step = { name: string; outcome: StepOutcome; durationMs: number; status?: number; url?: string; detail?: string };
@@ -331,6 +332,7 @@ async function readPreference(page: Page, userId: number) {
 
 test("UserPreferences complete visual journey", async ({ page, context, browser }, testInfo: TestInfo) => {
   test.setTimeout(300_000);
+  authorizeCapabilityQaMutation("user-preferences", process.env);
   const startedAt = Date.now();
   const steps: Step[] = [];
   let loginSucceeded = false;
@@ -644,7 +646,7 @@ test("UserPreferences complete visual journey", async ({ page, context, browser 
           await visualClick(page, emailTab);
           await expect(emailTab).toHaveAttribute("aria-selected", "true");
           for (const item of emailCheckboxes) {
-            const control = page.getByRole("checkbox", { name: item.name });
+            const control = page.getByRole("switch", { name: item.name });
             await expect(control).toBeVisible();
             await expect(control).toHaveAccessibleName(item.name);
           }
@@ -657,8 +659,11 @@ test("UserPreferences complete visual journey", async ({ page, context, browser 
 
         await recordStep(steps, "Visible focus on email switch", async () => {
           const emailTab = page.getByRole("tab", { name: /e-?mail|notific/i });
-          const firstSwitch = page.getByRole("checkbox", { name: emailCheckboxes[0].name });
+          const panel = page.getByRole("tabpanel", { name: /e-?mail|notific/i });
+          const firstSwitch = page.getByRole("switch", { name: emailCheckboxes[0].name });
           await emailTab.focus();
+          await page.keyboard.press("Tab");
+          await expect(panel).toBeFocused();
           await page.keyboard.press("Tab");
           await expect(firstSwitch).toBeFocused();
           const focusStyle = await firstSwitch.evaluate((input) => {
@@ -694,10 +699,10 @@ test("UserPreferences complete visual journey", async ({ page, context, browser 
 
         await recordStep(steps, "Update all six email preferences through UI", async () => {
           for (const item of emailCheckboxes) {
-            await expect(page.getByRole("checkbox", { name: item.name })).toBeVisible();
+            await expect(page.getByRole("switch", { name: item.name })).toBeVisible();
           }
           for (const item of emailCheckboxes) {
-            const control = page.getByRole("checkbox", { name: item.name });
+            const control = page.getByRole("switch", { name: item.name });
             const original = originalEmailValues[item.field];
             const target = !original;
             const isFirstEmailPreference = item.field === emailCheckboxes[0].field;
@@ -840,7 +845,7 @@ test("UserPreferences complete visual journey", async ({ page, context, browser 
           const emailTab = page.getByRole("tab", { name: /e-?mail|notific/i });
           await visualClick(page, emailTab);
           for (const item of emailCheckboxes) {
-            await expect(page.getByRole("checkbox", { name: item.name })).toBeChecked({ checked: !originalEmailValues[item.field] });
+            await expect(page.getByRole("switch", { name: item.name })).toBeChecked({ checked: !originalEmailValues[item.field] });
           }
           if (!emailSavingFeedbackEvidence) {
             throw new Error("First email preference saving feedback was not measured.");
@@ -971,7 +976,7 @@ test("UserPreferences complete visual journey", async ({ page, context, browser 
           }
           await visualClick(page, emailTab);
           for (const item of emailCheckboxes) {
-            const control = page.getByRole("checkbox", { name: item.name });
+            const control = page.getByRole("switch", { name: item.name });
             const shouldBeChecked = originalEmailValues[item.field];
             await expect(control).toBeVisible();
             if ((await control.isChecked()) !== shouldBeChecked) {
@@ -1010,7 +1015,7 @@ test("UserPreferences complete visual journey", async ({ page, context, browser 
           await expect(page.getByRole("combobox", { name: dayEndAccessibleName })).toContainText(originalEnd);
           await visualClick(page, emailTab);
           for (const item of emailCheckboxes) {
-            await expect(page.getByRole("checkbox", { name: item.name })).toBeChecked({ checked: originalEmailValues[item.field] });
+            await expect(page.getByRole("switch", { name: item.name })).toBeChecked({ checked: originalEmailValues[item.field] });
           }
           let finalStorage = await page.evaluate(({ scopedKey }) => ({ scoped: localStorage.getItem(scopedKey), legacy: localStorage.getItem("gerit.user-preferences.current") }), { scopedKey: scopedCacheKey! });
           if (finalStorage.scoped !== scopedCacheOriginal || finalStorage.legacy !== legacyCacheOriginal) {

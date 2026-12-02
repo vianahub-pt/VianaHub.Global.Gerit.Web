@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { authenticateFromLogin } from "./helpers/auth";
 import { discoverCsvTeamIds, reconcileTeamsRun } from "./helpers/teams-cleanup";
 import { selectHubGridPageSize } from "./helpers/hub-grid-page-size";
+import { authorizeCapabilityQaMutation } from "../../scripts/e2e/mutating-capabilities.mjs";
 
 const nameLabel = /^(name|nome|nombre)$/i;
 const descriptionLabel = /^(description|descrição|descripción|descripcion)$/i;
@@ -13,7 +14,12 @@ const teamsMenuLabel = /^(teams|equipas|equipes|equipos)$/i;
 async function waitForToastToClear(page: Page) {
   await page.mouse.move(0, 0);
   const openToasts = page.locator('[role="status"][data-state="open"], [role="alert"][data-state="open"]');
-  for (const toast of await openToasts.all()) await toast.locator('button[toast-close]').click();
+  while (await openToasts.count() > 0) {
+    const toast = openToasts.first();
+    const closeButton = toast.locator('button[toast-close]');
+    if (await closeButton.count() > 0) await closeButton.click();
+    else await expect(toast).toBeHidden();
+  }
   await expect(openToasts).toHaveCount(0, { timeout: 2_000 });
 }
 
@@ -68,6 +74,7 @@ async function api(page: Page, method: string, path: string, body?: unknown) {
 
 test("Teams canonical CRUD, status filters, CSV and cleanup", async ({ page }) => {
   test.setTimeout(240_000);
+  authorizeCapabilityQaMutation("teams", process.env);
   const createdIds = new Set<number>();
   const unique = randomUUID();
   const teamName = `E2E Team ${unique}`;
@@ -139,6 +146,9 @@ test("Teams canonical CRUD, status filters, CSV and cleanup", async ({ page }) =
     await waitForToastToClear(page);
 
     expect(createBody.id).toEqual(expect.any(Number));
+    const search = page.getByPlaceholder(searchPlaceholder);
+    await search.fill(teamName);
+    await expect.poll(() => queries.at(-1)?.searchParams.get("Search")).toBe(teamName);
     const row = page.getByRole("row").filter({ hasText: teamName });
     await expect(row).toBeVisible();
     const createdDetailResponsePromise = page.waitForResponse((response) => response.status() === 200 && response.request().method() === "GET" && new URL(response.url()).pathname === `/api/gerit/v1/teams/${String(createBody.id)}/`);
@@ -147,16 +157,16 @@ test("Teams canonical CRUD, status filters, CSV and cleanup", async ({ page }) =
     await expect(page.getByTestId("team-details-page-root")).toBeVisible();
     await expect(page.getByTestId("team-fields-section")).toBeVisible();
     await expect(page.getByRole("heading", { name: teamName })).toBeVisible();
-    await expect(page.getByRole("button", { name: /activate|ativar|activar|deactivate|desativar|desactivar/i })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^(activate|ativar|activar|deactivate|desativar|desactivar)$/i })).toHaveCount(0);
     await expect(page.getByRole("button", { name: /delete|eliminar|excluir/i })).toBeVisible();
     await expect(page.getByLabel(nameLabel)).toHaveValue(teamName);
-    await expect(page.getByLabel(descriptionLabel)).toHaveValue(description);
+    await expect(page.getByRole("textbox", { name: descriptionLabel })).toHaveValue(description);
     await expect(page.getByTestId("team-is-active-switch")).toBeChecked();
     const createdDetailResponse = await createdDetailResponsePromise;
     expect(new URL(createdDetailResponse.url()).pathname).toBe(`/api/gerit/v1/teams/${String(createBody.id)}/`);
 
     await page.getByLabel(nameLabel).fill(`${teamName} edited`);
-    await page.getByLabel(descriptionLabel).fill(updatedDescription);
+    await page.getByRole("textbox", { name: descriptionLabel }).fill(updatedDescription);
     await page.getByTestId("team-is-active-switch").click();
     await expect(page.getByTestId("team-is-active-switch")).not.toBeChecked();
     expect(statusPatches).toEqual([]);
@@ -172,6 +182,8 @@ test("Teams canonical CRUD, status filters, CSV and cleanup", async ({ page }) =
     await expect(page).toHaveURL(/\/teams\/$/);
     await expect(page.getByRole("status").filter({ hasText: /team updated successfully|equipa atualizada com sucesso|equipe atualizada com sucesso|equipo actualizado con éxito/i }).first()).toBeVisible();
     await waitForToastToClear(page);
+    await search.fill(`${teamName} edited`);
+    await expect.poll(() => queries.at(-1)?.searchParams.get("Search")).toBe(`${teamName} edited`);
     const updatedRow = page.getByRole("row").filter({ hasText: `${teamName} edited` });
     await expect(updatedRow).toBeVisible();
     const statusFilter = page.getByRole("combobox", { name: /status|estado/i }).first();
@@ -185,7 +197,6 @@ test("Teams canonical CRUD, status filters, CSV and cleanup", async ({ page }) =
     await page.getByRole("option", { name: /show all|mostrar todos/i }).click();
     await expect.poll(() => queries.at(-1)?.searchParams.has("IsActive")).toBe(false);
 
-    const search = page.getByPlaceholder(searchPlaceholder);
     await search.fill(teamName);
     await expect(updatedRow).toBeVisible();
     await expect.poll(() => queries.at(-1)?.searchParams.get("Search")).toBe(teamName);

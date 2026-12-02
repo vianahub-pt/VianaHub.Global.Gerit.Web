@@ -100,6 +100,9 @@ async function missingUsersGrants(page: Page): Promise<string[]> {
 
 test("Users canonical CRUD, tenant-scoped auth, status filters, CSV, and deterministic cleanup", async ({ page }, testInfo) => {
   test.setTimeout(240_000);
+  if (process.env.CI === "true" || process.env.E2E_MUTATING_APPROVED !== "true") {
+    throw new Error("Users mutations require the local per-run runner opt-in.");
+  }
   const authorization = authorizeUsersQaMutations(
     process.env.GERIT_API_BASE_URL,
     process.env.E2E_USERS_QA_MUTATION_APPROVAL,
@@ -222,7 +225,7 @@ test("Users canonical CRUD, tenant-scoped auth, status filters, CSV, and determi
     const validPng = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jpS8AAAAASUVORK5CYII=", "base64");
     await fileInput.setInputFiles({ name: "valid-preview.png", mimeType: "image/png", buffer: validPng });
     await expect(imageSection.locator("img")).toBeVisible();
-    await expect(imageSection.getByRole("button", { name: /local preview|pré-visualização local|previsualización local/i })).toBeVisible();
+    await expect(imageSection.getByRole("img", { name: /preview image|pré-visualização da imagem|previsualización de la imagen/i })).toBeVisible();
     await expect(page.getByRole("status").filter({ hasText: /storage|armazenamento|upload/i })).toBeVisible();
     await expect(saveButton).toBeDisabled();
     await imageSection.getByRole("button", { name: /remove image|remover imagem|eliminar imagem/i }).click();

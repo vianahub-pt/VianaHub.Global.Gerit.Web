@@ -433,13 +433,51 @@ async function measureContrast(page: Page) {
 async function inspectKeyboardAndNames(page: Page) {
   const semantics = await page.evaluate(() => {
     const visible = (element: HTMLElement) => element.getClientRects().length > 0 && getComputedStyle(element).visibility !== "hidden";
-    const controls = Array.from(document.querySelectorAll<HTMLElement>("main button, main a[href], main input:not([type=hidden]), main select, main textarea, main [role=button], main [role=combobox]")).filter(visible);
+    const allVisibleControls = Array.from(document.querySelectorAll<HTMLElement>("main button, main a[href], main input:not([type=hidden]), main select, main textarea, main [role=button], main [role=combobox]")).filter(visible);
+    const ignoredControls = allVisibleControls.filter((element) => element.closest('[aria-hidden="true"]'));
+    const controls = allVisibleControls.filter((element) => !element.closest('[aria-hidden="true"]'));
     const hasName = (element: HTMLElement) => {
       const labelledBy = element.getAttribute("aria-labelledby")?.split(/\s+/).map((id) => document.getElementById(id)?.textContent ?? "").join(" ").trim();
-      return Boolean(element.getAttribute("aria-label")?.trim() || labelledBy || (element as HTMLInputElement).labels?.length || element.getAttribute("title")?.trim() || element.innerText?.trim());
+      const nativeLabels = "labels" in element ? (element as HTMLInputElement).labels : null;
+      const placeholderFallback = /^(INPUT|TEXTAREA)$/.test(element.tagName) ? element.getAttribute("placeholder")?.trim() : "";
+      return Boolean(element.getAttribute("aria-label")?.trim() || labelledBy || nativeLabels?.length || element.getAttribute("title")?.trim() || element.innerText?.trim() || placeholderFallback);
     };
-    return { visibleControls: controls.length, unnamedControls: controls.filter((element) => !hasName(element)).length };
+    const unnamed = controls.filter((element) => !hasName(element));
+    const diagnosticIds = new Set([
+      "hub-image-file", "hub-image-dropzone", "client-party-type", "client-party-type-required",
+      "client-acquisition-source", "client-acquisition-source-required", "client-business-status", "client-business-status-required",
+    ]);
+    return {
+      visibleControls: controls.length,
+      unnamedControls: unnamed.length,
+      ignoredAriaHiddenControls: ignoredControls.map((element) => ({
+        tag: element.tagName.toLowerCase(),
+        type: element.getAttribute("type"),
+        testId: element.getAttribute("data-testid"),
+      })),
+      unnamedControlDetails: unnamed.map((element) => ({
+        tag: element.tagName.toLowerCase(),
+        role: element.getAttribute("role"),
+        type: element.getAttribute("type"),
+        testId: element.getAttribute("data-testid"),
+        id: element.id || null,
+      })),
+      accessibilitySamples: allVisibleControls.filter((element) => diagnosticIds.has(element.getAttribute("data-testid") ?? "")).map((element) => ({
+        testId: element.getAttribute("data-testid"),
+        role: element.getAttribute("role"),
+        tag: element.tagName.toLowerCase(),
+        type: element.getAttribute("type"),
+        hiddenFromAccessibilityTree: Boolean(element.closest('[aria-hidden="true"]')),
+        computedAccessibleName: null as string | null,
+      })),
+    };
   });
+  const accessibilitySamples = await Promise.all(semantics.accessibilitySamples.map(async (sample) => {
+    if (sample.hiddenFromAccessibilityTree || !sample.testId) return sample;
+    const snapshot = await page.getByTestId(sample.testId).ariaSnapshot();
+    const match = snapshot.match(/^\s*-\s+[\w-]+\s+"((?:[^"\\]|\\.)*)"/m);
+    return { ...sample, computedAccessibleName: match?.[1]?.replaceAll('\\"', '"') ?? null };
+  }));
   await page.keyboard.press("Tab");
   const keyboard = await page.evaluate(() => {
     const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -448,7 +486,7 @@ async function inspectKeyboardAndNames(page: Page) {
     return { focusReached: active !== document.body, focusVisible: active.matches(":focus-visible"), outlineStyle: style.outlineStyle };
   });
   await page.evaluate(() => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); });
-  return { ...semantics, ...keyboard };
+  return { ...semantics, accessibilitySamples, ...keyboard };
 }
 
 async function createContactSheets(context: BrowserContext, directory: string) {
@@ -534,7 +572,16 @@ async function runPendingOperationalMatrix(page: Page) {
         await expect(page.getByTestId(surface.root)).toBeVisible();
       } else surface = { href: pending.navHref, root: pending.root, apiPath: pending.listApiPath, createHref: null, createRoot: null, captureSurface: "list" };
       stage = "matrix";
-      const keyboard = { visibleControls: 0, unnamedControls: 0, focusReached: false, focusVisible: false, outlineStyle: "none" };
+      const keyboard: {
+        visibleControls: number;
+        unnamedControls: number;
+        focusReached: boolean;
+        focusVisible: boolean;
+        outlineStyle: string;
+        unnamedControlDetails: Array<{ tag: string; role: string | null; type: string | null; testId: string | null; id: string | null }>;
+        ignoredAriaHiddenControls: Array<{ tag: string; type: string | null; testId: string | null }>;
+        accessibilitySamples: Array<{ testId: string | null; role: string | null; tag: string; type: string | null; hiddenFromAccessibilityTree: boolean; computedAccessibleName: string | null }>;
+      } = { visibleControls: 0, unnamedControls: 0, focusReached: false, focusVisible: false, outlineStyle: "none", unnamedControlDetails: [], ignoredAriaHiddenControls: [], accessibilitySamples: [] };
       for (const theme of ["light", "dark"] as const) {
       await applyCaptureTheme(page, theme, pending.capability, blockedRequests);
         for (const viewport of [{ name: "desktop" as const, width: 1440, height: 900 }, { name: "mobile" as const, width: 390, height: 844 }]) {
@@ -566,7 +613,9 @@ async function runPendingOperationalMatrix(page: Page) {
           expect(resolution.width).toBe(viewport.width);
           expect(resolution.height).toBe(viewport.height);
           matrix.push({ matrixId: pending.id, capability: pending.capability, surface: pending.kind, route: evidence.route, theme, viewport: viewport.name, expectedResolution: { width: viewport.width, height: viewport.height }, observedResolution: resolution, overflow: false, contrast, screenshot: evidence.path, sha256: evidence.sha256, result: "PASS" });
-          if (viewport.name === "desktop" && theme === "light") Object.assign(keyboard, await inspectKeyboardAndNames(page));
+          if (viewport.name === "desktop" && theme === "light") {
+            Object.assign(keyboard, await inspectKeyboardAndNames(page));
+          }
         }
       }
       const surfaceMatrix = matrix.filter((item) => item.matrixId === pending.id);
@@ -624,6 +673,13 @@ async function runPendingOperationalMatrix(page: Page) {
   };
   await writeFile(resolve(directory, "capture-manifest.json"), JSON.stringify(report, null, 2) + "\n", "utf8");
   await writeFile(resolve(directory, "read-only-visual-report.json"), JSON.stringify(report, null, 2) + "\n", "utf8");
+  if (completionMode && selectedPendingOperationalSurfaces.some((item) => item.id === "users-detail")) {
+    const affected = accessibility.filter((item) => ["users-detail", "clients-create", "clients-detail"].includes(String(item.matrixId)));
+    expect(affected.reduce((sum, item) => sum + Number(item.unnamedControls), 0), "visible, exposed controls must have an accessible name").toBe(0);
+    expect(affected.reduce((sum, item) => sum + (Array.isArray(item.ignoredAriaHiddenControls) ? item.ignoredAriaHiddenControls.length : 0), 0), "the nine historic findings must be hidden adapters, not exposed unnamed controls").toBe(9);
+    const samples = affected.flatMap((item) => Array.isArray(item.accessibilitySamples) ? item.accessibilitySamples as Array<{ computedAccessibleName: string | null; hiddenFromAccessibilityTree: boolean }> : []);
+    expect(samples.filter((item) => !item.hiddenFromAccessibilityTree).every((item) => Boolean(item.computedAccessibleName?.trim())), "sampled HubImage and HubSelect controls must retain their computed names").toBe(true);
+  }
   const statusPath = process.env.E2E_READ_ONLY_HOMOLOGATION_STATUS;
   if (statusPath) {
     await mkdir(resolve(statusPath, ".."), { recursive: true });

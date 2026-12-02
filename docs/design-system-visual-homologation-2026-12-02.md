@@ -1,5 +1,9 @@
 # Gerit Design System — homologação visual (2026-12-02)
 
+## Atualização posterior #167 — auditoria de dependências
+
+Os resultados de `npm audit` registrados na atualização #166-R são o snapshot anterior à remediação. A branch candidata `fix/security-dependency-remediation` agora valida auditoria completa e runtime com zero vulnerabilidades; a integração ainda aguarda PR e merge humano. A evidência, a análise de compatibilidade e o dashboard subsequente estão em [Remediação de dependências — Prompt #167](security-dependency-remediation-2026-12-02.md).
+
 ## Atualização #166-R — evidências fiéis e resultado atual (02/12/2026)
 
 **Estado da homologação visual atual: 52/52 PASS (100%)**, com screenshots corrigidas, metadados por imagem e validação adicional de persistência Dark em UserPreferences. Esta atualização substitui o resultado 50/52 abaixo; o conteúdo posterior, até à secção de gates, descreve o baseline histórico #165.

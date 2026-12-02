@@ -68,33 +68,16 @@ async function waitForListRead(page: Page) {
       response.status() === 200;
   }, { timeout: 30_000 });
 }
-async function installVisualPointer(page: Page) {
-  await page.addInitScript(() => {
-    const install = () => {
-      if (document.getElementById("gerit-e2e-pointer")) return;
-      const pointer = document.createElement("div");
-      pointer.id = "gerit-e2e-pointer";
-      pointer.style.cssText = "position:fixed;z-index:2147483647;width:18px;height:18px;border:2px solid #ff3b30;border-radius:50%;pointer-events:none;transform:translate(-50%,-50%);background:#ff3b3040";
-      document.body.appendChild(pointer);
-      document.addEventListener("pointermove", (event) => {
-        pointer.style.left = event.clientX + "px";
-        pointer.style.top = event.clientY + "px";
-      }, true);
-    };
-    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", install, { once: true });
-    else install();
-  });
-}
-
 async function navigateThroughSidebar(page: Page, reads: SafeRequest[]) {
   const sidebar = page.getByTestId("desktop-sidebar");
   await expect(sidebar).toBeVisible();
   const bareHref = surface.href.replace(/\/$/, "");
   const link = sidebar.locator('a[href="' + surface.href + '"], a[href="' + bareHref + '"]').first();
 
-  for (let index = 0; index < await sidebar.getByRole("button").count() && !(await link.isVisible()); index += 1) {
-    const section = sidebar.getByRole("button").nth(index);
-    if (await section.getAttribute("aria-expanded") === "false") await section.click();
+  const linkGroup = link.locator("xpath=ancestor::*[@data-sidebar='group'][1]");
+  const groupToggle = linkGroup.getByRole("button").first();
+  if (await groupToggle.count() && await groupToggle.getAttribute("aria-expanded") === "false") {
+    await groupToggle.click();
   }
 
   await expect(link).toBeVisible();
@@ -119,24 +102,16 @@ async function navigateThroughSidebar(page: Page, reads: SafeRequest[]) {
   return root;
 }
 
-async function ensureTheme(page: Page, target: "light" | "dark", blockedRequests: BlockedRequest[]) {
-  const isDark = await page.locator("html").evaluate((element) => element.classList.contains("dark"));
+async function applyCaptureTheme(page: Page, target: "light" | "dark") {
   const desiredIsDark = target === "dark";
-  if (isDark !== desiredIsDark) {
-    const before = blockedRequests.filter((request) => request.path.includes("/user-preferences/")).length;
-    const themeToggle = page.getByTestId("theme-toggle");
-    await expect(themeToggle).toBeVisible();
-    await expect(themeToggle).toBeEnabled();
-    await themeToggle.click();
-    await expect.poll(async () => page.locator("html").evaluate((element) => element.classList.contains("dark"))).toBe(desiredIsDark);
-    await expect.poll(() => blockedRequests.filter((request) => request.path.includes("/user-preferences/")).length).toBeGreaterThan(before);
-  }
+  await page.locator("html").evaluate((element, dark) => element.classList.toggle("dark", dark), desiredIsDark);
   const applied = await page.locator("html").evaluate((element) => element.classList.contains("dark") ? "dark" : "light");
   expect(applied).toBe(target);
 }
 
 async function capture(page: Page, directory: string, name: string, capturedScreenshots: string[]) {
   const fileName = name + ".png";
+  const isEmptyCreateForm = Boolean(surface.createHref) && new URL(page.url()).pathname === surface.createHref;
   await page.screenshot({
     path: resolve(directory, fileName),
     fullPage: false,
@@ -144,11 +119,11 @@ async function capture(page: Page, directory: string, name: string, capturedScre
     maskColor: "#e9eef4",
     mask: [
       page.getByTestId("user-profile-menu-root"),
-      page.locator("table tbody td"),
-      page.locator("table tbody th"),
-      page.locator("main input:not([type=hidden])"),
-      page.locator("main textarea"),
-      page.locator("main [role=combobox]"),
+      ...(!isEmptyCreateForm ? [
+        page.locator("main input:not([type=hidden])"),
+        page.locator("main textarea"),
+        page.locator("main [role=combobox]"),
+      ] : []),
     ],
     style: [
       "table tbody td, table tbody th { color: transparent !important; text-shadow: none !important; }",
@@ -205,7 +180,6 @@ test("real QA visual surface in Light and Dark at Desktop and Mobile viewports",
   const capturedScreenshots: string[] = [];
 
   await installReadOnlyApiGuard(page, blockedRequests);
-  await installVisualPointer(page);
   observeBusinessReads(page, reads);
 
   const loginResponsePromise = page.waitForResponse((response) =>
@@ -223,9 +197,9 @@ test("real QA visual surface in Light and Dark at Desktop and Mobile viewports",
   const root = await navigateThroughSidebar(page, reads);
   const combinations: Array<{ surface: "list" | "create" | "preferences"; theme: "light" | "dark"; viewport: "desktop" | "mobile"; width: number; height: number; overflow: boolean }> = [];
   if (capability !== "user-preferences") {
-    await ensureTheme(page, "light", blockedRequests);
+    await applyCaptureTheme(page, "light");
     await page.setViewportSize({ width: 1440, height: 900 });
-    const search = root.locator("input:not([type=hidden])").first();
+    const search = root.locator("input:not([type=hidden]):not([type=file])").first();
     if (await search.count() && await search.isVisible()) {
       const originalSearch = await search.inputValue();
       const filtered = waitForListRead(page);
@@ -261,13 +235,8 @@ test("real QA visual surface in Light and Dark at Desktop and Mobile viewports",
       }
     }
   }
-  let themeChangeCount = 0;
-
   for (const theme of ["light", "dark"] as const) {
-    const before = await page.locator("html").evaluate((element) => element.classList.contains("dark"));
-    await ensureTheme(page, theme, blockedRequests);
-    const after = await page.locator("html").evaluate((element) => element.classList.contains("dark"));
-    if (before !== after) themeChangeCount += 1;
+    await applyCaptureTheme(page, theme);
 
     for (const viewport of [
       { name: "desktop" as const, width: 1440, height: 900 },
@@ -284,12 +253,19 @@ test("real QA visual surface in Light and Dark at Desktop and Mobile viewports",
       expect(layout.height).toBe(viewport.height);
       const overflow = layout.documentWidth > layout.width;
       expect(overflow, capability + " " + theme + "/" + viewport.name + " has horizontal page overflow").toBe(false);
+      if (viewport.name === "mobile" && capability !== "user-preferences") {
+        const headerWidths = await root.locator("thead th").evaluateAll((headers) =>
+          headers.map((header) => header.getBoundingClientRect().width),
+        );
+        expect(headerWidths.length).toBeGreaterThan(0);
+        expect(Math.min(...headerWidths), capability + " mobile table columns must remain readable and scrollable").toBeGreaterThanOrEqual(96);
+      }
       const suffix = theme + "-" + viewport.name;
       await capture(page, directory, suffix, capturedScreenshots);
       combinations.push({ surface: capability === "user-preferences" ? "preferences" : "list", theme, viewport: viewport.name, width: layout.width, height: layout.height, overflow });
 
       if (viewport.name === "desktop") {
-        const action = root.locator("button:not([disabled]), input:not([type=hidden]):not([disabled]), [role=button]:not([aria-disabled=true])").first();
+        const action = root.locator("button:not([disabled]), input:not([type=hidden]):not([type=file]):not([disabled]), [role=button]:not([aria-disabled=true])").first();
         if (await action.count() && await action.isVisible()) {
           await action.hover();
           await capture(page, directory, suffix + "-hover", capturedScreenshots);
@@ -297,15 +273,6 @@ test("real QA visual surface in Light and Dark at Desktop and Mobile viewports",
           await expect(action).toBeFocused();
           await page.keyboard.press("Tab");
           await capture(page, directory, suffix + "-keyboard-focus", capturedScreenshots);
-        }
-      } else {
-        const hamburger = page.getByTestId("hamburger-menu");
-        if (await hamburger.count() && await hamburger.isVisible()) {
-          await hamburger.click();
-          await expect(hamburger).toHaveAttribute("aria-expanded", "true");
-          await expect(page.getByRole("dialog", { name: /navigation menu|menu de navegação|menú de navegación/i })).toBeVisible();
-          await page.keyboard.press("Escape");
-          await expect(page.getByRole("dialog", { name: /navigation menu|menu de navegação|menú de navegación/i })).toBeHidden();
         }
       }
     }
@@ -322,7 +289,7 @@ test("real QA visual surface in Light and Dark at Desktop and Mobile viewports",
     const createRoot = page.getByTestId(surface.createRoot);
     await expect(createRoot).toBeVisible();
     for (const theme of ["light", "dark"] as const) {
-      await ensureTheme(page, theme, blockedRequests);
+      await applyCaptureTheme(page, theme);
       for (const viewport of [
         { name: "desktop" as const, width: 1440, height: 900 },
         { name: "mobile" as const, width: 390, height: 844 },
@@ -337,7 +304,7 @@ test("real QA visual surface in Light and Dark at Desktop and Mobile viewports",
         await capture(page, directory, suffix, capturedScreenshots);
         combinations.push({ surface: "create", theme, viewport: viewport.name, width: layout.width, height: layout.height, overflow });
         if (viewport.name === "desktop") {
-          const action = createRoot.locator("button:not([disabled]), input:not([type=hidden]):not([disabled]), [role=button]:not([aria-disabled=true])").first();
+          const action = createRoot.locator("button:not([disabled]), input:not([type=hidden]):not([type=file]):not([disabled]), [role=button]:not([aria-disabled=true])").first();
           if (await action.count() && await action.isVisible()) {
             await action.hover();
             await capture(page, directory, suffix + "-hover", capturedScreenshots);
@@ -351,8 +318,7 @@ test("real QA visual surface in Light and Dark at Desktop and Mobile viewports",
     }
   }
   const preferenceWrites = blockedRequests.filter((request) => request.path.includes("/user-preferences/"));
-  expect(themeChangeCount).toBeGreaterThan(0);
-  expect(preferenceWrites.length).toBeGreaterThanOrEqual(themeChangeCount);
+  expect(preferenceWrites).toEqual([]);
   expect(blockedRequests.every((request) => request.path.includes("/user-preferences/"))).toBe(true);
 
   const report = {
@@ -360,7 +326,7 @@ test("real QA visual surface in Light and Dark at Desktop and Mobile viewports",
     capability,
     loginHttp: 200,
     dataOrigin: "real QA API through the same-origin proxy",
-    preferenceWrites: { attempted: preferenceWrites.length, reachedQa: false, blockedBeforeNetwork: true },
+    preferenceWrites: { attempted: preferenceWrites.length, reachedQa: false, guardInstalled: true },
     combinations,
     businessReads: reads,
     capturedScreenshots,

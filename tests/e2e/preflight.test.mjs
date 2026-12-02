@@ -139,6 +139,24 @@ test("read-only visual preflight selects the guarded real-QA journey for the sev
   assert.equal(weakenedGuard.status, "PREFLIGHT_BLOCKED");
   assert.equal(weakenedGuard.checks.readOnlyMutationGuard, false);
 
+  const scopedVisualChanges = await evaluatePreflight({
+    ...shared,
+    readText: async () => designSystemReadOnlyVisualSpec,
+    git: {
+      ...withBranch("feature/design-system-seven-visual-readonly"),
+      dirty: true,
+      changedFiles: [
+        "shared/hub-grid/hub-grid.tsx",
+        "scripts/e2e/preflight.mjs",
+        "tests/e2e/design-system-read-only-visual-journey.spec.ts",
+        "tests/e2e/preflight.test.mjs",
+        "tests/shared/hub-grid-accessibility.test.mjs",
+      ],
+    },
+  });
+  assert.equal(scopedVisualChanges.status, "PRECHECK_CONFIG_PASS", JSON.stringify(scopedVisualChanges.checks));
+  assert.equal(scopedVisualChanges.checks.workingTreePreserved, true);
+
   const unrelatedDirtyTree = await evaluatePreflight({
     ...shared,
     readText: async () => designSystemReadOnlyVisualSpec,

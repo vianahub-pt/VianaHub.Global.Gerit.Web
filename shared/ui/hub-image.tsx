@@ -131,6 +131,7 @@ export function HubImage({
           id={inputId + "-file"}
           data-testid="hub-image-file"
           type="file"
+          aria-hidden="true"
           accept={HUB_IMAGE_ACCEPTED_TYPES.join(",")}
           className="sr-only"
           tabIndex={-1}

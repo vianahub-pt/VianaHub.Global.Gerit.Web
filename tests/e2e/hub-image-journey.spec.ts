@@ -228,6 +228,14 @@ test("HubImage interactions and Client forms remain generic, accessible, and vis
   };
   const assertTabVisualPattern = async () => {
     const tabs = page.getByRole("tablist").getByRole("tab");
+    const expectedPrimaryColor = await page.evaluate(() => {
+      const probe = document.createElement("span");
+      probe.style.color = "hsl(var(--primary))";
+      document.body.append(probe);
+      const color = getComputedStyle(probe).color;
+      probe.remove();
+      return color;
+    });
     const visuals = await tabs.evaluateAll((elements) => elements.map((element) => {
       const style = getComputedStyle(element);
       const indicator = getComputedStyle(element, "::after");
@@ -249,7 +257,7 @@ test("HubImage interactions and Client forms remain generic, accessible, and vis
       [fontFamily, fontSize, fontWeight, paddingLeft, paddingRight].join("|"))).size).toBe(1);
     for (const visual of visuals) {
       expect(visual.indicatorHeight).toBe("2px");
-      expect(visual.indicatorColor).toBe("rgb(4, 166, 241)");
+      expect(visual.indicatorColor).toBe(expectedPrimaryColor);
       expect(visual.indicatorOpacity).toBe(visual.selected ? "1" : "0");
     }
   };
@@ -272,6 +280,8 @@ test("HubImage interactions and Client forms remain generic, accessible, and vis
   await page.goto("/users/new/");
   await expect(page.getByTestId("user-fields-section")).toBeVisible();
   await expect(hubImage).toBeVisible();
+  await expect(page.getByRole("button", { name: /choose or drop an image|selecionar ou (soltar|largar) uma imagem|elegir o soltar una imagen/i })).toBeVisible();
+  await expect(hubImage.getByTestId("hub-image-file")).toHaveAttribute("aria-hidden", "true");
   await expect(hubImage.locator("img")).toHaveCount(0);
   await expect(page.locator('input[type="url"]')).toHaveCount(0);
   const clickChooser = page.waitForEvent("filechooser");

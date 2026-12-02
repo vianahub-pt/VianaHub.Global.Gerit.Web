@@ -146,9 +146,12 @@ test("read-only visual preflight selects the guarded real-QA journey for the sev
       ...withBranch("feature/design-system-seven-visual-readonly"),
       dirty: true,
       changedFiles: [
+        "docs/design-system-visual-homologation-2026-12-02.md",
+        "docs/design-system.md",
         "shared/hub-grid/hub-grid.tsx",
         "scripts/e2e/preflight.mjs",
         "tests/e2e/design-system-read-only-visual-journey.spec.ts",
+        "tests/e2e/user-preferences-journey.spec.ts",
         "tests/e2e/preflight.test.mjs",
         "tests/shared/hub-grid-accessibility.test.mjs",
       ],
@@ -187,6 +190,30 @@ test("UserPreferences read-only visual journey follows its configured sidebar en
   assert.equal(designSystemReadOnlyVisualSpec.includes("page.goto(surface.href)"), false);
 });
 
+
+test("visual capture preserves components while sanitizing sensitive values and using real theme controls", async () => {
+  const spec = await readFile("tests/e2e/design-system-read-only-visual-journey.spec.ts", "utf8");
+  assert.match(spec, /async function sanitizeCaptureData\(page: Page\)/);
+  assert.match(spec, /async function assertCaptureSafety\(page: Page\)/);
+  assert.match(spec, /await assertCaptureSafety\(page\)/);
+  assert.match(spec, /profile\.textContent = "DV"/);
+  assert.match(spec, /example\.test/);
+  assert.match(spec, /Registo de teste/);
+  assert.match(spec, /input:not\(\[type=hidden\]\):not\(\[type=password\]\):not\(\[type=file\]\)/);
+  assert.match(spec, /document\.fonts\.ready/);
+  assert.match(spec, /image\.decode\(\)/);
+  assert.match(spec, /page\.getByTestId\("theme-toggle"\)\.click\(\)/);
+  assert.doesNotMatch(spec, /classList\.toggle\("dark"/);
+  assert.doesNotMatch(spec, /table tbody td, table tbody th \{ color: transparent/);
+  assert.doesNotMatch(spec, /main \[role=combobox\]/);
+  assert.doesNotMatch(spec, /mask: \[/);
+  assert.match(spec, /captureEvidence\.push\(\{/);
+  assert.match(spec, /createHash\("sha256"\)/);
+  assert.match(spec, /resolution: \{ width: pngWidth, height: pngHeight \}/);
+  assert.match(spec, /readiness: \{ surfaceVisible: true, fontsReady: true, imagesDecoded: true, themeApplied: actualTheme \}/);
+  assert.match(spec, /protectedElements:/);
+  assert.match(spec, /captureEvidence,/);
+});
 test("read-only visual report lists only screenshots successfully written by capture", () => {
   const captureStart = designSystemReadOnlyVisualSpec.indexOf("async function capture(");
   const reportStart = designSystemReadOnlyVisualSpec.indexOf("const report = {");
@@ -197,7 +224,7 @@ test("read-only visual report lists only screenshots successfully written by cap
   const writeIndex = captureBlock.indexOf("await page.screenshot(");
   const manifestIndex = captureBlock.indexOf("capturedScreenshots.push(fileName)");
   assert.ok(writeIndex >= 0 && manifestIndex > writeIndex, "manifest entry must be recorded only after the screenshot write succeeds");
-  assert.ok(captureBlock.includes('path: resolve(directory, fileName)'));
+  assert.ok(captureBlock.includes('const screenshotPath = resolve(directory, fileName)'));
   assert.match(reportBlock, /combinations,[\s\S]*capturedScreenshots,/);
   assert.equal(reportBlock.includes("flatMap"), false, "report must not synthesize screenshot filenames");
 });
@@ -340,6 +367,31 @@ test("mutating capability contracts authorize only explicit per-capability QA op
     assert.equal(approved.authorization, "MUTATING_AUTHORIZATION_CONFIRMED", capability);
     assert.equal(approved.checks.cleanupPlan, true, capability);
   }
+  const visualCaptureFiles = [
+    "tests/e2e/design-system-read-only-visual-journey.spec.ts",
+    "scripts/e2e/preflight.mjs",
+    "tests/e2e/preflight.test.mjs",
+  ];
+  const userPreferencesVisualDirtyTree = await evaluatePreflight({
+    ...valid,
+    capability: "user-preferences",
+    mode: "mutating",
+    mutatingApproved: true,
+    userPreferencesMutationApproved: true,
+    git: { ...git, dirty: true, changedFiles: visualCaptureFiles },
+    readText: async (path) => String(path).endsWith("user-preferences-journey.spec.ts") ? specs["user-preferences"] : "fixture unavailable",
+  });
+  assert.equal(userPreferencesVisualDirtyTree.checks.workingTreePreserved, true);
+  const userPreferencesUnrelatedDirtyTree = await evaluatePreflight({
+    ...valid,
+    capability: "user-preferences",
+    mode: "mutating",
+    mutatingApproved: true,
+    userPreferencesMutationApproved: true,
+    git: { ...git, dirty: true, changedFiles: [...visualCaptureFiles, "package.json"] },
+    readText: async (path) => String(path).endsWith("user-preferences-journey.spec.ts") ? specs["user-preferences"] : "fixture unavailable",
+  });
+  assert.equal(userPreferencesUnrelatedDirtyTree.checks.workingTreePreserved, false);
   const usersWithoutId = await evaluatePreflight({
     ...valid, capability: "users", mutatingApproved: true, usersMutationApproved: true, stage: "prepare",
     config: { ...config }, readText: async (path) => String(path).endsWith("users-e2e-authorization.ts") ? usersAuthorization : specs.users,

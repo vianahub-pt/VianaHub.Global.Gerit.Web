@@ -61,6 +61,13 @@ const DESIGN_SYSTEM_VISUAL_WORKING_FILES = new Set([
   "tailwind.config.js",
   "tests/shared/design-system-css.test.mjs",
 ]);
+const DESIGN_SYSTEM_COMPLETION_ONLY_FILES = new Set([
+  "next.config.mjs",
+  "domains/identity/preferences/user-preferences-page.tsx",
+  "domains/identity/preferences/use-user-preferences.ts",
+  "domains/identity/preferences/user-preferences-contract.ts",
+  "tests/preferences/user-preferences-contract.test.mjs",
+]);
 
 function parseEnvFile(text) {
   const values = {};
@@ -376,7 +383,9 @@ export async function evaluatePreflight({
   const scopedTeamsVisualChanges = capability === "teams" && mode === "read-only" && mockedVisual && normalizedChangedFiles.length > 0 &&
     normalizedChangedFiles.every((file) => TEAMS_VISUAL_WORKING_FILES.has(file));
   const scopedDesignSystemVisualChanges = mode === "read-only" && readOnlyVisual && normalizedChangedFiles.length > 0 &&
-    normalizedChangedFiles.every((file) => DESIGN_SYSTEM_VISUAL_WORKING_FILES.has(file));
+    normalizedChangedFiles.every((file) => DESIGN_SYSTEM_COMPLETION_ONLY_FILES.has(file)
+      ? capability === "design-system-completion"
+      : DESIGN_SYSTEM_VISUAL_WORKING_FILES.has(file));
   const scopedActionsMutationChanges = capability === "actions" && mode === "mutating" && normalizedChangedFiles.length > 0 &&
     normalizedChangedFiles.every((file) => ACTIONS_WORKING_FILES.has(file));
   const scopedResourcesMutationChanges = capability === "resources" && mode === "mutating" && normalizedChangedFiles.length > 0 &&

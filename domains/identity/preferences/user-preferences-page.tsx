@@ -188,7 +188,7 @@ export function UserPreferencesPage() {
             <div
               role="status"
               aria-live="polite"
-              className="inline-flex items-center gap-2 self-start rounded-full bg-primary/10 px-3 py-2 text-xs font-medium text-primary sm:self-center"
+              className="inline-flex items-center gap-2 self-start rounded-full bg-primary/10 px-3 py-2 text-xs font-medium text-foreground sm:self-center"
             >
               <Check className="h-3.5 w-3.5" aria-hidden="true" />
               {preferences.saveStatus === "saving"

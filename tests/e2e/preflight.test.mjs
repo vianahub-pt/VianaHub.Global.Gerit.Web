@@ -141,6 +141,7 @@ test("read-only visual preflight selects the guarded real-QA journey for the sev
 
   const scopedVisualChanges = await evaluatePreflight({
     ...shared,
+    capability: "design-system-completion",
     readText: async () => designSystemReadOnlyVisualSpec,
     git: {
       ...withBranch("feature/design-system-seven-visual-readonly"),
@@ -159,11 +160,42 @@ test("read-only visual preflight selects the guarded real-QA journey for the sev
         "tests/e2e/user-preferences-journey.spec.ts",
         "tests/e2e/preflight.test.mjs",
         "tests/shared/hub-grid-accessibility.test.mjs",
+        "domains/identity/preferences/user-preferences-page.tsx",
+        "domains/identity/preferences/use-user-preferences.ts",
+        "domains/identity/preferences/user-preferences-contract.ts",
+        "tests/preferences/user-preferences-contract.test.mjs",
       ],
     },
   });
   assert.equal(scopedVisualChanges.status, "PRECHECK_CONFIG_PASS", JSON.stringify(scopedVisualChanges.checks));
   assert.equal(scopedVisualChanges.checks.workingTreePreserved, true);
+
+  const scopedNextConfigChange = await evaluatePreflight({
+    ...shared,
+    capability: "design-system-completion",
+    readText: async () => designSystemReadOnlyVisualSpec,
+    git: { ...withBranch("feature/design-system-seven-visual-readonly"), dirty: true, changedFiles: ["next.config.mjs", "tests/e2e/design-system-read-only-visual-journey.spec.ts"] },
+  });
+  assert.equal(scopedNextConfigChange.status, "PRECHECK_CONFIG_PASS");
+  assert.equal(scopedNextConfigChange.checks.workingTreePreserved, true);
+
+  const nextConfigOutsideCompletionScope = await evaluatePreflight({
+    ...shared,
+    capability: "users",
+    readText: async () => designSystemReadOnlyVisualSpec,
+    git: { ...withBranch("feature/design-system-seven-visual-readonly"), dirty: true, changedFiles: ["next.config.mjs", "tests/e2e/design-system-read-only-visual-journey.spec.ts"] },
+  });
+  assert.equal(nextConfigOutsideCompletionScope.status, "PREFLIGHT_BLOCKED");
+  assert.equal(nextConfigOutsideCompletionScope.checks.workingTreePreserved, false);
+
+  const preferencesFixOutsideCompletionScope = await evaluatePreflight({
+    ...shared,
+    capability: "users",
+    readText: async () => designSystemReadOnlyVisualSpec,
+    git: { ...withBranch("feature/design-system-seven-visual-readonly"), dirty: true, changedFiles: ["domains/identity/preferences/use-user-preferences.ts", "tests/preferences/user-preferences-contract.test.mjs", "tests/e2e/design-system-read-only-visual-journey.spec.ts"] },
+  });
+  assert.equal(preferencesFixOutsideCompletionScope.status, "PREFLIGHT_BLOCKED");
+  assert.equal(preferencesFixOutsideCompletionScope.checks.workingTreePreserved, false);
 
   const unrelatedDirtyTree = await evaluatePreflight({
     ...shared,

@@ -139,6 +139,7 @@ export function HubGrid<Item>({
                 value={searchValue}
                 onChange={(event) => onSearchChange(event.target.value)}
                 placeholder={searchPlaceholder}
+                aria-label={searchPlaceholder}
                 className="pl-10"
               />
             </label>

@@ -1,7 +1,7 @@
 # Certificação final do Design System Gerit Web
 
 **Data:** 2026-12-02
-**Branch de documentação:** `feature/design-system-final-certification`
+**Branch de trabalho:** `feature/design-system-complete-visual-certification`
 **Baseline:** `develop` no merge SHA `faee5d3b96b667c9d9e1297aca2921613b8f5d13`
 **Classificação deste ciclo:** `GERIT_DESIGN_SYSTEM_CERTIFICATION_PARTIAL`
 **Estado de aprovação:** rubrica nova, escopo operacional e resultados sujeitos à revisão humana no PR. Não há certificação definitiva nem aprovação oficial SAP Fiori, IBM Carbon ou WCAG.
@@ -19,9 +19,9 @@ A rubrica SF01–SF05 e GH01–GH05 abaixo é uma **nova proposta para aprovaç�
 - PR #459 integrado em `develop` pelo merge `0d562cc953649f4448c2878fa08deef92170f5e3`.
 - PR #460 integrado em `develop` pelo merge `faee5d3b96b667c9d9e1297aca2921613b8f5d13`.
 - `develop` estava atualizado nesse SHA; a working tree estava limpa antes da documentação; havia uma worktree.
-- A branch atual foi criada a partir desse `develop`: `feature/design-system-final-certification`.
-- Branches anteriores foram preservadas. O documento é a única alteração funcional pretendida neste ciclo; não foram usados checkpoints Agentic.
-- A diff posterior ao merge #459 não contém alterações em `app/`, `domains/`, `shared/` ou `platform/`. O PR #460 altera dependências, lockfile, teste de segurança e documentação. Assim, não há mudança de runtime de UI que exija recaptura visual por causa do #460.
+- A branch de execução desta continuação é `feature/design-system-complete-visual-certification`; permanece baseada no trabalho preservado dos ciclos anteriores.
+- Branches e alterações anteriores foram preservadas; o Prompt #170 acrescenta correções do runner E2E e de contraste em HubGrid. Não foram usados checkpoints Agentic.
+- A diff do PR #460 posterior ao merge #459 não continha alterações em `app/`, `domains/`, `shared/` ou `platform/`; o PR #460 alterou dependências, lockfile, teste de segurança e documentação. Esta continuação #170, em separado, altera `shared/hub-grid/` e exige a validação visual documentada abaixo.
 
 A captura visual foi produzida no ciclo #166-R e está contextualizada pelos relatórios versionados e pela integração #459. O manifest JSON não inclui o SHA Git de origem. Portanto, a associação com o commit de captura não é comprovável criptograficamente a partir do próprio artefato; a ausência dessa propriedade é uma limitação de proveniência, não motivo isolado para invalidar as capturas. O diff de runtime desde #459 foi inspecionado e não apresenta mudanças.
 
@@ -61,20 +61,20 @@ A enumeração das rotas App Router identifica as 13 superfícies acima e mais 1
 
 | Superfície adicional ativa | Rota principal | Light desktop | Light mobile | Dark desktop | Dark mobile | Motivo |
 | --- | --- | --- | --- | --- | --- | --- |
-| Actions — edição/detalhe | `/actions/[actionId]/` | NOT_TESTED | NOT_TESTED | NOT_TESTED | NOT_TESTED | Estado carregado não está na matriz de criação |
-| Roles — edição/detalhe | `/roles/[roleId]/` | NOT_TESTED | NOT_TESTED | NOT_TESTED | NOT_TESTED | Estado carregado não está na matriz de criação |
-| Resources — edição/detalhe | `/resources/[resourceId]/` | NOT_TESTED | NOT_TESTED | NOT_TESTED | NOT_TESTED | Estado carregado não está na matriz de criação |
-| Equipment Types — edição/detalhe | `/equipment-types/[equipmentTypeId]/` | NOT_TESTED | NOT_TESTED | NOT_TESTED | NOT_TESTED | Estado carregado não está na matriz de criação |
-| Teams — edição/detalhe | `/teams/[teamId]/` | NOT_TESTED | NOT_TESTED | NOT_TESTED | NOT_TESTED | Estado carregado não está na matriz de criação |
-| Users — edição/detalhe | `/users/[userId]/` | NOT_TESTED | NOT_TESTED | NOT_TESTED | NOT_TESTED | Estado carregado não está na matriz de criação |
-| Clients — lista | `/clients/` | NOT_TESTED | NOT_TESTED | NOT_TESTED | NOT_TESTED | Capability adicional, evidência antiga sem equivalência provada |
-| Clients — criação | `/clients/new/` | NOT_TESTED | NOT_TESTED | NOT_TESTED | NOT_TESTED | Capability adicional, evidência antiga sem equivalência provada |
-| Clients — detalhe/edição | `/clients/[clientId]/` | NOT_TESTED | NOT_TESTED | NOT_TESTED | NOT_TESTED | Estado carregado |
-| Equipments — lista | `/equipments/` | NOT_TESTED | NOT_TESTED | NOT_TESTED | NOT_TESTED | Lista operacional distinta |
+| Actions — edição/detalhe | `/actions/[actionId]/` | PASS | PASS | PASS | PASS | Capturada na execução #169 e revalidada na matriz #170 |
+| Roles — edição/detalhe | `/roles/[roleId]/` | PASS | PASS | PASS | PASS | Capturas técnicas da matriz #170 |
+| Resources — edição/detalhe | `/resources/[resourceId]/` | PASS | PASS | PASS | PASS | Capturas técnicas da matriz #170 |
+| Equipment Types — edição/detalhe | `/equipment-types/[equipmentTypeId]/` | PASS | PASS | PASS | PASS | Capturas técnicas da matriz #170 |
+| Teams — edição/detalhe | `/teams/[teamId]/` | PASS | PASS | PASS | PASS | Capturas técnicas da matriz #170 |
+| Users — edição/detalhe | `/users/[userId]/` | PASS | PASS | PASS | PASS | Capturas técnicas da matriz #170 |
+| Clients — lista | `/clients/` | PASS | PASS | PASS | PASS | Capturas técnicas #169/#170; contraste revalidado após correção |
+| Clients — criação | `/clients/new/` | PASS | PASS | PASS | PASS | Capturas técnicas da matriz #169/#170 |
+| Clients — detalhe/edição | `/clients/[clientId]/` | PASS | PASS | PASS | PASS | Capturas técnicas da matriz #169/#170 |
+| Equipments — lista | `/equipments/` | PASS | PASS | PASS | PASS | Capturas técnicas #169/#170; contraste revalidado após correção |
 | Team Members — lista | `/teamMembers/` | NOT_TESTED | NOT_TESTED | NOT_TESTED | NOT_TESTED | Lista operacional distinta |
-| Vehicles — lista | `/vehicles/` | NOT_TESTED | NOT_TESTED | NOT_TESTED | NOT_TESTED | Lista operacional distinta |
+| Vehicles — lista | `/vehicles/` | PASS | PASS | PASS | PASS | Capturas técnicas #169/#170; contraste revalidado após correção |
 
-A matriz operacional proposta reúne essas 12 superfícies com as 13 já cobertas: **25 × 4 = 100** combinações. Resultado documentado: **52 PASS, 48 NOT_TESTED (52%)**. A lacuna é real para a proposta ampla e não deve ser apresentada como regressão: não houve execução destas combinações. A matriz atual e a sua elegibilidade precisam de aprovação humana no PR. Para chegar a 95% da matriz de 100 faltam 43 combinações PASS; para 100% faltam 48.
+A matriz operacional proposta reúne essas 12 superfícies com as 13 já cobertas: **25 × 4 = 100** combinações. Atualização #170: **96 PASS, 4 NOT_TESTED (96%)**. As quatro combinações não testadas são Team Members — lista, bloqueadas por HTTP 404 no endpoint de QA documentado como inexistente na API atual. A matriz e a sua elegibilidade ainda precisam de aprovação humana no PR. A meta de 95% foi atingida; para 100% faltam 4 combinações, dependentes da disponibilização de um endpoint/fixture de QA suportado.
 
 As rotas públicas de login/termos, rotas administrativas de plataforma e páginas gerais/placeholder (`catalogs`, `workspace`, dashboard e landing) foram identificadas no inventário do router, mas não contadas entre as 25 superfícies de negócio propostas: pertencem a outras jornadas ou não são superfícies de capability CRUD da migração descrita nos prompts anteriores. Esta delimitação é uma proposta, não prova da composição da matriz histórica; a revisão humana pode alterar a elegibilidade sem apagar dados ou evidências.
 
@@ -82,7 +82,7 @@ As rotas públicas de login/termos, rotas administrativas de plataforma e págin
 
 A referência histórica disponível é 22 superfícies × 2 temas × 2 viewports = 88 e resultado comprovado 2/88. Os relatórios anteriores identificam Clients como a origem das duas capturas, mas não identificam de modo recuperável as duas rotas/estados, temas, viewports e critérios. A evidência de Clients não foi adicionada às 52 combinações recentes nem foi presumida equivalente a uma das três superfícies Clients atuais. O inventário encontrou caminhos ativos e aliases, mas não reconstrói a lista histórica das 22.
 
-Assim, os indicadores ficam separados: histórico **2/88 (2,27%)**; execução recente herdada **52/52 (100%)** na matriz de 13 superfícies; operacional proposta **52/100 (52%)**. Não se soma 52+2, não se presume que faltam exatamente nove superfícies, e não se reduz o denominador de 100 para melhorar a percentagem.
+Assim, os indicadores ficam separados: histórico **2/88 (2,27%)**; execução recente herdada **52/52 (100%)** na matriz de 13 superfícies; operacional proposta **96/100 (96%)** após #169/#170. Não se soma 52+2, não se presume que faltam exatamente nove superfícies, e não se reduz o denominador de 100 para melhorar a percentagem.
 
 ## 4. Rubrica proposta, critérios objetivos e avaliação
 
@@ -96,7 +96,7 @@ Condições abaixo são a baseline operacional proposta e devem ser aprovadas an
 | SF02 — Refinamento visual | Tipografia, espaçamentos, cores, bordas e alinhamentos devem usar padrões Gerit definidos; sem clipping ou desalinhamento observável; avaliador humano confirma acabamento em todas as combinações. | Capturas e fonte em `app/globals.css`; screenshots mostram renderização, não uma avaliação per-propriedade. | **PARTIAL** — sem comparação visual documentada de cada propriedade contra baseline e sem aprovação humana; cobertura também incompleta. |
 | SF03 — Densidade informacional | Lista/formulário deve mostrar conteúdo representativo; títulos/campos continuam legíveis; grids estreitas oferecem scroll contido quando necessário e não comprimem cabeçalhos abaixo do limite testado de 96 px em mobile. | Manifest de lista/criação; `tests/shared/hub-grid-accessibility.test.mjs`; correção HubGrid do PR #458 e critério genérico de legibilidade. | **PARTIAL** — a matriz não mede legibilidade de todos os dados nem todas as superfícies; o limite de cabeçalho não prova qualidade visual integral. Revisão humana necessária. |
 | SF04 — Experiência de interação | Jornadas elegíveis devem validar navegação, pesquisa/filtro, submissão, validação, confirmação/feedback e estados de erro aplicáveis; respostas e estado exibido coerentes. | Resultado herdado de homologação funcional 7/7; journeys por capability e matriz visual read-only. | **PARTIAL** — 7/7 é evidência funcional herdada; não demonstra cada estado/interação em todas as 25 superfícies e não foi reexecutada nesta certificação. |
-| SF05 — Consistência visual | Cada superfície operacional deve passar em Light/Dark × Desktop/Mobile, com tema real, dimensões 1440×900 e 390×844, raiz pronta e sem overflow horizontal de página; preferência Dark persistida onde aplicável. | 52/52 em 13 superfícies; prontidão e overflow no manifest; User Preferences Dark persistido. | **PARTIAL** — 48/100 combinações estão `NOT_TESTED`; não inferimos aparência apenas por ausência de overflow. |
+| SF05 — Consistência visual | Cada superfície operacional deve passar em Light/Dark × Desktop/Mobile, com tema real, dimensões 1440×900 e 390×844, raiz pronta e sem overflow horizontal de página; preferência Dark persistida onde aplicável. | 52/52 na matriz herdada e 44/48 capturas técnicas das superfícies adicionais; User Preferences Dark persistido. | **PARTIAL** — 4/100 combinações Team Members estão `NOT_TESTED` por HTTP 404 de QA; restantes capturas requerem julgamento visual humano. |
 
 SAP Fiori Horizon proposto: **0/5 PASS; 5/5 PARTIAL**. Os 5 itens não passam a ser falhas; falta cobertura e julgamento explícito. A redação é nova e a avaliação visual de hierarquia, refinamento e densidade depende de aprovação humana.
 
@@ -107,8 +107,8 @@ SAP Fiori Horizon proposto: **0/5 PASS; 5/5 PARTIAL**. Os 5 itens não passam a 
 | GH01 — Reutilização | Nas 25 superfícies, componentes compartilhados aplicáveis são importados dos módulos `shared/`; duplicação relevante deve ser inventariada e justificada, sem implementar cópias equivalentes locais. | Busca de referências encontra HubGrid nas listas e HubSelect/HubSwitch/HubTabs em preferências e formulários; fonte dos domínios. | **PARTIAL** — exemplos de reutilização comprovados; não foi feito levantamento completo de todos os componentes e duplicações na superfície inteira. |
 | GH02 — Consistência funcional | Testes de contrato/jornada validam comportamento, estados, validação e mensagens previstos, sem divergência observada, para todas as capabilities elegíveis. | Homologação funcional herdada 7/7 e testes da branch integrada; relatório anterior documenta flows. | **PARTIAL** — 7/7 é baseline funcional, não revalidação de todos os estados das 25 superfícies nem de cada contrato visual/foco. |
 | GH03 — Design tokens | Cores, superfícies, tipografia e estados em componentes elegíveis usam tokens semânticos; Light/Dark mantêm pares definidos e nenhuma utilização de valor literal divergente é encontrada na auditoria do escopo. | Variáveis semânticas Light/Dark em `app/globals.css`; configuração Tailwind e componentes compartilhados. | **PARTIAL** — existência e definição de tokens observadas; não foi executada análise completa de adoção/valores literais nos 25 estados. |
-| GH04 — Acessibilidade | Verificações automatizadas e manuais no escopo confirmam nomes/semântica, contraste medido, foco visível, teclado e comportamento de leitor de ecrã para controlos aplicáveis. | Teste HubGrid de comportamento acessível e testes pontuais de foco/teclado em screenshots anteriores. | **NOT_TESTED** — evidência pontual não cobre toda a rubrica; nenhum relatório completo de contraste, teclado e leitor de ecrã foi produzido. Não se declara WCAG. |
-| GH05 — Responsividade | Todas as 100 combinações da matriz proposta renderizam nos dois viewports; sem overflow da página; grids preservam região rolável e cabeçalhos; formulários/navegação permanecem utilizáveis. | 52 combinações visuais PASS nas 13 superfícies; HubGrid testa largura/scroll; manifest registra dimensões e overflow. | **PARTIAL** — responsividade comprovada apenas para 52/100 combinações; as demais 48 não foram executadas. |
+| GH04 — Acessibilidade | Verificações automatizadas e manuais no escopo confirmam nomes/semântica, contraste medido, foco visível, teclado e comportamento de leitor de ecrã para controlos aplicáveis. | Diagnóstico DOM/teclado e contraste automatizado nas capturas; correção HubGrid revalidada em 12 capturas focadas e matriz completa; testes de acessibilidade HubGrid existentes. | **PARTIAL** — a matriz não substitui leitor de ecrã nem avaliação manual. Medição interna não é declaração WCAG. |
+| GH05 — Responsividade | Todas as 100 combinações da matriz proposta renderizam nos dois viewports; sem overflow da página; grids preservam região rolável e cabeçalhos; formulários/navegação permanecem utilizáveis. | 96 combinações PASS em 24 superfícies; HubGrid testa largura/scroll; manifest registra dimensões e overflow. | **PARTIAL** — Team Members permanece sem captura nos dois viewports e temas devido ao 404 do endpoint QA. |
 
 Gerit Hub na nova rubrica: **0/5 PASS, 4/5 PARTIAL, 1/5 NOT_TESTED**. Isto é separado do indicador histórico Gerit Hub **5/5 (100%)**, que foi herdado de objetivos anteriores cuja redação formal não está recuperada. Não substitui nem valida retroativamente esse 5/5.
 
@@ -120,21 +120,24 @@ Indicador herdado **1/1 (100%)**, conforme baseline anterior de engenharia. Esta
 
 A remediação do PR #460 está no HEAD de `develop`. O relatório [Remediação de dependências](security-dependency-remediation-2026-12-02.md) documenta as versões corrigidas e auditorias anteriores à integração: zero vulnerabilidades completas e runtime. O relatório #166-R contém a auditoria anterior à remediação (dois achados); essa tabela é histórica e foi substituída pelo relatório #167.
 
-Este ciclo não alterou dependências nem código de aplicação. O quality gate final da branch de certificação será registrado no PR após a execução abaixo. Não declarar PASS antes de executar; tabela será preenchida com comando, exit code e resultado.
+O Prompt #170 corrigiu navegação e reuso de rota no runner visual e corrigiu contraste dos controlos textuais de paginação do HubGrid. Não houve alteração de dependências ou contratos de API. Os gates abaixo foram executados nesta branch; o manifest local contém proveniência, capturas e integridade.
 
 | Gate | Resultado neste ciclo |
 | --- | --- |
-| `npm ci` | exit 0 — PASS; 561 pacotes instalados, 562 auditados, zero vulnerabilidades. Levou aproximadamente 3 minutos. |
-| `npm test` | exit 0 — PASS; 296 testes, 296 aprovados, zero falhas. |
-| `npm run lint` | exit 0 — PASS; zero erros e 6 avisos em `clients-create.tsx`, `gerit-dashboard-home.tsx` e `auth-context.tsx`. |
+| `npm ci` | exit 0 — PASS; 561 pacotes instalados, 562 auditados, zero vulnerabilidades. |
+| `npm test` | Primeira execução após a última edição encontrou uma expectativa estática antiga do sanitizador (exit 1); teste corrigido. Reexecução final: exit 0 — PASS; 300 testes aprovados, zero falhas. |
+| `npm run lint` | exit 0 — PASS; zero erros e 6 avisos preexistentes em `clients-create.tsx`, `gerit-dashboard-home.tsx` e `auth-context.tsx`. |
 | `npx tsc --project tsconfig.typecheck.json --noEmit` | exit 0 — PASS. |
 | `npm run build` | exit 0 — PASS; compilação e 36 páginas geradas. Aviso Next.js: suporte a React 18 será removido no Next.js 17. |
 | `npm audit` | exit 0 — PASS; zero vulnerabilidades. |
 | `npm audit --omit=dev` | exit 0 — PASS; zero vulnerabilidades runtime. |
-| `git diff --check` | Primeira execução encontrou espaços finais de hard break Markdown; corrigidos. Reexecução após stage: exit 0 — PASS, sem erros de whitespace. |
-| E2E/smoke novo | Não executado; não houve alteração de runtime, e os 48 casos NOT_TESTED estão fora do smoke canónico atual. Sem E2E adicional não se declara cobertura visual dessas superfícies. |
+| `git diff --check` | exit 0 — PASS; sem erros de whitespace. Git emitiu apenas aviso CRLF/LF para o spec Playwright. |
+| E2E focado de contraste | exit 0 — PASS; 12/12 capturas em Clients, Equipments e Vehicles; nenhum elemento abaixo do limite interno na amostra. |
+| Matriz operacional E2E | 2/2 testes Playwright — exit 0; resultado de certificação `PARTIAL`: 44/48 capturas, 4 Team Members `NOT_TESTED` por HTTP 404 observado no QA; 44/44 hashes e resoluções válidos; 11 escritas de preferências bloqueadas antes da rede, 0 escritas de negócio no QA e 0 writes inesperados. Contraste mínimo medido 4,55:1 e 0 amostras abaixo de 4,5:1 no manifesto. Contact sheets revistas; sem toast residual ou nome pessoal nas capturas. |
 
-O npm também emitiu o aviso de configuração local `Unknown project config "shamefully-hoist"`; os comandos terminaram com os códigos acima.
+O npm também emitiu o aviso local `Unknown project config "shamefully-hoist"`. O diagnóstico automatizado encontrou 9 controlos sem nome acessível em 3 superfícies e foco visível em 11/11 superfícies capturadas; não executou leitor de ecrã. O contraste é uma heurística interna e não uma auditoria WCAG.
+
+Manifest final: `.e2e-debug/design-system-complete-visual-certification-2026-12-02/906ef0454667-mx5yajl7-14zo/capture-manifest.json`. O diretório `.e2e-debug` é local/ignorado pelo Git. `sourceCommit` fixa o HEAD base da execução; `sourceFingerprint` `592a5e48a8dc6e8b7757db92e5695b6069eb462f2e19c8a70a52c25644716463` identifica as fontes modificadas da execução. As capturas não são incluídas no commit.
 
 ## 6. Dashboard independente
 
@@ -150,7 +153,7 @@ Percentuais são por indicador, sem média agregada. `Falta 95%` usa `ceil(0,95 
 | Homologação funcional | 100% (7/7) | 100% (7/7) | 0 | 7/7 | 0 | 0 | #166-R/#167; herdado, não reexecutado |
 | Homologação visual recente | 100% (52/52) | 100% (52/52) | 0 | 52/52 | 0 | 0 | Manifest e hashes verificados; herdado/revalidado quanto à integridade |
 | Matriz histórica | 2,27% (2/88) | 2,27% (2/88) | 0 | 2/88 | 82 | 86 | Relatório #166-R; histórico, composição não recuperada |
-| Matriz operacional proposta | N/A | 52% (52/100) | N/A | 52/100 | 43 | 48 | Inventário deste ciclo; 52 herdadas, 48 NOT_TESTED |
+| Matriz operacional proposta | N/A | 96% (96/100) | N/A | 96/100 | 0 | 4 | 52 herdadas + 44 capturas adicionais; 4 Team Members NOT_TESTED por API QA 404 |
 | Segurança — auditorias completas e runtime | 0% pass antes da correção (0/2) | 100% (2/2) | +100 pp | 2/2 gates sem vulnerabilidades | 0 | 0 | Relatório #167 no HEAD; herdado após #460; zero achados |
 | Integração em `develop` — PRs #459/#460 | 1/2 (50%) | 2/2 (100%) | +50 pp | 2/2 PRs integrados | 0 | 0 | Merges verificados por SHA; reavaliado neste ciclo |
 | Integração deste documento em `develop` | 0% | 0% | 0 | 0/1 | 1 | 1 | Ainda depende de PR e merge humano; novo |
@@ -161,9 +164,9 @@ Percentuais são por indicador, sem média agregada. `Falta 95%` usa `ceil(0,95 
 ## 7. Lacunas, riscos residuais e backlog
 
 - **P1/P2:** nenhum problema visual ou funcional P1/P2 foi objetivamente demonstrado durante esta revisão documental; por isso, nenhuma correção de aplicação foi iniciada.
-- **Cobertura:** 48 combinações das 12 superfícies adicionais da matriz proposta permanecem `NOT_TESTED`; prioridade para decidir com revisores se a matriz de 25 superfícies corresponde ao objetivo de migração e, se aprovada, executar apenas estas combinações, começando pelos seis estados de edição/detalhe e pelas listas/fichas adicionais.
+- **Cobertura:** 96/100 combinações têm captura técnica. As quatro restantes são Team Members Light/Dark × Desktop/Mobile, sem teste por resposta HTTP 404 em `/v1/team-members/paged/`; plano de ação depende de endpoint ou fixture QA suportado e não de alteração inventada no contrato frontend.
 - **Julgamento humano:** SF01–SF03 dependem de leitura visual humana; a documentação e screenshots não substituem a aprovação explícita.
-- **Acessibilidade:** GH04 permanece `NOT_TESTED` no escopo completo. O teste de HubGrid não demonstra WCAG ou acessibilidade da aplicação toda.
+- **Acessibilidade:** GH04 permanece `PARTIAL` no escopo completo. O diagnóstico mede DOM/contraste/foco, mas não cobre leitor de ecrã e não demonstra WCAG.
 - **Adoção de tokens e reutilização:** GH01/GH03 têm evidência de exemplos, não auditoria exaustiva de duplicações ou valores divergentes.
 - **Proveniência:** manifest não fixa commit Git; hashes e caminhos provam integridade de arquivos atuais, enquanto commits posteriores sem mudança de runtime sustentam aplicabilidade. Próximo ciclo pode registrar `sourceCommit` nos manifests, sem invalidar esta evidência.
 - **Histórico:** matriz 22×4 não reconstruída. Não preencher as 86 combinações faltantes por inferência.

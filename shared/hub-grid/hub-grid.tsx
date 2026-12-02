@@ -166,7 +166,7 @@ export function HubGrid<Item>({
             })}
           </div>
         </div>
-        <div className="mt-4 flex min-h-4 flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs font-semibold text-foreground dark:text-primary">
+        <div className="mt-4 flex min-h-4 flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs font-semibold text-foreground dark:text-foreground">
           <p>{pageCaption}</p>
           {loading && items.length > 0 ? (
             <p role="status" className="inline-flex items-center gap-1.5 text-muted-foreground">
@@ -402,7 +402,7 @@ export function HubGrid<Item>({
                 "flex h-9 min-w-[2.75rem] items-center justify-center rounded-sm px-3 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-ring",
                 pageNumber === page
                   ? "bg-primary text-primary-foreground"
-                  : "border border-ring dark:border-ring bg-muted dark:bg-muted text-primary dark:text-primary",
+                  : "border border-ring dark:border-ring bg-muted dark:bg-muted text-foreground dark:text-foreground",
               )}
             >
               {pageNumber}
@@ -418,10 +418,10 @@ export function HubGrid<Item>({
           </button>
         </div>
         <div className="flex flex-wrap items-center gap-4">
-          <span className="text-sm text-foreground dark:text-primary">
+          <span className="text-sm text-foreground dark:text-foreground">
             {paginationPageLabel} {page} / {totalPages}
           </span>
-          <div className="flex items-center gap-2 text-sm text-foreground dark:text-primary">
+          <div className="flex items-center gap-2 text-sm text-foreground dark:text-foreground">
             <span>{paginationPerPageLabel}</span>
             <HubSelect
               ariaLabel={paginationPerPageLabel}

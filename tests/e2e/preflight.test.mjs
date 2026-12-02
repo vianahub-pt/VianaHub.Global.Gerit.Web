@@ -105,7 +105,7 @@ test("preflight accepts only scoped dirty Client files for local mocked visual v
 });
 
 test("read-only visual preflight selects the guarded real-QA journey for the seven design-system capabilities", async () => {
-  const capabilities = ["actions", "roles", "resources", "equipment-types", "teams", "user-preferences", "users"];
+  const capabilities = ["actions", "roles", "resources", "equipment-types", "teams", "user-preferences", "users", "design-system-completion"];
   for (const capability of capabilities) {
     const result = await evaluatePreflight({
       ...valid,
@@ -147,9 +147,12 @@ test("read-only visual preflight selects the guarded real-QA journey for the sev
       dirty: true,
       changedFiles: [
         "docs/design-system-visual-homologation-2026-12-02.md",
+        "docs/design-system-final-certification.md",
         "docs/design-system.md",
         "shared/hub-grid/hub-grid.tsx",
         "scripts/e2e/preflight.mjs",
+        "scripts/e2e/capabilities.mjs",
+        "scripts/e2e/run-capability.mjs",
         "tests/e2e/design-system-read-only-visual-journey.spec.ts",
         "tests/e2e/user-preferences-journey.spec.ts",
         "tests/e2e/preflight.test.mjs",
@@ -177,6 +180,23 @@ test("read-only visual preflight selects the guarded real-QA journey for the sev
   assert.equal(unsupported.checks.readOnlyMutationGuard, false);
 });
 
+test("visual matrix keeps Team Members QA 404 explicitly partial and rejects other uncaptured combinations", () => {
+  assert.match(designSystemReadOnlyVisualSpec, /const knownExternalBlocker = !pendingSurfaceFilter/);
+  assert.match(designSystemReadOnlyVisualSpec, /read\.path === "\/api\/gerit\/v1\/team-members\/paged\/" && read\.status === 404/);
+  assert.match(designSystemReadOnlyVisualSpec, /: knownExternalBlocker \? "PARTIAL" : "FAIL"/);
+  assert.match(designSystemReadOnlyVisualSpec, /only the exact Team Members QA 404 blocker may produce a partial run/);
+});
+
+test("visual captures dismiss the expected blocked-theme toast and sanitize the Clients detail heading", () => {
+  assert.match(designSystemReadOnlyVisualSpec, /read-only preference write failure must be dismissed before screenshot capture/);
+  assert.match(designSystemReadOnlyVisualSpec, /blockedPreferenceWritesAfter > blockedPreferenceWritesBefore/);
+  assert.match(designSystemReadOnlyVisualSpec, /toastClose\.evaluate\(\(button\) => \(button as HTMLButtonElement\)\.click\(\)\)/);
+  assert.match(designSystemReadOnlyVisualSpec, /clientTitle\.textContent = "Cliente de teste"/);
+  assert.match(designSystemReadOnlyVisualSpec, /client detail heading replaced with a synthetic label/);
+  assert.match(designSystemReadOnlyVisualSpec, /pending\.id === "team-members-list" && stage === "sidebar-navigation"/);
+  assert.match(designSystemReadOnlyVisualSpec, /await expect\(toastCloses\)\.toHaveCount\(0\)/);
+});
+
 test("UserPreferences read-only visual journey follows its configured sidebar entry and authenticated API read", () => {
   assert.match(workspaceMenuConfig, /key: "preferences"[\s\S]*?href: "\/preferences"/);
   assert.ok(workspaceShell.includes('import { useWorkspaceMenuConfig } from "@/domains/workspace/workspace-menu-config"'));
@@ -184,18 +204,40 @@ test("UserPreferences read-only visual journey follows its configured sidebar en
   assert.ok(workspaceShell.includes("<HubMenu"));
   assert.ok(designSystemReadOnlyVisualSpec.includes('"user-preferences": { href: "/preferences/"'));
   assert.ok(designSystemReadOnlyVisualSpec.includes('const sidebar = page.getByTestId("desktop-sidebar")'));
-  assert.ok(designSystemReadOnlyVisualSpec.includes('reads.some((read) => read.path.startsWith(safePath(surface.apiPath)) && read.status === 200)'));
-  assert.ok(designSystemReadOnlyVisualSpec.includes("navigateThroughSidebar(page, reads)"));
+  assert.ok(designSystemReadOnlyVisualSpec.includes('reads.some((read) => read.path.startsWith(safePath(activeSurface.apiPath)) && read.status === 200)'));
+  assert.ok(designSystemReadOnlyVisualSpec.includes("async function navigateThroughSidebar(page: Page, reads: SafeRequest[], activeSurface"));
   assert.equal(designSystemReadOnlyVisualSpec.includes('const profileMenu = page.getByTestId("user-profile-menu-root")'), false);
   assert.equal(designSystemReadOnlyVisualSpec.includes("page.goto(surface.href)"), false);
 });
 
 
+test("visual sidebar navigation restores the desktop viewport after mobile captures", async () => {
+  const spec = await readFile("tests/e2e/design-system-read-only-visual-journey.spec.ts", "utf8");
+  const start = spec.indexOf("async function navigateThroughSidebar(");
+  const end = spec.indexOf("async function applyCaptureTheme(", start);
+  assert.ok(start >= 0 && end > start);
+  const navigation = spec.slice(start, end);
+  const reset = navigation.indexOf("page.setViewportSize({ width: 1440, height: 900 })");
+  const desktopSidebar = navigation.indexOf('page.getByTestId("desktop-sidebar")');
+  assert.ok(reset >= 0 && desktopSidebar > reset, "desktop navigation must reset the viewport before reading the desktop sidebar");
+});
+test("visual navigation reuses the loaded route when consecutive surfaces share the same page", async () => {
+  const spec = await readFile("tests/e2e/design-system-read-only-visual-journey.spec.ts", "utf8");
+  const start = spec.indexOf("async function navigateThroughSidebar(");
+  const end = spec.indexOf("async function applyCaptureTheme(", start);
+  assert.ok(start >= 0 && end > start);
+  const navigation = spec.slice(start, end);
+  const currentPath = navigation.indexOf("const currentPath = new URL(page.url()).pathname");
+  const sameRoute = navigation.indexOf("if (currentPath === targetPath)");
+  const pageRequest = navigation.indexOf("const pageResponse = page.waitForResponse");
+  assert.ok(currentPath >= 0 && sameRoute > currentPath && pageRequest > sameRoute);
+  assert.ok(navigation.slice(sameRoute, pageRequest).includes("reads.some((read) => read.path.startsWith(safePath(activeSurface.apiPath)) && read.status === 200)"));
+});
 test("visual capture preserves components while sanitizing sensitive values and using real theme controls", async () => {
   const spec = await readFile("tests/e2e/design-system-read-only-visual-journey.spec.ts", "utf8");
-  assert.match(spec, /async function sanitizeCaptureData\(page: Page\)/);
-  assert.match(spec, /async function assertCaptureSafety\(page: Page\)/);
-  assert.match(spec, /await assertCaptureSafety\(page\)/);
+  assert.match(spec, /async function sanitizeCaptureData\(page: Page, activeCapability: ApplicationCapability, activeSurface: VisualSurface\)/);
+  assert.match(spec, /async function assertCaptureSafety\(page: Page, activeSurface: VisualSurface = surface\)/);
+  assert.match(spec, /await assertCaptureSafety\(page, activeSurface\)/);
   assert.match(spec, /profile\.textContent = "DV"/);
   assert.match(spec, /example\.test/);
   assert.match(spec, /Registo de teste/);
@@ -205,7 +247,7 @@ test("visual capture preserves components while sanitizing sensitive values and 
   assert.match(spec, /page\.getByTestId\("theme-toggle"\)\.click\(\)/);
   assert.doesNotMatch(spec, /classList\.toggle\("dark"/);
   assert.doesNotMatch(spec, /table tbody td, table tbody th \{ color: transparent/);
-  assert.doesNotMatch(spec, /main \[role=combobox\]/);
+  assert.match(spec, /main \[role=combobox\]/);
   assert.doesNotMatch(spec, /mask: \[/);
   assert.match(spec, /captureEvidence\.push\(\{/);
   assert.match(spec, /createHash\("sha256"\)/);
@@ -225,7 +267,7 @@ test("read-only visual report lists only screenshots successfully written by cap
   const manifestIndex = captureBlock.indexOf("capturedScreenshots.push(fileName)");
   assert.ok(writeIndex >= 0 && manifestIndex > writeIndex, "manifest entry must be recorded only after the screenshot write succeeds");
   assert.ok(captureBlock.includes('const screenshotPath = resolve(directory, fileName)'));
-  assert.match(reportBlock, /combinations,[\s\S]*capturedScreenshots,/);
+  assert.match(reportBlock, /matrix, captures: captureEvidence, interactions, accessibility, integrity, contactSheets, failures/);
   assert.equal(reportBlock.includes("flatMap"), false, "report must not synthesize screenshot filenames");
 });
 test("Actions preflight requires the canonical cleanup journey and both explicit mutation approvals", async () => {

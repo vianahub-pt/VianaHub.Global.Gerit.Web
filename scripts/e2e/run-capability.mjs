@@ -14,7 +14,7 @@ const scriptDirectory = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(scriptDirectory, "../..");
 const require = createRequire(import.meta.url);
 const DESIGN_SYSTEM_VISUAL_CAPABILITIES = Object.freeze([
-  "actions", "roles", "resources", "equipment-types", "teams", "user-preferences", "users",
+  "actions", "roles", "resources", "equipment-types", "teams", "user-preferences", "users", "design-system-completion",
 ]);
 
 function fail(message) {

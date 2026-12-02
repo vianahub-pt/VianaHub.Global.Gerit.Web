@@ -17,13 +17,16 @@ const repoRoot = resolve(scriptDir, "../..");
 const expectedRepo = "C:\\git\\VianaHub.Global.Gerit.Web";
 const policy = JSON.parse(await readFile(resolve(scriptDir, "environment-policy.json"), "utf8"));
 const DESIGN_SYSTEM_VISUAL_CAPABILITIES = new Set([
-  "actions", "roles", "resources", "equipment-types", "teams", "user-preferences", "users",
+  "actions", "roles", "resources", "equipment-types", "teams", "user-preferences", "users", "design-system-completion",
 ]);
 const DESIGN_SYSTEM_VISUAL_WORKING_FILES = new Set([
   "docs/design-system-visual-homologation-2026-12-02.md",
+  "docs/design-system-final-certification.md",
   "docs/design-system.md",
   "shared/hub-grid/hub-grid.tsx",
   "scripts/e2e/preflight.mjs",
+  "scripts/e2e/capabilities.mjs",
+  "scripts/e2e/run-capability.mjs",
   "tests/e2e/design-system-read-only-visual-journey.spec.ts",
   "tests/e2e/user-preferences-journey.spec.ts",
   "tests/e2e/preflight.test.mjs",
@@ -199,11 +202,13 @@ function hasDesignSystemReadOnlyVisualPlan(specText) {
     'teams: { href: "/teams/"',
     '"user-preferences": { href: "/preferences/"',
     'users: { href: "/users/"',
-    'if (capability === "user-preferences")',
+    "const pendingOperationalSurfaces: PendingSurface[] = [",
+    "async function runPendingOperationalMatrix(page: Page)",
+    'if (activeCapability === "user-preferences")',
     'const sidebar = page.getByTestId("desktop-sidebar")',
-    'reads.some((read) => read.path.startsWith(safePath(surface.apiPath)) && read.status === 200)',
-    'await expect.poll(() => reads.some((read) => read.path.startsWith(safePath(surface.apiPath)) && read.status === 200)',
-    'navigateThroughSidebar(page, reads)',
+    'reads.some((read) => read.path.startsWith(safePath(activeSurface.apiPath)) && read.status === 200)',
+    'await expect.poll(() => reads.some((read) => read.path.startsWith(safePath(activeSurface.apiPath)) && read.status === 200)',
+    'async function navigateThroughSidebar(page: Page, reads: SafeRequest[], activeSurface: VisualSurface = surface',
     'capturedScreenshots.push(fileName)',
     '    capturedScreenshots,',
   ];

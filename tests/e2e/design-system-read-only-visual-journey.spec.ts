@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import type { BrowserContext } from "@playwright/test";
+import type { BrowserContext, CDPSession } from "@playwright/test";
 import { relative, resolve } from "node:path";
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { authenticateFromLogin } from "./helpers/auth";
@@ -21,7 +21,7 @@ type VisualCapability = keyof typeof surfaces;
 type ApplicationCapability = VisualCapability | "clients" | "equipments" | "team-members" | "vehicles";
 type VisualSurface = { href: string; root: string; apiPath: string; createHref: string | null; createRoot: string | null; captureSurface?: "list" | "create" | "detail" | "preferences" };
 type PendingSurface = {
-  id: string; capability: ApplicationCapability; kind: "list" | "create" | "detail";
+  id: string; capability: ApplicationCapability; kind: "list" | "create" | "detail" | "preferences";
   navHref: string; navRoot: string; listApiPath: string; root: string;
   targetHref?: string; detailApiPattern?: string; exerciseListInteractions?: boolean;
 };
@@ -46,6 +46,8 @@ const pendingOperationalSurfaces: PendingSurface[] = [
   { id: "users-detail", capability: "users", kind: "detail", navHref: "/users/", navRoot: "users-page-root", listApiPath: "/api/gerit/v1/users/paged", root: "user-details-page-root", detailApiPattern: "^/api/gerit/v1/users/\\d+/?$" },
   { id: "clients-list", capability: "clients", kind: "list", navHref: "/clients/", navRoot: "clients-page-root", listApiPath: "/api/gerit/v1/clients/paged", root: "clients-page-root", exerciseListInteractions: true },
   { id: "clients-create", capability: "clients", kind: "create", navHref: "/clients/", navRoot: "clients-page-root", listApiPath: "/api/gerit/v1/clients/paged", root: "client-create-page", targetHref: "/clients/new/" },
+  { id: "users-list", capability: "users", kind: "list", navHref: "/users/", navRoot: "users-page-root", listApiPath: "/api/gerit/v1/users/paged", root: "users-page-root", exerciseListInteractions: true },
+  { id: "user-preferences", capability: "user-preferences", kind: "preferences", navHref: "/preferences/", navRoot: "user-preferences-page-root", listApiPath: "/api/gerit/v1/user-preferences/user/", root: "user-preferences-page-root" },
   { id: "clients-detail", capability: "clients", kind: "detail", navHref: "/clients/", navRoot: "clients-page-root", listApiPath: "/api/gerit/v1/clients/paged", root: "client-detail-page", detailApiPattern: "^/api/gerit/v1/clients/\\d+/?$" },
   { id: "equipments-list", capability: "equipments", kind: "list", navHref: "/equipments/", navRoot: "equipments-page-root", listApiPath: "/api/gerit/v1/equipments/paged", root: "equipments-page-root", exerciseListInteractions: true },
   { id: "team-members-list", capability: "team-members", kind: "list", navHref: "/teamMembers/", navRoot: "team-members-page-root", listApiPath: "/api/gerit/v1/team-members/paged", root: "team-members-page-root", exerciseListInteractions: true },
@@ -145,32 +147,39 @@ async function navigateThroughSidebar(page: Page, reads: SafeRequest[], activeSu
 
 async function applyCaptureTheme(page: Page, target: "light" | "dark", activeCapability: ApplicationCapability = capability, blockedRequests: BlockedRequest[] = []) {
   const applied = async () => page.locator("html").evaluate((element) => element.classList.contains("dark") ? "dark" : "light");
-  if (await applied() !== target) {
-    if (activeCapability === "user-preferences") {
-      const targetRadio = page.getByRole("radio").filter({ hasText: target === "dark" ? /dark|escuro|oscuro/i : /light|claro/i }).first();
-      await expect(targetRadio).toBeVisible();
-      await targetRadio.click();
-      await expect(targetRadio).toHaveAttribute("aria-checked", "true");
-    } else {
-      const blockedPreferenceWritesBefore = blockedRequests.filter((request) => request.path.includes("/user-preferences/") && !["GET", "HEAD"].includes(request.method)).length;
+  const blockedPreferenceWritesBefore = blockedRequests.filter((request) => request.path.includes("/user-preferences/") && !["GET", "HEAD"].includes(request.method)).length;
+  if (activeCapability === "user-preferences") {
+    await page.reload();
+    await expect(page.getByTestId("workspace-header-controls")).toHaveAttribute("data-preferences-hydrated", "true");
+    await expect(page.getByTestId("preferences-page-header").getByRole("status")).toContainText(/preferências carregadas e sincronizadas|preferences loaded and synchronized|preferencias cargadas y sincronizadas/i);
+  } else if (await applied() !== target) {
       await page.getByTestId("theme-toggle").click();
-      await expect.poll(applied).toBe(target);
-      const blockedPreferenceWritesAfter = blockedRequests.filter((request) => request.path.includes("/user-preferences/") && !["GET", "HEAD"].includes(request.method)).length;
-      if (blockedPreferenceWritesAfter > blockedPreferenceWritesBefore) {
-        const preferenceFailure = page.getByRole("alert").filter({ hasText: /Não foi possível guardar as alterações na API|Não foi possível salvar as alterações na API|No se pudieron guardar los cambios en la API|Unable to save changes to the API/ });
-        const toastCloses = preferenceFailure.locator("[toast-close]");
-        await expect(toastCloses.first(), "the read-only preference write failure must be dismissed before screenshot capture").toBeVisible();
-        for (const toastClose of await toastCloses.all()) {
-          await toastClose.evaluate((button) => (button as HTMLButtonElement).click());
-        }
-        await expect(preferenceFailure, "no read-only preference error toast may remain in visual evidence").toHaveCount(0);
+    await expect.poll(applied).toBe(target);
+    const blockedPreferenceWritesAfter = blockedRequests.filter((request) => request.path.includes("/user-preferences/") && !["GET", "HEAD"].includes(request.method)).length;
+    if (blockedPreferenceWritesAfter > blockedPreferenceWritesBefore) {
+      const preferenceFailure = page.getByRole("alert").filter({ hasText: /Não foi possível guardar as alterações na API|Não foi possível salvar as alterações na API|No se pudieron guardar los cambios en la API|Unable to save changes to the API/ });
+      const toastCloses = preferenceFailure.locator("[toast-close]");
+      await expect(toastCloses.first(), "the read-only preference write failure must be dismissed before screenshot capture").toBeVisible();
+      for (const toastClose of await toastCloses.all()) {
+        await toastClose.evaluate((button) => (button as HTMLButtonElement).click());
       }
+      await expect(preferenceFailure, "no read-only preference error toast may remain in visual evidence").toHaveCount(0);
     }
   }
   await expect.poll(applied).toBe(target);
+  if (activeCapability === "user-preferences") await page.waitForTimeout(250);
+  const blockedPreferenceWrites = blockedRequests.filter((request) => request.path.includes("/user-preferences/") && !["GET", "HEAD"].includes(request.method)).length;
+  const toastCloses = page.locator("[toast-close]");
+  if (blockedPreferenceWrites > 0 && await toastCloses.count() > 0) {
+    const preferenceFailure = page.getByRole("alert").filter({ hasText: /Não foi possível guardar as alterações na API|Não foi possível salvar as alterações na API|No se pudieron guardar los cambios en la API|Unable to save changes to the API/ });
+    expect(await preferenceFailure.locator("[toast-close]").count(), "only the expected read-only preference failure may be dismissed").toBe(await toastCloses.count());
+    for (const toastClose of await toastCloses.all()) await toastClose.evaluate((button) => (button as HTMLButtonElement).click());
+    await expect(toastCloses).toHaveCount(0);
+  }
   if (activeCapability === "user-preferences") {
     const selected = page.getByRole("radio", { checked: true });
     await expect(selected).toContainText(target === "dark" ? /dark|escuro|oscuro/i : /light|claro/i);
+    expect(blockedRequests.filter((request) => request.path.includes("/user-preferences/") && !["GET", "HEAD"].includes(request.method))).toHaveLength(blockedPreferenceWritesBefore);
   }
 }
 
@@ -285,6 +294,7 @@ async function capture(
   metadata: Record<string, unknown> = {},
 ) {
   await expect(page.locator("[toast-close]"), "visual evidence must not contain transient notifications").toHaveCount(0);
+  await expect(page.getByRole("alert").filter({ hasText: /failed to fetch|não foi possível carregar as preferências|não foi possível guardar as preferências|no se pudieron cargar las preferencias|no se pudieron guardar las preferencias|unable to load preferences|unable to save preferences/i }), "visual evidence must not contain failed-load or save-error alerts").toHaveCount(0);
   const fileName = name + ".png";
   const expanded = page.getByTestId("user-profile-menu-root").getByRole("button");
   if (await expanded.getAttribute("aria-expanded") === "true") await expanded.click();
@@ -435,6 +445,14 @@ async function measureContrast(page: Page) {
   });
 }
 
+async function waitForVisualStability(page: Page) {
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    const finiteAnimations = document.documentElement.getAnimations({ subtree: true }).filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity);
+    await Promise.all(finiteAnimations.map((animation) => animation.finished.catch(() => undefined)));
+  });
+}
+
 async function inspectKeyboardAndNames(page: Page) {
   const semantics = await page.evaluate(() => {
     const visible = (element: HTMLElement) => element.getClientRects().length > 0 && getComputedStyle(element).visibility !== "hidden";
@@ -518,6 +536,150 @@ async function createContactSheets(context: BrowserContext, directory: string) {
   return contactSheets;
 }
 
+async function inspectChromiumAccessibility(page: Page, root: ReturnType<Page["getByTestId"]>, cdp: CDPSession, inspectKeyboard: boolean) {
+  const ariaSnapshot = await root.ariaSnapshot();
+  const snapshotRoleCounts: Record<string, number> = {};
+  for (const match of ariaSnapshot.matchAll(/^\s*-\s+([a-z][\w-]*)/gm)) snapshotRoleCounts[match[1]] = (snapshotRoleCounts[match[1]] ?? 0) + 1;
+
+  const fullTree = await cdp.send("Accessibility.getFullAXTree") as { nodes?: Array<{ role?: { value?: string }; ignored?: boolean; name?: { value?: string }; properties?: Array<{ name?: string; value?: { value?: unknown } }> }> };
+  const axNodes = fullTree.nodes ?? [];
+  const roleCounts: Record<string, number> = {};
+  for (const node of axNodes) {
+    const role = node.role?.value;
+    if (role && !node.ignored) roleCounts[role] = (roleCounts[role] ?? 0) + 1;
+  }
+  const controls = await page.evaluate(() => {
+    const selector = "main button, main a[href], main input:not([type=hidden]), main select, main textarea, main [role=button], main [role=combobox], main [role=tab], main [role=switch]";
+    return Array.from(document.querySelectorAll<HTMLElement>(selector), (element, sourceIndex) => {
+      const style = getComputedStyle(element);
+      const visible = element.getClientRects().length > 0 && style.visibility !== "hidden" && style.display !== "none";
+      const exposed = !element.closest('[aria-hidden="true"]');
+      const labels = "labels" in element ? (element as HTMLInputElement).labels : null;
+      const labelSource = labels?.length ? "native-label" : element.getAttribute("aria-labelledby") ? "aria-labelledby" : element.getAttribute("aria-label") ? "aria-label" : element.getAttribute("title") ? "title" : "computed-or-missing";
+      return { sourceIndex, visible, exposed, labelSource, isFormControl: /^(INPUT|SELECT|TEXTAREA)$/.test(element.tagName), inDataRow: Boolean(element.closest("tbody tr")), inMain: Boolean(element.closest("main")), tag: element.tagName.toLowerCase(), testId: element.getAttribute("data-testid") };
+    }).filter((item) => item.visible && item.exposed);
+  });
+  const documentNode = await cdp.send("DOM.getDocument", { depth: -1 }) as { root: { nodeId: number } };
+  const queried = await cdp.send("DOM.querySelectorAll", { nodeId: documentNode.root.nodeId, selector: "main button, main a[href], main input:not([type=hidden]), main select, main textarea, main [role=button], main [role=combobox], main [role=tab], main [role=switch]" }) as { nodeIds: number[] };
+  const controlNodes: Array<Record<string, unknown>> = [];
+  const unnamedControls: Array<Record<string, unknown>> = [];
+  const stateNames = new Set(["checked", "disabled", "expanded", "focusable", "focused", "invalid", "pressed", "required", "selected", "hasPopup", "multiselectable"]);
+  for (let index = 0; index < controls.length; index++) {
+    const metadata = controls[index];
+    const nodeId = queried.nodeIds[metadata.sourceIndex];
+    if (!nodeId) continue;
+    const partial = await cdp.send("Accessibility.getPartialAXTree", { nodeId, fetchRelatives: false }) as { nodes?: Array<{ role?: { value?: string }; ignored?: boolean; name?: { value?: string }; description?: { value?: string }; value?: { value?: unknown }; properties?: Array<{ name?: string; value?: { value?: unknown } }> }> };
+    const node = partial.nodes?.find((candidate) => candidate.ignored !== true);
+    if (!node) continue;
+    const role = node.role?.value ?? "unknown";
+    const accessibleName = node.name?.value?.trim() ?? "";
+    const exposed = !node.ignored;
+    const states = Object.fromEntries((node.properties ?? []).filter((property) => property.name && stateNames.has(property.name)).map((property) => [property.name!, property.value?.value ?? true]));
+    const sample = {
+      role,
+      namePresent: Boolean(accessibleName),
+      name: metadata.inDataRow ? undefined : accessibleName || undefined,
+      nameRedacted: metadata.inDataRow && Boolean(accessibleName),
+      descriptionPresent: Boolean(node.description?.value),
+      description: metadata.inDataRow ? undefined : node.description?.value || undefined,
+      states,
+      valuePresent: node.value?.value !== undefined && node.value.value !== "",
+      labelSource: metadata.isFormControl ? metadata.labelSource : undefined,
+      tag: metadata.tag,
+      testId: metadata.testId || undefined,
+    };
+    controlNodes.push(sample);
+    if (exposed && /^(button|link|textbox|searchbox|combobox|checkbox|radio|switch|tab|slider|spinbutton|option)$/.test(role) && !accessibleName) unnamedControls.push({ role, tag: metadata.tag, testId: metadata.testId || undefined });
+  }
+
+  const tables = await page.evaluate(() => Array.from(document.querySelectorAll("main table"), (table) => {
+    const headers = Array.from(table.querySelectorAll("thead th"));
+    const rows = Array.from(table.querySelectorAll("tbody tr"));
+    const cells = rows.flatMap((row) => Array.from(row.querySelectorAll("td")));
+    const headerIds = new Set(headers.map((header) => header.id).filter(Boolean));
+    const explicitAssociationCells = cells.filter((cell) => cell.hasAttribute("headers"));
+    const invalidExplicitReferences = explicitAssociationCells.flatMap((cell) => (cell.getAttribute("headers") ?? "").split(/\s+/).filter((id) => !headerIds.has(id)));
+    const scopedHeaders = headers.filter((header) => !header.getAttribute("scope") || header.getAttribute("scope") === "col").length;
+    return {
+      headerCount: headers.length,
+      dataRowCount: rows.length,
+      cellCount: cells.length,
+      headerLabels: headers.map((header) => header.textContent?.trim() ?? ""),
+      associationMode: explicitAssociationCells.length ? "headers-attribute" : scopedHeaders === headers.length ? "implicit-column-scope" : "implicit-table-structure",
+      invalidExplicitReferences,
+      allCellsUnderRows: cells.every((cell) => Boolean(cell.closest("tr"))),
+    };
+  }));
+  const liveRegions = await page.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>("main [aria-live], main [role=alert], main [role=status], main [role=log]"), (element) => ({
+    role: element.getAttribute("role") || undefined,
+    live: element.getAttribute("aria-live") || undefined,
+    atomic: element.getAttribute("aria-atomic") || undefined,
+    messagePresent: Boolean(element.textContent?.trim()),
+  })));
+  let focusOrder: Array<Record<string, unknown>> = [];
+  let focusVisible = false;
+  let focusOrderComplete: boolean | null = inspectKeyboard ? false : null;
+  await page.evaluate(() => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); window.scrollTo(0, 0); });
+  if (!inspectKeyboard) {
+    await page.keyboard.press("Tab");
+    const firstFocus = await page.evaluate(() => {
+      const element = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      if (!element || element === document.body || element === document.documentElement) return null;
+      return { focusVisible: element.matches(":focus-visible"), outlineStyle: getComputedStyle(element).outlineStyle, outlineWidth: getComputedStyle(element).outlineWidth, boxShadowVisible: getComputedStyle(element).boxShadow !== "none" };
+    });
+    focusVisible = Boolean(firstFocus && firstFocus.focusVisible && ((firstFocus.outlineStyle !== "none" && firstFocus.outlineWidth !== "0px") || firstFocus.boxShadowVisible));
+  } else {
+    const visited = new Set<string>();
+    for (let index = 0; index < 250; index++) {
+      await page.keyboard.press("Tab");
+      const active = await page.evaluate(() => {
+        const element = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        if (!element || element === document.body || element === document.documentElement) return null;
+        return {
+          tag: element.tagName.toLowerCase(),
+          focusIdentity: (() => {
+            const focusWindow = window as Window & { __gh04FocusIds?: WeakMap<Element, number>; __gh04NextFocusId?: number };
+            focusWindow.__gh04FocusIds ??= new WeakMap<Element, number>();
+            if (!focusWindow.__gh04FocusIds.has(element)) {
+              focusWindow.__gh04NextFocusId = (focusWindow.__gh04NextFocusId ?? 0) + 1;
+              focusWindow.__gh04FocusIds.set(element, focusWindow.__gh04NextFocusId);
+            }
+            return focusWindow.__gh04FocusIds.get(element);
+          })(),
+          testId: element.getAttribute("data-testid"),
+          inDataRow: Boolean(element.closest("tbody tr")),
+          inMain: Boolean(element.closest("main")),
+          focusVisible: element.matches(":focus-visible"),
+          outlineStyle: getComputedStyle(element).outlineStyle,
+          outlineWidth: getComputedStyle(element).outlineWidth,
+          boxShadowVisible: getComputedStyle(element).boxShadow !== "none",
+        };
+      });
+      if (!active) { focusOrderComplete = true; break; }
+      const documentNodeForFocus = await cdp.send("DOM.getDocument", { depth: -1 }) as { root: { nodeId: number } };
+      const focusedNode = await cdp.send("DOM.querySelector", { nodeId: documentNodeForFocus.root.nodeId, selector: ":focus" }) as { nodeId: number };
+      const focusedAx = focusedNode.nodeId ? await cdp.send("Accessibility.getPartialAXTree", { nodeId: focusedNode.nodeId, fetchRelatives: false }) as { nodes?: Array<{ role?: { value?: string }; name?: { value?: string }; description?: { value?: string }; value?: { value?: unknown }; properties?: Array<{ name?: string; value?: { value?: unknown } }> }> } : { nodes: [] };
+      const ax = focusedAx.nodes?.[0];
+      const role = ax?.role?.value ?? "unknown";
+      const name = ax?.name?.value?.trim() ?? "";
+      const signature = String(active.focusIdentity ?? (focusedNode.nodeId ? String(focusedNode.nodeId) : active.tag + ":" + role + ":" + name));
+      if (visited.has(signature)) { focusOrderComplete = true; break; }
+      visited.add(signature);
+      focusVisible ||= active.focusVisible && (active.outlineStyle !== "none" && active.outlineWidth !== "0px" || active.boxShadowVisible);
+      focusOrder.push({ role, namePresent: Boolean(name), name: active.inDataRow || !active.inMain ? undefined : name || undefined, nameRedacted: (active.inDataRow || !active.inMain) && Boolean(name), descriptionPresent: Boolean(ax?.description?.value), valuePresent: ax?.value?.value !== undefined && ax.value.value !== "", states: Object.fromEntries((ax?.properties ?? []).filter((property) => property.name && stateNames.has(property.name)).map((property) => [property.name!, property.value?.value ?? true])), focusVisible: active.focusVisible, visibleIndicator: active.outlineStyle !== "none" && active.outlineWidth !== "0px" || active.boxShadowVisible });
+    }
+  }
+  return {
+    ariaSnapshot: { available: true, lineCount: ariaSnapshot.split(/\r?\n/).filter(Boolean).length, roleCounts: snapshotRoleCounts },
+    chromiumAccessibilityTree: { available: true, exposedNodeCount: axNodes.filter((node) => !node.ignored).length, roleCounts },
+    controls: controlNodes,
+    unnamedControls,
+    tables,
+    liveRegions,
+    focus: { keyboardTabOrder: focusOrder, focusableCountVisited: focusOrder.length, focusOrderComplete, focusVisible },
+  };
+}
+
 async function runPendingOperationalMatrix(page: Page) {
   test.setTimeout(900_000);
   const blockedRequests: BlockedRequest[] = [];
@@ -535,12 +697,28 @@ async function runPendingOperationalMatrix(page: Page) {
   const accessibility: Array<Record<string, unknown>> = [];
   const failures: Array<Record<string, unknown>> = [];
   await installReadOnlyApiGuard(page, blockedRequests);
+  let visualPreferenceTheme: "light" | "dark" = "light";
+  await page.context().route("**/api/gerit/v1/user-preferences/user/**", async (route) => {
+    if (route.request().method().toUpperCase() !== "GET") {
+      await route.fallback();
+      return;
+    }
+    const response = await route.fetch();
+    if (response.status() !== 200) {
+      await route.fulfill({ response });
+      return;
+    }
+    const payload = await response.json() as Record<string, unknown>;
+    await route.fulfill({ response, json: { ...payload, appearance: visualPreferenceTheme } });
+  });
   observeBusinessReads(page, reads);
   const loginResponsePromise = page.waitForResponse((response) => response.request().method() === "POST" && new URL(response.url()).pathname.replace(/\/$/, "") === "/api/auth/login" && !(response.status() >= 300 && response.status() < 400));
   await authenticateFromLogin(page);
   expect((await loginResponsePromise).status()).toBe(200);
   await expect(page.getByTestId("workspace-header-controls")).toHaveAttribute("data-preferences-hydrated", "true");
   await expect(page.getByTestId("theme-toggle")).toBeEnabled();
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Accessibility.enable");
   for (const pending of selectedPendingOperationalSurfaces) {
     let stage = "navigation";
     let interaction: Record<string, unknown> = { search: "NOT_APPLICABLE", filter: "NOT_APPLICABLE" };
@@ -575,7 +753,7 @@ async function runPendingOperationalMatrix(page: Page) {
         await expect(page).toHaveURL(pending.targetHref ?? "");
         surface = { href: pending.targetHref ?? "", root: pending.root, apiPath: pending.listApiPath, createHref: pending.targetHref ?? null, createRoot: pending.root, captureSurface: "create" };
         await expect(page.getByTestId(surface.root)).toBeVisible();
-      } else surface = { href: pending.navHref, root: pending.root, apiPath: pending.listApiPath, createHref: null, createRoot: null, captureSurface: "list" };
+      } else surface = { href: pending.navHref, root: pending.root, apiPath: pending.listApiPath, createHref: null, createRoot: null, captureSurface: pending.kind === "preferences" ? "preferences" : "list" };
       stage = "matrix";
       const keyboard: {
         visibleControls: number;
@@ -588,6 +766,7 @@ async function runPendingOperationalMatrix(page: Page) {
         accessibilitySamples: Array<{ testId: string | null; role: string | null; tag: string; type: string | null; hiddenFromAccessibilityTree: boolean; computedAccessibleName: string | null }>;
       } = { visibleControls: 0, unnamedControls: 0, focusReached: false, focusVisible: false, outlineStyle: "none", unnamedControlDetails: [], ignoredAriaHiddenControls: [], accessibilitySamples: [] };
       for (const theme of ["light", "dark"] as const) {
+      if (pending.kind === "preferences") visualPreferenceTheme = theme;
       await applyCaptureTheme(page, theme, pending.capability, blockedRequests);
         for (const viewport of [{ name: "desktop" as const, width: 1440, height: 900 }, { name: "mobile" as const, width: 390, height: 844 }]) {
           await page.setViewportSize({ width: viewport.width, height: viewport.height });
@@ -607,7 +786,10 @@ async function runPendingOperationalMatrix(page: Page) {
             });
             expect(scrollRegion, pending.id + " mobile grid must retain a horizontal scroll region").toBe(true);
           }
+          await waitForVisualStability(page);
           const contrast = await measureContrast(page);
+          const accessibilityDetails = await inspectChromiumAccessibility(page, root, cdp, viewport.name === "desktop");
+          await applyCaptureTheme(page, theme, pending.capability, blockedRequests);
           const capturedAt = new Date().toISOString();
           const before = captureEvidence.length;
           await capture(page, directory, pending.id + "-" + theme + "-" + viewport.name, capturedScreenshots, surface, pending.capability, {
@@ -618,18 +800,31 @@ async function runPendingOperationalMatrix(page: Page) {
           expect(resolution.width).toBe(viewport.width);
           expect(resolution.height).toBe(viewport.height);
           matrix.push({ matrixId: pending.id, capability: pending.capability, surface: pending.kind, route: evidence.route, theme, viewport: viewport.name, expectedResolution: { width: viewport.width, height: viewport.height }, observedResolution: resolution, overflow: false, contrast, screenshot: evidence.path, sha256: evidence.sha256, result: "PASS" });
+          accessibility.push({ matrixId: pending.id, theme, viewport: viewport.name, ...accessibilityDetails });
           if (viewport.name === "desktop" && theme === "light") {
             Object.assign(keyboard, await inspectKeyboardAndNames(page));
           }
         }
       }
+      if (pending.kind === "preferences") {
+        const blockedBeforeFeedback = blockedRequests.filter((request) => request.path.includes("/user-preferences/") && !["GET", "HEAD"].includes(request.method)).length;
+        const alternateAppearance = page.getByRole("radio").filter({ hasText: visualPreferenceTheme === "dark" ? /light|claro/i : /dark|escuro|oscuro/i }).first();
+        await alternateAppearance.focus();
+        await page.keyboard.press("Space");
+        await expect.poll(() => blockedRequests.filter((request) => request.path.includes("/user-preferences/") && !["GET", "HEAD"].includes(request.method)).length).toBeGreaterThan(blockedBeforeFeedback);
+        await expect(page.getByRole("alert").filter({ hasText: /não foi possível guardar|não foi possível salvar|unable to save|no se pudieron guardar/i })).toBeVisible();
+        interaction = { ...interaction, blockedSaveFeedbackAnnouncedInAlert: true, screenshotCapturedBeforeFeedback: true };
+      }
       const surfaceMatrix = matrix.filter((item) => item.matrixId === pending.id);
-      accessibility.push({ matrixId: pending.id, ...keyboard, automatedContrastSamples: surfaceMatrix.reduce((sum, item) => sum + Number((item.contrast as { samples: number }).samples), 0), contrastViolations: surfaceMatrix.reduce((sum, item) => sum + Number((item.contrast as { belowInternalAaThreshold: number }).belowInternalAaThreshold), 0), limitations: ["DOM accessible-name sampling is not a screen-reader test", "contrast calculation is an internal diagnostic, not official WCAG conformance"] });
+      accessibility.push({ matrixId: pending.id, ...keyboard, automatedContrastSamples: surfaceMatrix.reduce((sum, item) => sum + Number((item.contrast as { samples: number }).samples), 0), contrastViolations: surfaceMatrix.reduce((sum, item) => sum + Number((item.contrast as { belowInternalAaThreshold: number }).belowInternalAaThreshold), 0), limitations: ["Playwright ARIA snapshots and Chromium AX tree are browser accessibility semantics, not screen-reader output", "contrast calculation is an internal diagnostic, not official WCAG conformance"] });
       interactions.push({ matrixId: pending.id, ...interaction, detailReadHttp: pending.kind === "detail" ? 200 : null, reachedViaSidebar: true, mutations: 0 });
     } catch (error) {
       const result = stage === "matrix" ? "FAIL" : "NOT_TESTED";
       const errorSummary = error instanceof Error ? error.message.split(/\r?\n/, 1)[0].replace(/https?:\/\/\S+/g, "<url>").replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "<email>"): "Unknown failure";
-      failures.push({ matrixId: pending.id, stage, result, errorType: error instanceof Error ? error.name : "UnknownError", errorSummary, observedReads: reads.slice(-5) });
+      const alertText = await page.getByRole("alert").allTextContents().catch(() => [] as string[]);
+      const alertKinds = alertText.map((text) => /failed to fetch/i.test(text) ? "network-failure" : /não foi possível guardar|não foi possível salvar|unable to save|no se pudieron guardar/i.test(text) ? "blocked-save-feedback" : "other-alert");
+      const alertDetails = await page.getByRole("alert").evaluateAll((elements) => elements.map((element) => ({ tag: element.tagName.toLowerCase(), testId: element.getAttribute("data-testid"), className: typeof element.className === "string" ? element.className.split(/\s+/).slice(0, 4) : [], textLength: element.textContent?.trim().length ?? 0 }))).catch(() => [] as Array<Record<string, unknown>>);
+      failures.push({ matrixId: pending.id, stage, result, errorType: error instanceof Error ? error.name : "UnknownError", errorSummary, observedReads: reads.slice(-5), alertKinds, alertDetails });
       if (pending.id === "team-members-list" && stage === "sidebar-navigation" && reads.some((read) => read.path === "/api/gerit/v1/team-members/paged/" && read.status === 404)) {
         const toastCloses = page.locator("[toast-close]");
         for (const toastClose of await toastCloses.all()) await toastClose.evaluate((button) => (button as HTMLButtonElement).click());
@@ -653,7 +848,20 @@ async function runPendingOperationalMatrix(page: Page) {
   const integrityFailures = integrity.filter((item) => !item.sha256Matches || !item.resolutionMatches);
   const contactSheets = await createContactSheets(page.context(), directory);
   const expectedCombinationCount = selectedPendingOperationalSurfaces.length * 4;
-  const allSelectedCombinationsPassed = matrix.length === expectedCombinationCount && matrix.every((item) => item.result === "PASS") && failures.length === 0 && integrityFailures.length === 0;
+  const a11yRecords = accessibility.filter((item) => Object.hasOwn(item, "ariaSnapshot"));
+  const unnamedControlCount = a11yRecords.reduce((sum, item) => sum + (Array.isArray(item.unnamedControls) ? item.unnamedControls.length : 0), 0);
+  const contrastViolationCount = matrix.reduce((sum, item) => sum + Number((item.contrast as { belowInternalAaThreshold: number } | undefined)?.belowInternalAaThreshold ?? 0), 0);
+  const invalidHeaderReferenceCount = a11yRecords.flatMap((item) => Array.isArray(item.tables) ? item.tables : []).reduce((sum, table) => sum + (Array.isArray(table.invalidExplicitReferences) ? table.invalidExplicitReferences.length : 0), 0);
+  const userGridEvidence = a11yRecords.filter((item) => item.matrixId === "users-list");
+  const userGridSelected = selectedPendingOperationalSurfaces.some((item) => item.id === "users-list");
+  const userGridSnapshotPass = !userGridSelected || userGridEvidence.length === 4 && userGridEvidence.every((item) => ((item.ariaSnapshot as { roleCounts?: Record<string, number> }).roleCounts?.table ?? 0) > 0);
+  const userGridHeadersPass = !userGridSelected || userGridEvidence.every((item) => Array.isArray(item.tables) && item.tables.some((table) => Number(table.headerCount) > 0 && Number(table.dataRowCount) > 0));
+  const cellRowsPass = a11yRecords.flatMap((item) => Array.isArray(item.tables) ? item.tables : []).every((table) => table.allCellsUnderRows === true);
+  const keyboardFocusPass = a11yRecords.length === expectedCombinationCount && a11yRecords.every((item) => (item.focus as { focusVisible?: boolean }).focusVisible === true);
+  const desktopFocusRecords = a11yRecords.filter((item) => item.viewport === "desktop");
+  const keyboardOrderPass = desktopFocusRecords.length === selectedPendingOperationalSurfaces.length * 2 && desktopFocusRecords.every((item) => { const focus = item.focus as { focusableCountVisited?: number; focusOrderComplete?: boolean }; return focus.focusOrderComplete === true && Number(focus.focusableCountVisited) > 0; });
+  const accessibilityChecksPassed = a11yRecords.length === expectedCombinationCount && unnamedControlCount === 0 && contrastViolationCount === 0 && invalidHeaderReferenceCount === 0 && userGridSnapshotPass && userGridHeadersPass && cellRowsPass && keyboardFocusPass && keyboardOrderPass;
+  const allSelectedCombinationsPassed = matrix.length === expectedCombinationCount && matrix.every((item) => item.result === "PASS") && failures.length === 0 && integrityFailures.length === 0 && accessibilityChecksPassed;
   const uncaptured = matrix.filter((item) => item.result !== "PASS");
   const onlyTeamMembersNotTested = uncaptured.length === 4 && uncaptured.every((item) => item.matrixId === "team-members-list" && item.result === "NOT_TESTED");
   const teamMembers404 = failures.length === 1
@@ -667,6 +875,7 @@ async function runPendingOperationalMatrix(page: Page) {
     && teamMembers404
     && integrityFailures.length === 0;
   const status = allSelectedCombinationsPassed ? pendingSurfaceFilter ? "FOCUSED_PASS" : "PASS" : knownExternalBlocker ? "PARTIAL" : "FAIL";
+  await cdp.detach();
   const blockedPreferences = blockedRequests.filter((request) => request.path.includes("/user-preferences/"));
   const unexpectedWrites = blockedRequests.filter((request) => !request.path.includes("/user-preferences/"));
   const report = {
@@ -674,10 +883,20 @@ async function runPendingOperationalMatrix(page: Page) {
     runner: "official Playwright Test Chromium headed, maximized, configured slow motion",
     loginHttp: 200, matrixCount: matrix.length, captureCount: captureEvidence.length,
     cleanup: { businessWritesReachedQa: false, writesBlockedBeforeNetwork: blockedRequests.length - blockedPreferences.length, preferenceWritesBlockedBeforeNetwork: blockedPreferences.length, unexpectedWrites: unexpectedWrites.length },
+    accessibilityAcceptance: { complete: a11yRecords.length === expectedCombinationCount, exposedInteractiveControlsUnnamed: unnamedControlCount, internalContrastViolations: contrastViolationCount, invalidTableHeaderReferences: invalidHeaderReferenceCount, userGridSnapshotPass, userGridHeadersPass, cellRowsPass, keyboardFocusPass, keyboardOrderPass, pass: accessibilityChecksPassed },
     matrix, captures: captureEvidence, interactions, accessibility, integrity, contactSheets, failures,
   };
   await writeFile(resolve(directory, "capture-manifest.json"), JSON.stringify(report, null, 2) + "\n", "utf8");
   await writeFile(resolve(directory, "read-only-visual-report.json"), JSON.stringify(report, null, 2) + "\n", "utf8");
+  expect(a11yRecords, "each theme and viewport combination must capture ARIA and Chromium accessibility evidence").toHaveLength(expectedCombinationCount);
+  expect(a11yRecords.flatMap((item) => Array.isArray(item.unnamedControls) ? item.unnamedControls : []), "exposed interactive controls must have Chromium-computed accessible names").toEqual([]);
+  expect(matrix.filter((item) => selectedPendingOperationalSurfaces.some((surface) => surface.id === item.matrixId)).reduce((sum, item) => sum + Number((item.contrast as { belowInternalAaThreshold: number }).belowInternalAaThreshold), 0), "no sampled visible text may fall below the existing internal AA contrast threshold").toBe(0);
+  expect(a11yRecords.flatMap((item) => Array.isArray(item.tables) ? item.tables : []).flatMap((table) => Array.isArray(table.invalidExplicitReferences) ? table.invalidExplicitReferences : []), "explicit table header references must resolve").toEqual([]);
+  expect(userGridEvidence.every((item) => ((item.ariaSnapshot as { roleCounts?: Record<string, number> }).roleCounts?.table ?? 0) > 0), "Users ARIA snapshots must expose the HubGrid as a table").toBe(true);
+  expect(userGridEvidence.every((item) => Array.isArray(item.tables) && item.tables.some((table) => Number(table.headerCount) > 0 && Number(table.dataRowCount) > 0)), "Users table must expose column headers and data rows").toBe(true);
+  expect(a11yRecords.flatMap((item) => Array.isArray(item.tables) ? item.tables : []).every((table) => table.allCellsUnderRows === true), "data cells must remain structurally associated with table rows").toBe(true);
+  expect(a11yRecords.every((item) => (item.focus as { focusVisible?: boolean }).focusVisible === true), "keyboard focus must remain visible in every theme and viewport").toBe(true);
+  expect(a11yRecords.filter((item) => item.viewport === "desktop").every((item) => { const focus = item.focus as { focusableCountVisited?: number; focusOrderComplete?: boolean }; return focus.focusOrderComplete === true && Number(focus.focusableCountVisited) > 0; }), "desktop Tab order must be traversed to the cycle in both themes").toBe(true);
   if (completionMode && selectedPendingOperationalSurfaces.some((item) => item.id === "users-detail")) {
     const affected = accessibility.filter((item) => ["users-detail", "clients-create", "clients-detail"].includes(String(item.matrixId)));
     expect(affected.reduce((sum, item) => sum + Number(item.unnamedControls), 0), "visible, exposed controls must have an accessible name").toBe(0);

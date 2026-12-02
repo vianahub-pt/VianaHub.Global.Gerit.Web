@@ -25,6 +25,7 @@ import {
   canPersistPreferencesAfterLoad,
   classifyPreferencesLoadStatus,
   isUserPreferencesApiResponse,
+  normalizePreferencesSaveError,
   preferencesSaveErrorKey,
   type UserPreferencesApiResponse,
 } from "@/domains/identity/preferences/user-preferences-contract";
@@ -714,16 +715,13 @@ export function useUserPreferences() {
     setSaveError(null);
 
     void persistPreferences(state, payloadString, saveStartedAt).catch((error) => {
-      const message =
-        error instanceof Error && error.message.trim().length > 0
-          ? error.message
-          : "Nao foi possivel guardar as preferencias.";
+      const message = normalizePreferencesSaveError(error, t("preferences.errors.saveFailed"));
 
       setSaveStatus("error");
       setSaveError(message);
       console.error("Falha ao guardar preferencias do utilizador.", error);
     });
-  }, [loadStatus, persistPreferences, session, sessionKey, state]);
+  }, [loadStatus, persistPreferences, session, sessionKey, state, t]);
 
   useEffect(() => {
     if (!state.hydrated) {

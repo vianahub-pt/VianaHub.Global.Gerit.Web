@@ -19,6 +19,13 @@ const policy = JSON.parse(await readFile(resolve(scriptDir, "environment-policy.
 const DESIGN_SYSTEM_VISUAL_CAPABILITIES = new Set([
   "actions", "roles", "resources", "equipment-types", "teams", "user-preferences", "users",
 ]);
+const DESIGN_SYSTEM_VISUAL_WORKING_FILES = new Set([
+  "shared/hub-grid/hub-grid.tsx",
+  "scripts/e2e/preflight.mjs",
+  "tests/e2e/design-system-read-only-visual-journey.spec.ts",
+  "tests/e2e/preflight.test.mjs",
+  "tests/shared/hub-grid-accessibility.test.mjs",
+]);
 
 function parseEnvFile(text) {
   const values = {};
@@ -330,13 +337,15 @@ export async function evaluatePreflight({
     normalizedChangedFiles.every((file) => CLIENT_E2E_WORKING_FILES.has(file));
   const scopedTeamsVisualChanges = capability === "teams" && mode === "read-only" && mockedVisual && normalizedChangedFiles.length > 0 &&
     normalizedChangedFiles.every((file) => TEAMS_VISUAL_WORKING_FILES.has(file));
+  const scopedDesignSystemVisualChanges = mode === "read-only" && readOnlyVisual && normalizedChangedFiles.length > 0 &&
+    normalizedChangedFiles.every((file) => DESIGN_SYSTEM_VISUAL_WORKING_FILES.has(file));
   const scopedActionsMutationChanges = capability === "actions" && mode === "mutating" && normalizedChangedFiles.length > 0 &&
     normalizedChangedFiles.every((file) => ACTIONS_WORKING_FILES.has(file));
   const scopedResourcesMutationChanges = capability === "resources" && mode === "mutating" && normalizedChangedFiles.length > 0 &&
     normalizedChangedFiles.every((file) => RESOURCES_WORKING_FILES.has(file));
   const scopedAuthorizationMutationChanges = ["teams", "user-preferences", "users"].includes(capability) && mode === "mutating" && normalizedChangedFiles.length > 0 &&
     normalizedChangedFiles.every((file) => MUTATING_AUTHORIZATION_WORKING_FILES.has(file));
-  checks.workingTreePreserved = !git.dirty || scopedClientVisualChanges || scopedTeamsVisualChanges || scopedActionsMutationChanges || scopedResourcesMutationChanges || scopedAuthorizationMutationChanges;
+  checks.workingTreePreserved = !git.dirty || scopedClientVisualChanges || scopedTeamsVisualChanges || scopedDesignSystemVisualChanges || scopedActionsMutationChanges || scopedResourcesMutationChanges || scopedAuthorizationMutationChanges;
   const equipmentTypesManifestPath = resolve(repoRoot, ".e2e-debug/equipment-types-journey/cleanup-manifest.json");
   if (capability === "equipment-types" && mode === "mutating" && fileExists(equipmentTypesManifestPath)) {
     try {

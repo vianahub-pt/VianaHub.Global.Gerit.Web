@@ -106,6 +106,7 @@ export function HubGrid<Item>({
 
   const columnCount =
     columns.length + (renderStatus ? 1 : 0) + (renderActions ? 1 : 0);
+  const tableMinWidth = `${columnCount * 9}rem`;
 
   const handlePreviousPage = () => {
     if (page > 1 && !loading) {
@@ -178,7 +179,7 @@ export function HubGrid<Item>({
 
       <div className="px-6 py-4">
         <div className="overflow-x-auto rounded-sm border border-border/70 bg-background shadow-inner dark:border-border dark:bg-card">
-          <table className="w-full table-fixed border-collapse" aria-busy={loading}>
+          <table className="w-full table-fixed border-collapse" style={{ minWidth: tableMinWidth }} aria-busy={loading}>
             <thead>
               <tr className="bg-muted text-center text-xs uppercase tracking-[0.08em] text-muted-foreground border-b border-border/70 dark:bg-muted dark:text-muted-foreground dark:border-border">
                 {columns.map((column, columnIndex) => {

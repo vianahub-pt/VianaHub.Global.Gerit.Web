@@ -202,7 +202,7 @@ export function RolesPage() {
       <div className="gerit-calendar-scrollbar min-h-0 flex-1 overflow-auto bg-background px-4 py-4 sm:px-6 dark:bg-background">
         <div className="mb-5 overflow-hidden rounded-sm border border-border/80 bg-card shadow-lg dark:border-border dark:bg-card dark:shadow-2xl">
           <div className="flex items-center justify-between gap-4 border-b border-border/70 bg-muted px-6 py-5 dark:border-border dark:bg-muted">
-            <div><h1 className="text-3xl font-semibold tracking-[0.03em] text-foreground">{t("roles.title")}</h1><p className="mt-1 text-sm uppercase tracking-[0.3em] text-muted-foreground">{t("roles.subtitle")}</p></div>
+            <div><h1 className="text-3xl font-semibold tracking-gerit-page-title text-foreground">{t("roles.title")}</h1><p className="mt-1 text-sm uppercase tracking-gerit-overline text-muted-foreground">{t("roles.subtitle")}</p></div>
             {gridToolbar}
           </div>
         </div>

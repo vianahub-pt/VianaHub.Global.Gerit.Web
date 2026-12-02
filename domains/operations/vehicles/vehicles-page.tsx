@@ -747,10 +747,10 @@ export function VehiclesPage() {
           <div className="mb-5 overflow-hidden rounded-sm border border-border/80 bg-card shadow-lg dark:border-border dark:bg-card dark:shadow-2xl">
             <div className="flex items-center justify-between gap-4 border-b border-border/70 bg-muted px-6 py-5 dark:border-border dark:bg-muted">
               <div>
-                <h1 className="text-3xl font-semibold tracking-[0.03em] text-foreground dark:text-foreground">
+                <h1 className="text-3xl font-semibold tracking-gerit-page-title text-foreground dark:text-foreground">
                   {t("vehicles.title")}
                 </h1>
-                <p className="mt-1 text-sm uppercase tracking-[0.3em] text-muted-foreground dark:text-muted-foreground">
+                <p className="mt-1 text-sm uppercase tracking-gerit-overline text-muted-foreground dark:text-muted-foreground">
                   {t("vehicles.subtitle")}
                 </p>
               </div>

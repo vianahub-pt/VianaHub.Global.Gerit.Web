@@ -182,7 +182,7 @@ export function ActionFormPage({ actionId }: ActionFormPageProps) {
                 <h1 className="text-2xl font-semibold text-foreground dark:text-foreground sm:text-3xl">{pageTitle}</h1>
                 {editing && currentAction ? <span className={clsx("inline-flex rounded-full px-3 py-1 text-xs font-semibold", currentAction.isActive ? "bg-success-soft text-success-soft-foreground" : "bg-destructive-soft text-destructive-soft-foreground")}>{t(currentAction.isActive ? "actions.status.active" : "actions.status.inactive")}</span> : null}
               </div>
-              <p className="mt-1 text-sm uppercase tracking-[0.3em] text-muted-foreground dark:text-muted-foreground">{t("actions.form.subtitle")}</p>
+              <p className="mt-1 text-sm uppercase tracking-gerit-overline text-muted-foreground dark:text-muted-foreground">{t("actions.form.subtitle")}</p>
             </div>
           </div>
         </div>

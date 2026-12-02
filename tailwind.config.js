@@ -88,7 +88,29 @@ module.exports = {
 					ring: hslToken("sidebar-ring")
 				}
 			},
-		opacity: {
+			fontSize: {
+				"gerit-grid-control": "0.65rem",
+				"gerit-dashboard-timeline-label": "0.72rem",
+				"gerit-sidebar-label": "0.74rem",
+				"gerit-dashboard-summary": "0.92rem",
+				"gerit-profile-menu-item": "1.08rem",
+				"gerit-profile-name": "1.65rem",
+				"gerit-profile-avatar": "1.9rem",
+				"gerit-auth-title": "2rem",
+			},
+			letterSpacing: {
+				"gerit-page-title": "0.03em",
+				"gerit-control-label": "0.06em",
+				"gerit-grid-label": "0.08em",
+				"gerit-sidebar-label": "0.12em",
+				"gerit-grid-control": "0.14em",
+				"gerit-insight-heading": "0.28em",
+				"gerit-form-section": "0.2em",
+				"gerit-overline": "0.3em",
+				"gerit-brand": "0.42em",
+				"gerit-auth-title": "-0.04em",
+			},
+			opacity: {
 			14: "0.14",
 			18: "0.18",
 			55: "0.55",

@@ -157,9 +157,13 @@ async function applyCaptureTheme(page: Page, target: "light" | "dark", activeCap
       await expect.poll(applied).toBe(target);
       const blockedPreferenceWritesAfter = blockedRequests.filter((request) => request.path.includes("/user-preferences/") && !["GET", "HEAD"].includes(request.method)).length;
       if (blockedPreferenceWritesAfter > blockedPreferenceWritesBefore) {
-        const toastClose = page.locator("[toast-close]").last();
-        await expect(toastClose, "the read-only preference write failure must be dismissed before screenshot capture").toBeVisible();
-        await toastClose.evaluate((button) => (button as HTMLButtonElement).click());
+        const preferenceFailure = page.getByRole("alert").filter({ hasText: /Não foi possível guardar as alterações na API|Não foi possível salvar as alterações na API|No se pudieron guardar los cambios en la API|Unable to save changes to the API/ });
+        const toastCloses = preferenceFailure.locator("[toast-close]");
+        await expect(toastCloses.first(), "the read-only preference write failure must be dismissed before screenshot capture").toBeVisible();
+        for (const toastClose of await toastCloses.all()) {
+          await toastClose.evaluate((button) => (button as HTMLButtonElement).click());
+        }
+        await expect(preferenceFailure, "no read-only preference error toast may remain in visual evidence").toHaveCount(0);
       }
     }
   }
@@ -280,6 +284,7 @@ async function capture(
   activeSurface: VisualSurface = surface, activeCapability: ApplicationCapability = capability,
   metadata: Record<string, unknown> = {},
 ) {
+  await expect(page.locator("[toast-close]"), "visual evidence must not contain transient notifications").toHaveCount(0);
   const fileName = name + ".png";
   const expanded = page.getByTestId("user-profile-menu-root").getByRole("button");
   if (await expanded.getAttribute("aria-expanded") === "true") await expanded.click();
@@ -737,7 +742,9 @@ test(completionMode ? "complete 48 pending visual combinations read-only" : "rea
   test.setTimeout(300_000);
   const blockedRequests: BlockedRequest[] = [];
   const reads: SafeRequest[] = [];
-  const directory = resolve("test-results/design-system-read-only-visual", capability);
+  const sourceCommit = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+  const runId = Date.now().toString(36) + "-" + process.pid.toString(36);
+  const directory = resolve(".e2e-debug/design-system-visual-refresh-2026-12-02", sourceCommit.slice(0, 12) + "-" + capability + "-" + runId);
   await mkdir(directory, { recursive: true });
   const capturedScreenshots: string[] = [];
 
@@ -886,6 +893,8 @@ test(completionMode ? "complete 48 pending visual combinations read-only" : "rea
   const report = {
     status: "PASS",
     capability,
+    sourceCommit,
+    runId,
     loginHttp: 200,
     dataOrigin: "real QA API through the same-origin proxy",
     preferenceWrites: { attempted: preferenceWrites.length, reachedQa: false, guardInstalled: true },

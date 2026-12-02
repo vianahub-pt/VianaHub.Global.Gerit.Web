@@ -420,7 +420,7 @@ export function ClientsCreatePage() {
     const ind = clientFormState.individual;
     return (
       <div className="rounded-sm border border-border bg-surface p-5 dark:border-border dark:bg-surface">
-        <p className="mb-4 text-sm font-semibold uppercase tracking-[0.2em] text-muted-foreground dark:text-muted-foreground">
+        <p className="mb-4 text-sm font-semibold uppercase tracking-gerit-form-section text-muted-foreground dark:text-muted-foreground">
           {t("clients.form.individual.sectionTitle")}
         </p>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -560,7 +560,7 @@ export function ClientsCreatePage() {
     const comp = clientFormState.company;
     return (
       <div className="rounded-sm border border-border bg-surface p-5 dark:border-border dark:bg-surface">
-        <p className="mb-4 text-sm font-semibold uppercase tracking-[0.2em] text-muted-foreground dark:text-muted-foreground">
+        <p className="mb-4 text-sm font-semibold uppercase tracking-gerit-form-section text-muted-foreground dark:text-muted-foreground">
           {t("clients.form.company.sectionTitle")}
         </p>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -2529,7 +2529,7 @@ export function ClientsCreatePage() {
                 <h1 className="text-2xl font-semibold text-foreground dark:text-foreground sm:text-3xl">
                   {t("clients.form.newTitle")}
                 </h1>
-                <p className="mt-1 text-sm uppercase tracking-[0.3em] text-muted-foreground dark:text-muted-foreground">
+                <p className="mt-1 text-sm uppercase tracking-gerit-overline text-muted-foreground dark:text-muted-foreground">
                   {t("clients.detail.helper")}
                 </p>
               </div>

@@ -190,8 +190,8 @@ export function ClientListPage() {
         <div className="mb-5 overflow-hidden rounded-sm border border-border/80 bg-card shadow-lg dark:border-border dark:bg-card dark:shadow-2xl">
           <div className="flex flex-col gap-4 border-b border-border/70 bg-muted px-6 py-5 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h1 className="text-3xl font-semibold tracking-[0.03em] text-foreground">{t("clients.title")}</h1>
-              <p className="mt-1 text-sm uppercase tracking-[0.3em] text-muted-foreground">{t("clients.subtitle")}</p>
+              <h1 className="text-3xl font-semibold tracking-gerit-page-title text-foreground">{t("clients.title")}</h1>
+              <p className="mt-1 text-sm uppercase tracking-gerit-overline text-muted-foreground">{t("clients.subtitle")}</p>
             </div>
             <div className="flex flex-wrap items-center gap-2 self-start"><button type="button" disabled aria-describedby="client-bulk-upload-unavailable" title={t("clients.bulk.upload.unavailable")} className="inline-flex h-10 cursor-not-allowed items-center gap-2 rounded-sm border border-border bg-card px-4 text-sm font-medium text-muted-foreground opacity-70">{t("clients.bulk.upload.label")}</button>{canCreate && <button type="button" className="inline-flex h-10 items-center gap-2 rounded-sm bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover" onClick={() => router.push("/clients/new/")}><Plus className="h-4 w-4" aria-hidden="true" />{t("clients.actions.add")}</button>}<span id="client-bulk-upload-unavailable" className="sr-only">{t("clients.bulk.upload.unavailable")}</span></div>
           </div>
@@ -463,7 +463,7 @@ export function ClientFormPage({ clientId }: { clientId?: string }) {
                 <h1 className="text-2xl font-semibold text-foreground sm:text-3xl">{title}</h1>
                 {client ? <LifecycleBadge active={client.isActive} label={t(client.isActive ? "clients.status.active" : "clients.status.inactive")} /> : null}
               </div>
-              <p className="mt-1 text-sm uppercase tracking-[0.3em] text-muted-foreground">{isEditingRoute ? t("clients.v1.detail.subtitle") : t("clients.v1.create.subtitle")}</p>
+              <p className="mt-1 text-sm uppercase tracking-gerit-overline text-muted-foreground">{isEditingRoute ? t("clients.v1.detail.subtitle") : t("clients.v1.create.subtitle")}</p>
             </div>
           </div>
           {isEditingRoute && client && <div className="flex flex-wrap items-center gap-2 self-start sm:self-center">

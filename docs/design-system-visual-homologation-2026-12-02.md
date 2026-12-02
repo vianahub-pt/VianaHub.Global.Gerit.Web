@@ -103,7 +103,13 @@ Percentual-alvo de 95% usa arredondamento para cima do numerador necessário.
 
 A revisão de segurança não declara PASS global: o gate npm audit continua falhando pelas ocorrências acima. Não houve alteração de dependências, API ou componentes de produção. Nenhuma escrita read-only chegou ao QA; o journey mutativo autorizado terminou com cleanup verificado.
 
-O commit, PR e estado dos checks CI serão acrescentados após a entrega na branch; não houve merge nem deploy.
+### Entrega e integração
+
+- Commit funcional: `75bbf1f19b49a8ad23a353f92d35a4966fcefb4f` (`fix(design-system): restore visual evidence fidelity`).
+- PR #459 para `develop`: [fix(design-system): restore visual evidence fidelity](https://github.com/vianahub-pt/VianaHub.Global.Gerit.Web/pull/459).
+- Checks CI verificados no GitHub para o commit funcional: Build PASS, Lint PASS e Typecheck PASS; estado do PR `OPEN`, `MERGEABLE`, merge state `CLEAN`.
+- `npm audit` local continua FAIL (exit 1) pelos dois achados preexistentes registados acima; aprovação dos checks CI não altera essa classificação de segurança.
+- Não houve merge nem deploy.
 
 ## Baseline histórico #165 (substituído pela atualização #166-R)
 

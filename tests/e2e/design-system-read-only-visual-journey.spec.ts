@@ -1,4 +1,5 @@
 import { mkdir, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
 import { resolve } from "node:path";
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { authenticateFromLogin } from "./helpers/auth";
@@ -23,6 +24,7 @@ if (!capability || !Object.hasOwn(surfaces, capability)) {
   throw new Error("The read-only visual runner must provide one explicitly supported capability.");
 }
 const surface = surfaces[capability];
+const captureEvidence: Array<Record<string, unknown>> = [];
 
 function safePath(pathname: string) {
   return pathname.split("/").map((part) => /^\d+$/.test(part) ? "{id}" : part).join("/");
@@ -103,35 +105,161 @@ async function navigateThroughSidebar(page: Page, reads: SafeRequest[]) {
 }
 
 async function applyCaptureTheme(page: Page, target: "light" | "dark") {
-  const desiredIsDark = target === "dark";
-  await page.locator("html").evaluate((element, dark) => element.classList.toggle("dark", dark), desiredIsDark);
-  const applied = await page.locator("html").evaluate((element) => element.classList.contains("dark") ? "dark" : "light");
-  expect(applied).toBe(target);
+  const applied = async () => page.locator("html").evaluate((element) => element.classList.contains("dark") ? "dark" : "light");
+  if (await applied() !== target) {
+    if (capability === "user-preferences") {
+      const targetRadio = page.getByRole("radio").filter({ hasText: target === "dark" ? /dark|escuro|oscuro/i : /light|claro|claro/i }).first();
+      await expect(targetRadio).toBeVisible();
+      await targetRadio.click();
+      await expect(targetRadio).toHaveAttribute("aria-checked", "true");
+    } else {
+      await page.getByTestId("theme-toggle").click();
+    }
+  }
+  await expect.poll(applied).toBe(target);
+  if (capability === "user-preferences") {
+    const selected = page.getByRole("radio", { checked: true });
+    await expect(selected).toContainText(target === "dark" ? /dark|escuro|oscuro/i : /light|claro/i);
+  }
+}
+
+async function sanitizeCaptureData(page: Page) {
+  await page.evaluate(() => {
+    const profile = document.querySelector<HTMLElement>("[data-testid='user-profile-menu-root'] > button");
+    if (profile) profile.textContent = "DV";
+
+    document.querySelectorAll<HTMLInputElement>("main input:not([type=hidden]):not([type=password]):not([type=file])").forEach((input, index) => {
+      const label = [input.getAttribute("aria-label"), input.getAttribute("placeholder"), input.labels?.[0]?.textContent].filter(Boolean).join(" ").toLowerCase();
+      const value = input.type === "email" || /email|e-mail/.test(label) ? `utilizador${String(index + 1).padStart(2, "0")}@example.test`
+        : input.type === "tel" || /telefone|phone|telemóvel|celular/.test(label) ? "+351 210 000 001"
+          : input.type === "search" || /pesquis|search|buscar/.test(label) ? "Registo de teste"
+            : input.type === "date" ? "2026-12-02"
+              : input.type === "number" ? "1"
+                : "Registo de teste";
+      if (value) input.value = value;
+    });
+    document.querySelectorAll<HTMLTextAreaElement>("main textarea").forEach((textarea) => {
+      if (textarea.value) textarea.value = "Descrição de teste sintética.";
+    });
+
+    const replaceVisibleText = (element: HTMLElement, value: string) => {
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      let first = true;
+      let node = walker.nextNode();
+      while (node) {
+        const current = node;
+        node = walker.nextNode();
+        if (!current.textContent?.trim()) continue;
+        current.textContent = first ? value : "";
+        first = false;
+      }
+      if (first) element.append(document.createTextNode(value));
+    };
+    document.querySelectorAll<HTMLTableElement>("main table").forEach((table) => {
+      const headers = Array.from(table.querySelectorAll("thead th"), (header) => header.textContent?.trim().toLowerCase() ?? "");
+      table.querySelectorAll("tbody tr").forEach((row, rowIndex) => {
+        Array.from(row.querySelectorAll("td")).forEach((cell, cellIndex) => {
+          const header = headers[cellIndex] ?? "";
+          if (cell.querySelector("button, [role=button]") || cell.querySelector("[data-status], [role=status]")) return;
+          if (/status|estado|situação|situacion|action|ação|acao|acciones/.test(header)) return;
+          const value = /email|e-mail/.test(header) ? `utilizador${String(rowIndex + 1).padStart(2, "0")}@example.test`
+            : /telefone|phone|telemóvel|celular/.test(header) ? "+351 210 000 001"
+              : /data|date|criado|atualizado|acesso/.test(header) ? "02/12/2026"
+                : `Registo de teste ${String(rowIndex + 1).padStart(2, "0")}`;
+          replaceVisibleText(cell, value);
+        });
+      });
+    });
+  });
+}
+
+async function assertCaptureSafety(page: Page) {
+  const profileButton = page.getByTestId("user-profile-menu-root").getByRole("button");
+  await expect(profileButton).toBeVisible();
+  await expect(profileButton).toHaveText("DV");
+  await expect(page.getByTestId("workspace-language-select")).toBeVisible();
+  await expect(page.getByTestId("theme-toggle")).toBeVisible();
+  const pathname = new URL(page.url()).pathname;
+  const activeRootId = pathname === surface.createHref && surface.createRoot ? surface.createRoot : surface.root;
+  const combos = page.getByTestId(activeRootId).getByRole("combobox");
+  if (await combos.count()) await expect(combos.first()).toBeVisible();
+
+  const violations = await page.evaluate(() => {
+    const failures: string[] = [];
+    document.querySelectorAll<HTMLInputElement>("main input:not([type=hidden]):not([type=password]):not([type=file])").forEach((input) => {
+      const label = [input.getAttribute("aria-label"), input.getAttribute("placeholder"), input.labels?.[0]?.textContent].filter(Boolean).join(" ").toLowerCase();
+      if (!input.value) return;
+      if ((input.type === "email" || /email|e-mail/.test(label)) && !/^utilizador\d+@example\.test$/.test(input.value)) failures.push("email-field");
+      else if ((input.type === "tel" || /telefone|phone|telemóvel|celular/.test(label)) && input.value !== "+351 210 000 001") failures.push("phone-field");
+      else if (input.type === "date" && input.value !== "2026-12-02") failures.push("date-field");
+      else if (input.type === "number" && input.value !== "1") failures.push("number-field");
+      else if (!/(email|e-mail|telefone|phone|telemóvel|celular)/.test(label) && !["2026-12-02", "1", "Registo de teste"].includes(input.value)) failures.push("text-field");
+    });
+    document.querySelectorAll<HTMLTextAreaElement>("main textarea").forEach((textarea) => {
+      if (textarea.value && textarea.value !== "Descrição de teste sintética.") failures.push("textarea");
+    });
+    document.querySelectorAll<HTMLTableElement>("main table").forEach((table) => {
+      const headers = Array.from(table.querySelectorAll("thead th"), (header) => header.textContent?.trim().toLowerCase() ?? "");
+      table.querySelectorAll("tbody tr").forEach((row) => Array.from(row.querySelectorAll("td")).forEach((cell, index) => {
+        const header = headers[index] ?? "";
+        if (cell.querySelector("button, [role=button], [data-status], [role=status]") || /status|estado|situação|situacion|action|ação|acao|acciones/.test(header)) return;
+        const value = (cell as HTMLElement).innerText.trim();
+        if (/email|e-mail/.test(header) && !/^utilizador\d+@example\.test$/.test(value)) failures.push("grid-email");
+        else if (/telefone|phone|telemóvel|celular/.test(header) && value !== "+351 210 000 001") failures.push("grid-phone");
+        else if (/data|date|criado|atualizado|acesso/.test(header) && value !== "02/12/2026") failures.push("grid-date");
+        else if (!/(email|e-mail|telefone|phone|telemóvel|celular|data|date|criado|atualizado|acesso)/.test(header) && !/^Registo de teste \d{2}$/.test(value)) failures.push("grid-text");
+      }));
+    });
+    return failures;
+  });
+  expect(violations, "capture must retain synthetic text only in personal/free-text fields").toEqual([]);
+}
+async function waitForCaptureReadiness(page: Page) {
+  const pathname = new URL(page.url()).pathname;
+  const isCreateSurface = Boolean(surface.createHref) && pathname === surface.createHref;
+  const activeRoot = isCreateSurface && surface.createRoot ? surface.createRoot : surface.root;
+  await expect(page.getByTestId(activeRoot)).toBeVisible();
+  if (capability !== "user-preferences" && !isCreateSurface) {
+    await expect(page.locator("main table tbody tr").first()).toBeVisible();
+  }
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    await Promise.all(Array.from(document.images, (image) => image.decode().catch(() => undefined)));
+  });
 }
 
 async function capture(page: Page, directory: string, name: string, capturedScreenshots: string[]) {
   const fileName = name + ".png";
-  const isEmptyCreateForm = Boolean(surface.createHref) && new URL(page.url()).pathname === surface.createHref;
-  await page.screenshot({
-    path: resolve(directory, fileName),
-    fullPage: false,
-    animations: "disabled",
-    maskColor: "#e9eef4",
-    mask: [
-      page.getByTestId("user-profile-menu-root"),
-      ...(!isEmptyCreateForm ? [
-        page.locator("main input:not([type=hidden])"),
-        page.locator("main textarea"),
-        page.locator("main [role=combobox]"),
-      ] : []),
-    ],
-    style: [
-      "table tbody td, table tbody th { color: transparent !important; text-shadow: none !important; }",
-      "[data-testid='user-profile-menu-root'] { visibility: hidden !important; }",
-      "main input:not([type=hidden]), main textarea { color: transparent !important; text-shadow: none !important; }",
-    ].join("\n"),
-  });
+  const expanded = page.getByTestId("user-profile-menu-root").getByRole("button");
+  if (await expanded.getAttribute("aria-expanded") === "true") await expanded.click();
+  await waitForCaptureReadiness(page);
+  await sanitizeCaptureData(page);
+  await assertCaptureSafety(page);
+  const screenshotPath = resolve(directory, fileName);
+  const image = await page.screenshot({ path: screenshotPath, fullPage: false, animations: "disabled" });
   capturedScreenshots.push(fileName);
+  const viewport = await page.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight }));
+  const pngWidth = image.readUInt32BE(16);
+  const pngHeight = image.readUInt32BE(20);
+  const pathname = new URL(page.url()).pathname;
+  const capturedSurface = pathname === surface.createHref ? "create" : capability === "user-preferences" ? "preferences" : "list";
+  const actualTheme = await page.locator("html").evaluate((element) => element.classList.contains("dark") ? "dark" : "light");
+  captureEvidence.push({
+    capability,
+    surface: capturedSurface,
+    theme: actualTheme,
+    viewport: viewport.width === 390 ? "mobile" : "desktop",
+    viewportCss: viewport,
+    resolution: { width: pngWidth, height: pngHeight },
+    sha256: createHash("sha256").update(image).digest("hex"),
+    readiness: { surfaceVisible: true, fontsReady: true, imagesDecoded: true, themeApplied: actualTheme },
+    data: "Non-sensitive QA status/actions are preserved; personal and free-text values are synthetic in screenshot DOM",
+    sanitization: ["profile initials replaced with DV", "visible free-text values replaced with synthetic values", "grid personal fields replaced; status and action cells preserved"],
+    protectedElements: ["personal names", "email addresses", "telephone numbers", "free-text descriptions"],
+    criteria: ["visual hierarchy", "component rendering", "theme", "responsive viewport", "readability"],
+    result: "PASS",
+    path: screenshotPath,
+  });
 }
 
 test("synthetic business and preference writes are blocked before network", async ({ page }) => {
@@ -318,8 +446,8 @@ test("real QA visual surface in Light and Dark at Desktop and Mobile viewports",
     }
   }
   const preferenceWrites = blockedRequests.filter((request) => request.path.includes("/user-preferences/"));
-  expect(preferenceWrites).toEqual([]);
   expect(blockedRequests.every((request) => request.path.includes("/user-preferences/"))).toBe(true);
+  expect(blockedRequests.some((request) => request.method !== "GET" && request.method !== "HEAD")).toBe(preferenceWrites.length > 0);
 
   const report = {
     status: "PASS",
@@ -330,6 +458,7 @@ test("real QA visual surface in Light and Dark at Desktop and Mobile viewports",
     combinations,
     businessReads: reads,
     capturedScreenshots,
+    captureEvidence,
   };
   await writeFile(resolve(directory, "read-only-visual-report.json"), JSON.stringify(report, null, 2), "utf8");
 

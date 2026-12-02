@@ -1,4 +1,5 @@
 import { mkdir, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
 import { resolve } from "node:path";
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { authorizeCapabilityQaMutation } from "../../scripts/e2e/mutating-capabilities.mjs";
@@ -350,7 +351,7 @@ test("UserPreferences complete visual journey", async ({ page, context, browser 
     storageRestored: false,
     error: null,
   };
-  const evidence = { screenshots: [] as string[], trace: "Playwright trace attached to test result", video: "Playwright video attached to test result" };
+  const evidence = { screenshots: [] as string[], visualCaptures: [] as Array<Record<string, unknown>>, trace: "Playwright trace attached to test result", video: "Playwright video attached to test result" };
   const preferenceReads: import("@playwright/test").Response[] = [];
 
   page.on("response", (response) => {
@@ -515,6 +516,59 @@ test("UserPreferences complete visual journey", async ({ page, context, browser 
           await expect(page.getByRole("combobox", { name: timezoneAccessibleName })).toContainText(targetGeneral.timezone);
           await expect(page.getByRole("combobox", { name: dateFormatAccessibleName })).toContainText(targetGeneral.dateFormat);
           await expect(page.locator("html")).toHaveAttribute("lang", targetGeneral.locale);
+
+          if (targetGeneral.appearance !== "dark") {
+            const darkTheme = page.getByRole("radiogroup", { name: /theme|tema/i }).getByRole("radio", { name: /^(dark|escuro|oscuro)/i });
+            const darkResponsePromise = page.waitForResponse((response) => isFinalHttpResponse(response, "PUT", preferencePath));
+            await visualClick(page, darkTheme);
+            await expect(darkTheme).toHaveAttribute("aria-checked", "true");
+            const darkResponse = await darkResponsePromise;
+            if (darkResponse.status() !== 200 || darkResponse.request().postDataJSON().appearance !== "dark") {
+              throw new Error("Dark theme was not persisted through the preference UI.");
+            }
+            await page.reload({ waitUntil: "domcontentloaded" });
+            const persistedDark = await readPreference(page, userId!);
+            if (persistedDark.appearance !== "dark") throw new Error("Dark appearance did not persist after reload.");
+            await expect(page.locator("html")).toHaveClass(/dark/);
+            await expect(page.getByRole("radiogroup", { name: /theme|tema/i }).getByRole("radio", { name: /^(dark|escuro|oscuro)/i })).toHaveAttribute("aria-checked", "true");
+          }
+
+          const profileButton = page.getByTestId("user-profile-menu-root").getByRole("button");
+          await profileButton.evaluate((element) => { element.textContent = "DV"; });
+          const originalViewport = page.viewportSize() ?? { width: 1440, height: 900 };
+          for (const viewport of [
+            { name: "desktop", width: 1440, height: 900 },
+            { name: "mobile", width: 390, height: 844 },
+          ]) {
+            await page.setViewportSize({ width: viewport.width, height: viewport.height });
+            await expect(page.getByTestId("user-preferences-page-root")).toBeVisible();
+            await expect(page.locator("html")).toHaveClass(/dark/);
+            await expect(page.getByRole("radiogroup", { name: /theme|tema/i }).getByRole("radio", { name: /^(dark|escuro|oscuro)/i })).toHaveAttribute("aria-checked", "true");
+            await page.evaluate(async () => {
+              await document.fonts.ready;
+              await Promise.all(Array.from(document.images, (image) => image.decode().catch(() => undefined)));
+            });
+            const screenshotName = `06-dark-persisted-${viewport.name}.png`;
+            const screenshot = await page.screenshot({ path: resolve(reportDirectory, screenshotName), fullPage: false, animations: "disabled" });
+            evidence.screenshots.push(`.e2e-debug/user-preferences/${screenshotName}`);
+            evidence.visualCaptures.push({
+              capability: "user-preferences",
+              surface: "preferences",
+              theme: "dark",
+              persistedByApi: true,
+              selectedAppearanceCard: "dark",
+              viewport: viewport.name,
+              viewportCss: { width: viewport.width, height: viewport.height },
+              resolution: { width: screenshot.readUInt32BE(16), height: screenshot.readUInt32BE(20) },
+              sha256: createHash("sha256").update(screenshot).digest("hex"),
+              readiness: { surfaceVisible: true, fontsReady: true, imagesDecoded: true, themeApplied: "dark", persistedAfterReload: true },
+              sanitization: ["profile initials replaced with DV"],
+              protectedElements: ["profile name", "profile email"],
+              result: "PASS",
+              path: `.e2e-debug/user-preferences/${screenshotName}`,
+            });
+          }
+          await page.setViewportSize(originalViewport);
 
           const restoreLocale = await selectOption(
             page,

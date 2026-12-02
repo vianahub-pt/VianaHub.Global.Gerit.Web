@@ -20,9 +20,12 @@ const DESIGN_SYSTEM_VISUAL_CAPABILITIES = new Set([
   "actions", "roles", "resources", "equipment-types", "teams", "user-preferences", "users",
 ]);
 const DESIGN_SYSTEM_VISUAL_WORKING_FILES = new Set([
+  "docs/design-system-visual-homologation-2026-12-02.md",
+  "docs/design-system.md",
   "shared/hub-grid/hub-grid.tsx",
   "scripts/e2e/preflight.mjs",
   "tests/e2e/design-system-read-only-visual-journey.spec.ts",
+  "tests/e2e/user-preferences-journey.spec.ts",
   "tests/e2e/preflight.test.mjs",
   "tests/shared/hub-grid-accessibility.test.mjs",
 ]);
@@ -108,6 +111,7 @@ const MUTATING_AUTHORIZATION_WORKING_FILES = new Set([
   "scripts/e2e/preflight.mjs",
   "scripts/e2e/run-capability.mjs",
   "tests/e2e/preflight.test.mjs",
+  "tests/e2e/design-system-read-only-visual-journey.spec.ts",
   "tests/e2e/teams-journey.spec.ts",
   "tests/e2e/user-preferences-journey.spec.ts",
   "tests/e2e/users-journey.spec.ts",

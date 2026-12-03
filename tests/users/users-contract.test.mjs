@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { formatLastAccess } from "../../domains/operations/users/users-format.ts";
 import {
   buildUsersQuery,
   isUserPhoneNumberLengthValid,
@@ -36,25 +37,25 @@ test("Active and Inactive send boolean IsActive values", () => {
 });
 
 test("create and update payloads match current API DTOs without tenant data", () => {
-  const create = toUserCreatePayload(" Ada Lovelace ", " ada@example.test ", "Aa1!secret", "Aa1!secret", "+351 910 000 000", "https://example.test/ada.png");
-  const update = toUserUpdatePayload(" Ada Byron ", " ada@example.test ", " +351 210 000 000 ", "https://example.test/ada-new.png");
+  const create = toUserCreatePayload(" Ada Lovelace ", " ada@example.test ", "Aa1!secret", "Aa1!secret", "+351 910 000 000", "https://example.test/ada.png", true);
+  const update = toUserUpdatePayload(" Ada Byron ", " ada@example.test ", " +351 210 000 000 ", "https://example.test/ada-new.png", false);
   assert.deepEqual(create, {
     name: "Ada Lovelace", email: "ada@example.test", password: "Aa1!secret", confirmPassword: "Aa1!secret",
-    phoneNumber: "+351 910 000 000", urlImage: "https://example.test/ada.png",
+    phoneNumber: "+351 910 000 000", urlImage: "https://example.test/ada.png", isActive: true,
   });
-  assert.deepEqual(Object.keys(create).sort(), ["confirmPassword", "email", "name", "password", "phoneNumber", "urlImage"]);
+  assert.deepEqual(Object.keys(create).sort(), ["confirmPassword", "email", "isActive", "name", "password", "phoneNumber", "urlImage"]);
   assert.deepEqual(update, {
     name: "Ada Byron", email: "ada@example.test", phoneNumber: "+351 210 000 000",
-    urlImage: "https://example.test/ada-new.png",
+    urlImage: "https://example.test/ada-new.png", isActive: false,
   });
-  assert.deepEqual(Object.keys(update).sort(), ["email", "name", "phoneNumber", "urlImage"]);
+  assert.deepEqual(Object.keys(update).sort(), ["email", "isActive", "name", "phoneNumber", "urlImage"]);
   assert.equal(Object.keys(update).some((key) => /^(password|passwordhash)$/i.test(key)), false);
-  assert.deepEqual(toUserCreatePayload("Ada", "ada@example.test", "Aa1!secret", "Aa1!secret", "", ""), {
+  assert.deepEqual(toUserCreatePayload("Ada", "ada@example.test", "Aa1!secret", "Aa1!secret", "", "", false), {
     name: "Ada", email: "ada@example.test", password: "Aa1!secret", confirmPassword: "Aa1!secret",
-    phoneNumber: null, urlImage: null,
+    phoneNumber: null, urlImage: null, isActive: false,
   });
-  assert.deepEqual(toUserUpdatePayload("Ada", "ada@example.test", "", ""), {
-    name: "Ada", email: "ada@example.test", phoneNumber: null, urlImage: null,
+  assert.deepEqual(toUserUpdatePayload("Ada", "ada@example.test", "", "", true), {
+    name: "Ada", email: "ada@example.test", phoneNumber: null, urlImage: null, isActive: true,
   });
   const password = toUserPasswordPayload("OldAa1!", "NewAa1!");
   assert.deepEqual(password, { currentPassword: "OldAa1!", newPassword: "NewAa1!" });
@@ -108,9 +109,9 @@ test("password and image validation match API constraints", () => {
 });
 
 test("image URL is preserved when unchanged, removal maps to null, and local URLs are rejected", () => {
-  assert.equal(toUserUpdatePayload("Ada", "ada@example.test", "+351 210 000 000", "https://example.test/existing.png").urlImage, "https://example.test/existing.png");
-  assert.equal(toUserUpdatePayload("Ada", "ada@example.test", "+351 210 000 000", "").urlImage, null);
-  assert.equal(toUserCreatePayload("Ada", "ada@example.test", "Aa1!secret", "Aa1!secret", "", "").urlImage, null);
+  assert.equal(toUserUpdatePayload("Ada", "ada@example.test", "+351 210 000 000", "https://example.test/existing.png", false).urlImage, "https://example.test/existing.png");
+  assert.equal(toUserUpdatePayload("Ada", "ada@example.test", "+351 210 000 000", "", false).urlImage, null);
+  assert.equal(toUserCreatePayload("Ada", "ada@example.test", "Aa1!secret", "Aa1!secret", "", "", false).urlImage, null);
   assert.equal(validateUserImageUrl("blob:https://example.test/id"), false);
   assert.equal(validateUserImageUrl("data:image/png;base64,abc"), false);
 });
@@ -120,4 +121,11 @@ test("phone number length follows separate create and update API limits", () => 
   assert.equal(isUserPhoneNumberLengthValid("1".repeat(21), true), false);
   assert.equal(isUserPhoneNumberLengthValid("1".repeat(50), false), true);
   assert.equal(isUserPhoneNumberLengthValid("1".repeat(51), false), false);
+});
+
+test("Last Access formatter uses the provided locale and timezone and handles absent or invalid values", () => {
+  assert.equal(formatLastAccess(null, "pt-PT", "Europe/Lisbon"), "—");
+  assert.equal(formatLastAccess("invalid", "pt-PT", "Europe/Lisbon"), "—");
+  assert.equal(formatLastAccess("2026-01-02T03:04:00Z", "en-US", "UTC"), "1/2/26, 3:04 AM");
+  assert.equal(formatLastAccess("2026-01-02T03:04:00Z", "en-GB", "Europe/Lisbon"), "02/01/2026, 03:04");
 });

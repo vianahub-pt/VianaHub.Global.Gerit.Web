@@ -564,6 +564,39 @@ test("mutating capability contracts authorize only explicit per-capability QA op
     readText: async (path) => String(path).endsWith("user-preferences-journey.spec.ts") ? specs["user-preferences"] : "fixture unavailable",
   });
   assert.equal(userPreferencesUnrelatedDirtyTree.checks.workingTreePreserved, false);
+  const usersImplementationFiles = [
+    "domains/operations/users/user-form-page.tsx",
+    "domains/operations/users/users-contract.ts",
+    "domains/operations/users/users-format.ts",
+    "domains/operations/users/users-page.tsx",
+    "scripts/e2e/preflight.mjs",
+    "tests/e2e/preflight.test.mjs",
+    "tests/e2e/users-journey.spec.ts",
+    "tests/e2e/users-self-password.spec.ts",
+    "tests/users/users-contract.test.mjs",
+  ];
+  const usersScopedDirtyTree = await evaluatePreflight({
+    ...valid,
+    capability: "users",
+    mode: "mutating",
+    mutatingApproved: true,
+    usersMutationApproved: true,
+    config: { ...config, E2E_USERS_QA_MUTATION_APPROVAL: "11111111-1111-4111-8111-111111111111" },
+    git: { ...git, dirty: true, changedFiles: usersImplementationFiles },
+    readText: async (path) => String(path).endsWith("users-e2e-authorization.ts") ? usersAuthorization : specs.users,
+  });
+  assert.equal(usersScopedDirtyTree.checks.workingTreePreserved, true);
+  const usersUnrelatedDirtyTree = await evaluatePreflight({
+    ...valid,
+    capability: "users",
+    mode: "mutating",
+    mutatingApproved: true,
+    usersMutationApproved: true,
+    config: { ...config, E2E_USERS_QA_MUTATION_APPROVAL: "11111111-1111-4111-8111-111111111111" },
+    git: { ...git, dirty: true, changedFiles: [...usersImplementationFiles, "package.json"] },
+    readText: async (path) => String(path).endsWith("users-e2e-authorization.ts") ? usersAuthorization : specs.users,
+  });
+  assert.equal(usersUnrelatedDirtyTree.checks.workingTreePreserved, false);
   const usersWithoutId = await evaluatePreflight({
     ...valid, capability: "users", mutatingApproved: true, usersMutationApproved: true, stage: "prepare",
     config: { ...config }, readText: async (path) => String(path).endsWith("users-e2e-authorization.ts") ? usersAuthorization : specs.users,

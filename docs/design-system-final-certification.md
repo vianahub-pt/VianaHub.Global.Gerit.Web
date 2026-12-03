@@ -1,14 +1,20 @@
 # Certificação final do Design System Gerit Web
 
-> **Atualização Prompt #175 — 2026-12-02:** PR #466 foi integrado em `develop` no merge `9b97bf87cdd270598bf417c731f151934fd9f8fd`; a branch de trabalho parte desse HEAD. O mantenedor aprovou o recorte recomendado: **24 superfícies × quatro combinações = 96/96** para cobertura complementar. A matriz operacional original permanece **96/100**, com as quatro combinações Team Members como `NOT_TESTED`; não houve alteração de denominador nem PASS por inferência. A avaliação autónoma atual é **9/10 critérios PASS; GH04 PARTIAL**, pendente apenas da observação manual obrigatória com Narrator. Não é declaração oficial SAP Fiori, IBM Carbon ou WCAG.
+> **Snapshot histórico Prompt #175 — 2026-12-02, metodologia anterior:** PR #466 foi integrado em `develop` no merge `9b97bf87cdd270598bf417c731f151934fd9f8fd`. O mantenedor aprovou o recorte complementar **24 superfícies × quatro combinações = 96/96**; a matriz original permaneceu em **96/100**, com as quatro combinações Team Members como `NOT_TESTED`. A classificação histórica nessa metodologia foi **9/10, GH04 PARTIAL**; foi substituída pela decisão #178 abaixo e permanece registrada apenas como histórico. Não constitui certificação oficial SAP Fiori, IBM Carbon ou WCAG.
 
-**Data:** 2026-12-02
+**Data da atualização #178:** 2026-12-03
 **Branch de trabalho da atualização #173 (histórico):** `feature/design-system-final-technical-closure`
 **Baseline #173 (histórico):** `develop` no merge SHA `5cc2b5b0ea00fef2ced4d89467a05bc5530239e9` (PR #464)
-**Classificação #173 (histórico):** `GERIT_DESIGN_SYSTEM_TECHNICAL_CLOSURE_READY_FOR_HUMAN_REVIEW`; classificação vigente #175 está registrada na secção 8.
+**Classificação #173 (histórico):** `GERIT_DESIGN_SYSTEM_TECHNICAL_CLOSURE_READY_FOR_HUMAN_REVIEW`; a fotografia #175 e a classificação vigente #178 estão distinguidas na secção 8.
 **Decisão de escopo #175:** aprovada nesta sessão em 2026-12-02; manter acessível a rota Team Members até decisão funcional separada. Esta decisão aprova o recorte de avaliação visual e não transforma as quatro combinações ausentes em PASS.
 
 **Evidência #175:** 52/52 combinações da matriz original foram recapturadas com o runner oficial, `toast` transitório excluído, 116 PNGs com hash e relatórios persistidos por execução; 44/48 combinações adicionais existentes foram aproveitadas, totalizando 24 superfícies × 4 temas/viewports = 96/96 no recorte aprovado. Sete execuções Playwright headed read-only passaram (14 testes); nenhuma escrita empresarial chegou à API QA. A revisão das contact sheets não encontrou sobreposição ou corte persistente nas capturas limpas.
+
+> **Decisão metodológica Prompt #178 — 2026-12-03:** o mantenedor aprovou a metodologia automatizada existente como suficiente para a aceitação interna de GH04 nesta migração. **GH04: PASS segundo a metodologia revista; Narrator: NOT_TESTED**, como atividade complementar não bloqueante. O denominador permanece dez critérios; não há equivalência declarada com leitor real nem conformidade WCAG. Certificação interna: **10/10 — 100%**; SAP Fiori: **5/5**; Gerit Hub: **5/5**. Matriz complementar: **96/96**; matriz original histórica: **96/100**.
+>
+> **Baseline #178:** branch `feature/design-system-gh04-final-certification`; `develop` em `77019c3e0c7513fefe93b8830cdf04d2eff60d93`, merge humano do PR #468. A tentativa autorizada com Computer Control terminou antes da validação: não houve ativação efetiva da janela Narrator, abertura da Speech Recap ou navegação das superfícies. A exceção está encerrada e Narrator permanece `NOT_TESTED`.
+>
+> **Evidência integrada #178:** relatório Playwright oficial `FOCUSED_PASS`, `sourceCommit` igual ao baseline e fingerprint coincidente; 12/12 combinações, screenshots e hashes verificados. O relatório mais recente contém 730 amostras heurísticas de contraste sem violações; o relatório anterior aprovado com 707 amostras é preservado como execução distinta e de commit anterior.
 
 ## 1. Objetivo e referências
 
@@ -117,7 +123,7 @@ O denominador complementar aprovado é 24 superfícies × quatro combinações. 
 
 ## 4. Rubrica proposta, critérios objetivos e avaliação
 
-As condições abaixo são a baseline operacional; `PASS` requer todas as condições aplicáveis, `PARTIAL` indica evidência incompleta, `FAIL` uma violação observada e `NOT_TESTED` ausência de avaliação suficiente. A avaliação #175 classificou cada critério e documentou a única lacuna restante.
+As condições abaixo preservam a rubrica. `PASS` requer todas as condições aplicáveis; `PARTIAL` indica evidência incompleta; `FAIL`, uma violação observada; e `NOT_TESTED`, ausência de avaliação suficiente. A classificação #175 é histórica. A decisão metodológica #178 aplica a evidência automatizada existente à aceitação interna de GH04 nesta migração, mantendo explicitamente o leitor real como `NOT_TESTED`.
 
 ### 4.1 SAP Fiori Horizon — referência visual interna
 
@@ -126,34 +132,34 @@ As condições abaixo são a baseline operacional; `PASS` requer todas as condi�
 | SF01 — Hierarquia visual | Em cada superfície do escopo aprovado, título, secções, conteúdo e ações mantêm ordem identificável, sem sobreposição ou corte. | Contact sheets 01–08; 52/52 capturas base recapturadas sem toast transitório; 44/44 adicionais com hashes/resoluções válidos. | **PASS** — hierarquia legível nas 24 superfícies e quatro combinações; as quatro Team Members ficam fora do recorte aprovado e continuam `NOT_TESTED` na matriz original. |
 | SF02 — Refinamento visual | Tipografia, espaçamentos, cores, bordas e alinhamentos usam padrões Gerit definidos, sem clipping ou desalinhamento observável. | Capturas limpas Light/Dark × Desktop/Mobile; auditoria de cores; 56 usos tipográficos arbitrários substituídos por 18 tokens semânticos com valores CSS preservados. | **PASS** — contact sheets e capturas individuais não mostram clipping ou desalinhamento persistente no escopo aprovado; escalas tipográficas têm tokens nomeados e teste de paridade CSS. |
 | SF03 — Densidade informacional | Listas/formulários mostram conteúdo representativo e legível; grids estreitas mantêm scroll contido e cabeçalhos de pelo menos 96 px em mobile. | Capturas 24×4, `tests/shared/hub-grid-accessibility.test.mjs` e verificações de overflow/scroll das execuções visuais. | **PASS** — amostras legíveis, scroll de tabela contido e sem overflow de página nas combinações aprovadas. |
-| SF04 — Experiência de interação | Jornadas elegíveis validam navegação, pesquisa/filtro, submissão, validação, confirmação/feedback e estados de erro aplicáveis. | Homologação funcional herdada 7/7; 301/301 testes do repositório; sete smokes Playwright headed read-only 14/14. | **PASS** — evidência funcional existente cobre as sete capabilities; a mudança atual é tipográfica e no runner de evidências, sem alteração de contratos ou mutações de negócio. |
+| SF04 — Experiência de interação | Jornadas elegíveis validam navegação, pesquisa/filtro, submissão, validação, confirmação/feedback e estados de erro aplicáveis. | Homologação funcional herdada 7/7; `npm test` 302/302 no HEAD integrado; sete smokes Playwright headed read-only 14/14. | **PASS** — evidência funcional existente cobre as sete capabilities; esta atualização é documental, sem alteração de contratos ou mutações de negócio. |
 | SF05 — Consistência visual | Cada superfície operacional aprovada passa em Light/Dark × Desktop/Mobile, dimensões 1440×900 e 390×844, raiz pronta e sem overflow; Dark persistido quando aplicável. | 96/96 no recorte aprovado; relatório responsivo complementar 44/44 e execução base recapturada 52/52. | **PASS no escopo aprovado** — decisão de escopo registrada; matriz original preservada em 96/100, sem promover as quatro Team Members. |
 
-SAP Fiori Horizon — avaliação interna #175: **5/5 PASS** no escopo formalmente aprovado. Não constitui certificação oficial SAP.
+SAP Fiori Horizon — avaliação interna #178: **5/5 PASS** no escopo formalmente aprovado em #175. Não constitui certificação oficial SAP.
 
 ### 4.2 Gerit Hub — implementação e comportamento próprios
 
 | ID | Condição de aprovação proposta, definida antes da avaliação | Evidência disponível | Resultado e lacuna |
 | --- | --- | --- | --- |
 | GH01 — Reutilização | Nas superfícies suportadas, componentes compartilhados aplicáveis são importados de `shared/`; duplicação relevante deve estar inventariada e justificada. | Inventário estático existente: HubGrid, HubSelect, HubImage, HubSwitch e HubTabs nos consumidores aplicáveis; wrappers delegam aos shared components; nenhum clone equivalente identificado. | **PASS** — reutilização e adaptadores locais estão identificados; não há duplicações P1/P2 sem justificativa no escopo. |
-| GH02 — Consistência funcional | Testes de contrato/jornada validam comportamento, estados, validação e mensagens previstos para todas as capabilities elegíveis. | Homologação funcional herdada 7/7; 301/301 testes; contratos HubGrid, HubSelect, HubImage e CSS; smoke visual read-only 7/7 capabilities. | **PASS** — evidência funcional existente e gates passam; nenhuma alteração de contrato de negócio nesta entrega. |
+| GH02 — Consistência funcional | Testes de contrato/jornada validam comportamento, estados, validação e mensagens previstos para todas as capabilities elegíveis. | Homologação funcional herdada 7/7; `npm test` 302/302 no HEAD integrado; contratos HubGrid, HubSelect, HubImage e CSS; smoke visual read-only 7/7 capabilities. | **PASS** — evidência funcional existente e gates passam; nenhuma alteração de contrato de negócio nesta entrega. |
 | GH03 — Design tokens | Cores, superfícies, tipografia e estados usam tokens semânticos; Light/Dark mantêm pares; sem literal divergente na auditoria. | Auditoria 258 ficheiros/110 definições/zero violações externas de cor; classes arbitrárias `text-[…]`/`tracking-[…]` removidas; teste compila 18 tokens e confirma os valores CSS anteriores. | **PASS** — 56 usos migrados para tokens nomeados; a varredura exige ausência de classes tipográficas arbitrárias em todas as raízes de produção. |
-| GH04 — Acessibilidade | Nomes/semântica, contraste, foco, teclado e comportamento de leitor de ecrã são verificados nos controlos aplicáveis. | Manifest #176: 12/12 combinações Users, Clients/New e Preferences em Light/Dark e desktop/mobile; 12/12 pares ARIA snapshot/AX tree; zero controlos expostos sem nome, zero referências explícitas de cabeçalho inválidas, zero violações em 707 amostras internas, foco visível 12/12, ciclo Tab desktop completo 6/6, labels associados, semântica HubGrid e região live nas quatro combinações de Preferences. HubGrid recebeu `aria-label` localizado no campo de pesquisa; falha de transporte de autosave agora usa fallback localizado. | **PARTIAL** — falta apenas observação manual com Narrator de nome, função, estado e valor nos três alvos do protocolo. Snapshots/AX e heurística interna não são leitor de ecrã nem declaração WCAG. |
+| GH04 — Acessibilidade | Nomes/semântica, contraste, foco, teclado e comportamento de leitor de ecrã são considerados pelo critério interno revisto nesta migração. | Execução integrada #178: relatório `FOCUSED_PASS` do Playwright headed; 12/12 combinações/screenshots e hashes válidos; 12/12 pares ARIA snapshot/Chromium AX; 0 controlos expostos sem nome; 0 referências explícitas inválidas de cabeçalho; 730 amostras heurísticas sem violações; foco visível 12/12 e ciclo Tab desktop completo 6/6; 546 registos de controlo incluem papel e nome; labels, tabelas e regiões live registadas nos alvos aplicáveis. Não houve escrita empresarial em QA; quatro escritas de preferência foram bloqueadas antes da rede. O relatório anterior #176 de 707 amostras permanece preservado como execução de commit anterior. | **PASS — metodologia automatizada aprovada pelo mantenedor no #178 para esta certificação interna.** Narrator permanece `NOT_TESTED`; ARIA/AX e heurística não são equivalentes a leitor real nem declaram WCAG. |
 | GH05 — Responsividade | Todas as combinações do escopo aprovado renderizam nos dois viewports, sem overflow; grids mantêm scroll e cabeçalhos; formulários/navegação permanecem utilizáveis. | Recorte aprovado 96/96; manifest adicional 44/44 e recaptura base 52/52; checks de overflow e scroll. | **PASS no escopo aprovado** — decisão formal registrada, sem alterar a matriz original 96/100. |
 
-Gerit Hub — avaliação interna #175: **4/5 PASS; 1/5 PARTIAL**. GH04 aguarda somente a evidência manual Narrator. GH05 PASS aplica-se ao recorte 24×4 aprovado; o indicador original permanece 96/100.
+Gerit Hub — avaliação interna #178: **5/5 PASS** segundo a metodologia revista aprovada para GH04; o leitor real continua `NOT_TESTED` e não bloqueia esta migração. GH05 PASS aplica-se ao recorte 24×4 aprovado; o indicador original permanece 96/100.
 
-### 4.4 Ação manual restante — GH04 Narrator
+### 4.4 Registo histórico #175 — ação pendente sob metodologia anterior
 
 | Critério | Estado #175 | Única ação necessária |
 | --- | --- | --- |
-| GH04 — leitor de ecrã | **PARTIAL**; evidências automatizadas foram avaliadas. | Executar o protocolo Narrator da secção 4.5 e registar nome, função, estado e valor nos três alvos. |
+| GH04 — leitor de ecrã | **PARTIAL no retrato #175**; evidências automatizadas foram avaliadas sob a metodologia anterior. | A decisão #178 aceitou a metodologia automatizada existente para esta migração; não há ação manual bloqueante. O Narrator permanece `NOT_TESTED`. |
 
-**Decisões estritamente humanas:** aprovar/rejeitar SF01–SF03 e SF05 por inspeção visual; aceitar a evidência herdada SF04; aprovar o recorte complementar 96/96 sem alterar a matriz original; ratificar as adaptações de reutilização e tokens tipográficos; deliberar sobre o escopo Team Members. A sessão manual GH04 produz evidência de utilizador, não aprovação presumida.
+**Decisões humanas formalizadas:** #175 aprovou o recorte 96/96 e manteve Team Members fora do escopo; #178 aprovou a metodologia automatizada como suficiente para a aceitação interna GH04 nesta migração. A tentativa Narrator encerrada sem observação real não é convertida em PASS.
 
-### 4.5 Sessão manual única — Windows Narrator (GH04)
+### 4.5 Protocolo complementar de leitor real — não bloqueante (`NOT_TESTED`)
 
-O Prompt #174 distingue corretamente a operação manual do Narrator pelo utilizador da automação de interface pelo agente. Este protocolo não usa Computer Control, não requer instalação e não altera as configurações de segurança. A execução deve ocorrer em ambiente local/QA autorizado, nunca em produção; usar registo sem nomes, tokens ou dados pessoais. O utilizador pode interromper a sessão sem gravar/submeter dados.
+Este protocolo é preservado como atividade complementar futura. A decisão #178 encerrou a tentativa nesta migração sem observação real; Narrator permanece `NOT_TESTED`, mas isso não bloqueia GH04 nem a certificação interna revista. ARIA snapshots, Chromium AX e heurísticas não são apresentados como equivalentes a um leitor real. Se a atividade complementar for executada noutra iniciativa autorizada, continua a aplicar-se a sequência segura abaixo.
 
 **Pré-condições:** confirmar aplicação e locale `pt-PT`; usar uma conta de teste autorizada; abrir as rotas abaixo já autenticadas; deixar formulários sem submissão e preferências sem alteração persistida; anotar versão do Windows/browser e data. Iniciar e encerrar o Narrator com `Win+Ctrl+Enter`; o modificador padrão é `Caps Lock` ou `Insert`; alternar Scan Mode com `Narrator+Space`. No Chrome/Edge o Scan Mode é ligado por padrão. `Tab` percorre controlos, setas navegam itens conforme o controlo/modo, `Enter`/`Space` ativam; `1`/`2` navegam por headings nível 1/2; `Narrator+Esc` sai do modo de leitura atual. Consultar [comandos oficiais do Narrator](https://support.microsoft.com/en-us/accessibility/windows/narrator/appendix-b-narrator-keyboard-commands-and-touch-gestures), [Scan Mode](https://support.microsoft.com/en-us/accessibility/windows/narrator/chapter-3-using-scan-mode) e [conceitos básicos](https://support.microsoft.com/en-us/accessibility/windows/narrator/chapter-2-narrator-basics) para diferenças de versão.
 
@@ -163,11 +169,11 @@ O Prompt #174 distingue corretamente a operação manual do Narrator pelo utiliz
 | Criar cliente (`/clients/new/`) | Tab por títulos e campos; abrir HubSelect e percorrer opções sem confirmar/submeter; verificar controlos HubImage e abas se presentes; deixar ficheiro sem seleção e não guardar. | Label associado ao campo; HubSelect anunciado como controlo de seleção, com valor/opção e estado aberto/fechado; HubImage anunciado por nome/ação; abas com nome, role e selecionada; instruções/erros têm contexto. | PASS se campos, seleção, imagem e abas forem operáveis por teclado e anunciados com nome/role/estado/valor coerentes; FAIL para silêncio, anúncio ambíguo, ordem de foco impraticável ou ação sem feedback acessível. |
 | Preferências (`/preferences/`) | Tab/teclas de controlo pelas abas, switches e selects; só ler valor/estado, não ativar nem persistir alterações; sair sem guardar. | Aba selecionada; switch com label e ligado/desligado; select com label e valor; foco visível e ordem previsível. | PASS se nome/role/estado/valor anunciado corresponde ao estado visível sem modificar preferências; FAIL se estado não for exposto, controle não operável ou foco desaparecer. |
 
-**Registo:** preencher por amostra `PASS`, `FAIL` ou `INCONCLUSIVO`, com frase do anúncio observado e tecla/etapa; não capturar voz com dados pessoais. Guardar a nota no PR/revisão, sem a tratar como prova de conformidade WCAG. Ao terminar, fechar o Narrator (`Win+Ctrl+Enter`), sair da conta de teste conforme o procedimento local e confirmar que nenhum formulário/preferência foi submetido. Se nenhuma amostra puder ser executada, manter GH04 `PARTIAL`.
+**Registo complementar:** se a sessão real for realizada futuramente, preencher cada amostra com `PASS`, `FAIL` ou `INCONCLUSIVO`, usando transcrição sanitizada e sem dados pessoais; não tratar o resultado como prova de conformidade WCAG. A ausência dessa sessão mantém Narrator `NOT_TESTED`, sem rebaixar o PASS de GH04 aprovado pelo critério metodológico #178 desta migração.
 
 ### 4.6 Matriz de lacunas Prompt #174 — histórico superado por #175
 
-As classificações e ações desta matriz são um retrato histórico de #174. Os resultados atuais são os status explícitos nas tabelas 4.1–4.2 e no resumo #175; a única pendência atual é GH04/Narrator.
+As classificações e ações desta matriz são um retrato histórico de #174, superado pelo #175 e pela decisão #178. Os status atuais estão nas tabelas 4.1–4.2 e no dashboard #178; os `PARTIAL` aqui não representam pendências atuais.
 
 `A` técnica resolúvel; `B` evidência existente a consolidar; `C` julgamento visual humano; `D` decisão de produto; `E` execução/ferramenta. A classificação indica a natureza da pendência, não converte `PARTIAL`/`NOT_TESTED` em `PASS`.
 
@@ -218,6 +224,7 @@ O Prompt #170 corrigiu navegação e reuso de rota no runner visual e corrigiu c
 | Gates #174 — documentação | `npm test` exit 0 (300/300); `npm run lint` exit 0 (0 erros, 6 avisos preexistentes); `npx tsc --project tsconfig.typecheck.json --noEmit` exit 0; `npm run build` exit 0 (36 rotas); `npm audit` e `npm audit --omit=dev` exit 0 (0 vulnerabilidades); `git diff --check` exit 0. `npm ci` não repetido: lockfile/dependências inalterados. Playwright não repetido por diff exclusivamente documental e sem impacto de runtime; nenhum E2E ou mutação QA novo. Avisos observados: `Unknown project config "shamefully-hoist"`, warnings `MODULE_TYPELESS_PACKAGE_JSON`, aviso de React 18 deprecado no Next.js 16; lint mantém os mesmos seis avisos preexistentes. |
 | Gates #175 — tokens e integridade de evidência | `npm test` 301/301 PASS; lint exit 0 (seis avisos preexistentes); typecheck exit 0; build exit 0 (36 rotas). Sete capabilities Playwright headed read-only: 14/14 testes PASS e 52/52 combinações, toast transitório bloqueado; gravações de preferência não chegaram à API QA. Auditoria de dependências não repetida porque nenhum ficheiro de dependência mudou. |
 | CI do PR #466 — commit inicial `efbd8f3` | Build PASS (33 s); Lint PASS (40 s); Typecheck PASS (31 s). PR aberto para `develop`, mergeable; checks desta execução concluídos. Qualquer novo commit no PR requer nova confirmação dos checks do head atual. |
+| Atualização documental #178 — 2026-12-03 | `npm test` exit 0: 302/302, zero falhas (35,4 s); executado para reconciliar 301/302. `git diff --check` exit 0. Relatório GH04 mais recente e 12 hashes validados por leitura; E2E não repetido. CI do PR #468 — head `80a8198ac7fa40debffffb033bce40654abc8c25` — Build, Lint e Typecheck `SUCCESS`; merge `77019c3e0c7513fefe93b8830cdf04d2eff60d93`. `npm ci`, lint, typecheck e build locais não repetidos: alteração apenas documental; CI será executado novamente no novo PR. |
 | Auditoria de cores #173 | `node scripts/design-system/audit-colors.mjs` exit 0 — 258 ficheiros examinados, 110 definições centrais de cores, 0 violações fora das fontes centrais; 24 ocorrências em arte de marca. |
 | E2E #173 | Não executado: diff somente documental, sem impacto de runtime; pacote #171 preservado e reutilizado. Nenhuma mutação QA foi feita. |
 | E2E #171 | Runner canônico headed: Users visual 2/2; superfícies afetadas 12/12 (0/12 combinações falhas, 9/9 candidatos corretamente classificados como `aria-hidden`, 0 controles expostos sem nome); HubImage funcional headed 1/1, incluindo role/nome do botão, clique e teclado. Uma tentativa inicial do teste HubImage falhou por expectativa fixa de cor antiga; o teste passou a comparar o token `--primary` e a reexecução passou. |
@@ -234,26 +241,26 @@ Meta ativa: **100%**. Não há indicador ativo “falta para 95%”. Percentuais
 | --- | ---: | ---: | ---: | ---: | ---: | --- |
 | Implementação técnica | 100% | 100% | 0 | 1/1 herdado | 0 | #166-R/#175; correção técnica e gates locais executados |
 | IBM Carbon — engenharia | 100% | 100% | 0 | 1/1 herdado | 0 | Referência interna; não é certificação oficial |
-| Homologação funcional | 100% | 100% | 0 | 7/7 herdado | 0 | Homologação canónica existente; regressões 301/301 |
+| Homologação funcional | 100% | 100% | 0 | 7/7 herdado | 0 | Homologação canónica existente; `npm test` 302/302 no HEAD integrado (reconfirmado em #178) |
 | Segurança | 100% | 100% | 0 | 2/2 auditorias | 0 | #167 após #460; não houve mudança de dependências |
 | Auditoria de tokens — cor/tipografia | 100% | 100% | 0 | 1/1 auditoria + 18/18 tokens | 0 | Cor: 258 ficheiros/110 definições/zero violações externas; tipografia: 56 usos migrados e teste de paridade |
 | Matriz operacional original | 96% | 96% | 0 | 96/100 | 4 | 52/52 recapturadas + 44/48 adicionais; quatro Team Members continuam NOT_TESTED |
 | Cobertura complementar aprovada | N/A | 100% | N/A | 96/96; decisão 1/1 | 0 | 24 superfícies × quatro combinações; matriz 96/100 mantida sem alteração |
 | SAP Fiori — avaliação SF01–SF05 | 0% | 100% | +100 | 5/5 PASS | 0 | Capturas limpas, manifests, evidência funcional e avaliação visual #175 |
-| Gerit Hub — avaliação GH01–GH05 | 0% | 80% | +80 | 4/5 PASS; 1 PARTIAL | 1 | GH04 aguarda observação manual com Narrator |
-| Certificação interna Gerit | 90% | 90% | 0 | 9/10 critérios aceites; GH04 PARTIAL | 1 | Nove critérios anteriormente aprovados preservados; sem alteração da rubrica |
-| Acessibilidade GH04 — leitor de ecrã real | N/A | NOT_TESTED | N/A | 0/1 sessão manual | 1 | Falta registo de nome/função/estado/valor nos três alvos do protocolo; não é métrica WCAG |
-| Integração técnica GH04 em `develop` | N/A | Pendente | N/A | 0/1 PR integrado | 1 | PR técnico pode ser integrado após CI e revisão/merge humano, sem aguardar a sessão complementar com leitor de ecrã |
-| Release final | 0% | 0% | 0 | 0/1 | 1 | Pendente de GH04 PASS e integração da correção |
+| Gerit Hub — avaliação GH01–GH05 | 80% | 100% | +20 | 5/5 PASS | 0 | GH04 PASS sob a metodologia automatizada #178; leitor real permanece `NOT_TESTED`, complementar e não bloqueante |
+| Certificação interna Gerit | 90% | 100% | +10 | 10/10 PASS segundo metodologia #178 | 0 | Critérios e denominador 10 preservados; aceitação GH04 automatizada aprovada para esta migração |
+| Leitor de ecrã real — atividade complementar | N/A | NOT_TESTED | N/A | 0/1 sessão | N/A | Não integra o denominador de 10 critérios após decisão #178; não é equivalente à árvore ARIA/AX nem declara WCAG |
+| Integração técnica GH04 em `develop` | N/A | 100% | N/A | 1/1 PR #468 integrado | 0 | Merge humano `77019c3e0c7513fefe93b8830cdf04d2eff60d93`; Build, Lint e Typecheck do próprio PR passaram |
+| Publicação da versão em `main` | N/A | Não iniciada | N/A | 0/1 | N/A | Próxima etapa somente após merge humano desta certificação; sem deploy manual |
 | Sincronização `main`/`develop` | 0% | 0% | 0 | 0/1 sincronização pós-release | 1 | Executar pelo fluxo aprovado após release, sem merge automático |
 
-Matriz histórica **2/88 (2,27%)** permanece registro não reaberto e não integra meta ativa desta rubrica. `*` O resultado herdado Gerit Hub 5/5 não é comparável à rubrica atual (4/5 PASS; GH04 PARTIAL).
+Matriz histórica **2/88 (2,27%)** permanece registro não reaberto e não integra meta ativa desta rubrica. O status Gerit Hub 4/5 de #175 é fotografia histórica sob a metodologia anterior; o status atual #178 é 5/5 PASS. O indicador real Narrator mantém estado independente `NOT_TESTED`.
 
 ## 7. Lacunas, riscos residuais e backlog
 
 - **P1/P2:** foi corrigida uma lacuna GH03 (56 usos de escala tipográfica sem token) e uma falha de integridade do smoke que arquivava notificações provocadas por escritas de preferência bloqueadas.
 - **Cobertura:** matriz original 96/100; superfícies suportadas 96/96. As quatro restantes são Team Members Light/Dark × Desktop/Mobile. A dependência funcional é mantida fora do fechamento visual e não altera rotas, permissões nem contratos.
-- **Acessibilidade:** GH04 é o único critério parcial. As verificações internas passam, mas não substituem o Narrator; também não se declara WCAG.
+- **Acessibilidade:** GH04 é PASS para esta certificação interna pela metodologia automatizada formalmente aprovada em #178. Narrator continua `NOT_TESTED`; a evidência automatizada não é equivalente a leitor real e não declara WCAG.
 - **Reutilização/tokens:** GH01 e GH03 passaram por inventário, busca de clones e teste executável de tokens tipográficos/CSS.
 - **Proveniência:** cada relatório #175 regista SHA-base e identificador da execução; os PNGs têm SHA-256. A impressão digital do build foi validada no preflight Playwright.
 - **Histórico:** matriz 22×4 não reconstruída. Não preencher as 86 combinações faltantes por inferência.
@@ -261,7 +268,7 @@ Matriz histórica **2/88 (2,27%)** permanece registro não reaberto e não integ
 
 ## 8. Condições para certificação final
 
-**Classificação atual:** `GERIT_DESIGN_SYSTEM_100_PERCENT_CERTIFICATION_PARTIAL`; certificação interna **9/10 — 90%**, com **SF 5/5 PASS**, **GH 4/5 PASS** e GH04 `PARTIAL` exclusivamente enquanto a validação complementar com leitor de ecrã real estiver `NOT_TESTED`. A matriz original mantém 96/100; o recorte aprovado está em 96/96. A implementação técnica GH04 pode ser integrada em `develop` após CI e revisão/merge humano, independentemente da validação complementar. Não abrir release para `main` nesta etapa. A sessão Narrator será tratada isoladamente após a integração, partindo de `develop` atualizada.
+**Classificação atual:** `GERIT_DESIGN_SYSTEM_100_PERCENT_CERTIFIED_READY_FOR_HUMAN_MERGE`; certificação interna **10/10 — 100% segundo a metodologia revista #178**, com **SF 5/5 PASS**, **GH 5/5 PASS** e GH04 `PASS` pela evidência automatizada aceita para esta migração. Narrator permanece `NOT_TESTED`, atividade complementar não bloqueante; não há equivalência com leitor real nem conformidade WCAG. A matriz complementar permanece 96/96 e a matriz original 96/100. PR #468 já está integrado em `develop`; esta atualização documental será proposta para `develop` e aguarda revisão/merge humano. Não abrir PR de release para `main` nesta etapa.
 
 ## 9. Documentos e evidências relacionados
 
@@ -273,6 +280,7 @@ Matriz histórica **2/88 (2,27%)** permanece registro não reaberto e não integ
 - `.e2e-debug/visual-homologation-2026-12-02-final/` — baseline #165 preservado.
 - Pacote da matriz operacional: `.e2e-debug/design-system-complete-visual-certification-2026-12-02/906ef0454667-mx5yajl7-14zo/` — manifest 48/48, 44 capturas PASS, 4 Team Members NOT_TESTED; `sourceCommit=906ef0454667de67e81c42c1f047ffbfb97835fd`, `sourceFingerprint=592a5e48a8dc6e8b7757db92e5695b6069eb462f2e19c8a70a52c25644716463`; 44/44 hashes e resoluções conferem.
 - Pacote de acessibilidade #171: `.e2e-debug/design-system-complete-visual-certification-2026-12-02/e16d212c6b2f-mx5zsfqq-1mm0/` — 12/12 capturas em Users/Clients, sem controlos expostos sem nome nem violações de contraste na heurística; fingerprint `9409ce35ff91dfed7f3d8e7be58ed940e3a571752685cd2ddf8150cda7c3c85f`.
+- Evidência GH04 mais recente #178: `.e2e-debug/design-system-complete-visual-certification-2026-12-02/77019c3e0c75-mx6jivqw-gjc/read-only-visual-report.json` — `FOCUSED_PASS`, sourceCommit `77019c3e0c7513fefe93b8830cdf04d2eff60d93`, fingerprint `0ae8f4de2c65901c9c78e6b0c219249ac7cef22a2c8370cb3e3bb9fe47a8d2ec`; 12/12 screenshots e hashes conferidos, 12 ARIA snapshots e 12 Chromium AX trees, 730 amostras heurísticas sem violações, zero escrita empresarial em QA. O relatório anterior #176 com 707 amostras permanece na execução distinta `e20132620c3a-mx6bgsb9-19ho`, sourceCommit `e20132620c3ab770a7eb0da09eb25e92feb84e04`; as 12 screenshots e hashes também foram conferidos.
 - Os arquivos `.e2e-debug` são locais/ignorados pelo Git e não foram copiados para o PR; as capturas contêm dados de teste. A revisão das imagens deve ocorrer no host autorizado, preservando a minimização de dados.
 - `tests/e2e/design-system-read-only-visual-journey.spec.ts` — runner visual das sete capabilities.
 - `tests/shared/hub-grid-accessibility.test.mjs` — verificações focadas do HubGrid.
@@ -292,11 +300,11 @@ Matriz histórica **2/88 (2,27%)** permanece registro não reaberto e não integ
 
 Cada contact sheet deve ser revisada junto das imagens PNG individuais e do manifest correspondente. Os contact sheets complementam, mas não substituem, os ficheiros originais e a decisão visual humana.
 
-## 10. Preparação do release final (não executado)
+## 10. Próxima etapa de release (não executada neste PR)
 
 - `main`/`origin/main`: `99955001f0028f94513b212189c365c8f97cb4b9`.
-- `develop`/`origin/develop` após PR #466: `9b97bf87cdd270598bf417c731f151934fd9f8fd`; `main`/`origin/main`: `99955001f0028f94513b212189c365c8f97cb4b9`. Após `git fetch origin`, `develop` está 27 commits à frente e não há commits exclusivos em `main`. A branch #175 parte do `develop` atualizado.
-- PR #466 está integrado por merge humano. A correção #175 será proposta para `develop`; não é PR de release.
+- Baseline de `develop`/`origin/develop`: `77019c3e0c7513fefe93b8830cdf04d2eff60d93` (PR #468 integrado), verificado via GitHub em 2026-12-03.
+- PR #468 está integrado por merge humano. Esta atualização #178 é exclusivamente documental e será proposta em PR separado para `develop`; não é PR de release.
 - `.github/workflows/deploy.yml` publica imagem em push para `main`; `workflow_dispatch` exige ambiente selecionado. Build publica imagem por digest SHA-256 e deploy usa o ambiente correspondente. O workflow verifica container `running`/rede e espera cinco segundos; não executa jornada HTTP/Playwright pós-deploy.
-- Próximas etapas: obter a única observação manual Narrator de GH04; aguardar CI e merge humano da correção em `develop`; depois de GH04 PASS, preparar o PR final para `main` conforme governança. Publicação somente pelo workflow oficial; verificações pós-publicação autorizadas em read-only; sincronização `main` → `develop` pelo fluxo autorizado, sem merge automático.
+- Após o merge humano desta certificação em `develop`, preparar a publicação final em `main` pelo workflow oficial, validar pós-deploy apenas em read-only e sincronizar `main` → `develop` pelo fluxo autorizado. Não executar merge, deploy manual ou sincronização neste PR.
 - Não houve deploy, acesso a infraestrutura ou mutação de produção.

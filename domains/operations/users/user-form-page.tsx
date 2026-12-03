@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { ArrowLeft, KeyRound, Loader2, Power, Trash2 } from "lucide-react";
+import { ArrowLeft, KeyRound, Loader2, Trash2 } from "lucide-react";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/platform/auth";
@@ -9,7 +9,9 @@ import { useTranslation } from "@/platform/i18n";
 import { useToast } from "@/shared/feedback";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 import { Input } from "@/shared/ui/input";
-import { HubImage } from "@/shared/ui";
+import { HubImage, HubSwitch } from "@/shared/ui";
+import { useIdentityPreferences } from "@/domains/identity/preferences";
+import { formatLastAccess } from "@/domains/operations/users/users-format";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -55,6 +57,8 @@ export function UserFormPage({ userId }: UserFormPageProps) {
   const validId = parsedId !== null && Number.isInteger(parsedId) && parsedId > 0;
   const { fetchWithAuth, isAuthenticated, isHydrating, hasPermission, roles, session } = useAuth();
   const { t } = useTranslation();
+  const preferences = useIdentityPreferences();
+  const { locale, timezone } = preferences.state;
   const { toast } = useToast();
   const router = useRouter();
   const normalizedRoles = roles.map((role) => role.trim().toLowerCase());
@@ -62,14 +66,14 @@ export function UserFormPage({ userId }: UserFormPageProps) {
   const canDeleteUsers = normalizedRoles.some((role) => ["admin", "backoffice"].includes(role));
   const canCreate = canManageUsers && hasPermission("Users", "Create");
   const canUpdate = canManageUsers && hasPermission("Users", "Update");
-  const canActivate = canManageUsers && hasPermission("Users", "Activate");
-  const canDeactivate = canManageUsers && hasPermission("Users", "Deactivate");
+
   const canDelete = canDeleteUsers && hasPermission("Users", "Delete");
   const [user, setUser] = useState<UserDetail | null>(null);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phoneNumber, setPhoneNumber] = useState("");
   const [urlImage, setUrlImage] = useState("");
+  const [formIsActive, setFormIsActive] = useState(true);
   const [pendingImageFile, setPendingImageFile] = useState<File | null>(null);
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -81,7 +85,6 @@ export function UserFormPage({ userId }: UserFormPageProps) {
   const [loading, setLoading] = useState(editing);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [statusSubmitting, setStatusSubmitting] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteSubmitting, setDeleteSubmitting] = useState(false);
   const requestSequence = useRef(0);
@@ -99,6 +102,7 @@ export function UserFormPage({ userId }: UserFormPageProps) {
     setEmail("");
     setPhoneNumber("");
     setUrlImage("");
+    setFormIsActive(true);
     setPendingImageFile(null);
     setLoading(true);
     setLoadError(null);
@@ -112,6 +116,7 @@ export function UserFormPage({ userId }: UserFormPageProps) {
       if (!detail || detail.id !== parsedId) throw new Error(t("users.errors.loadDetail"));
       setUser(detail);
       setName(detail.name);
+      setFormIsActive(detail.isActive);
       setEmail(detail.email ?? "");
       setPhoneNumber(detail.phoneNumber ?? "");
       setUrlImage(detail.urlImage ?? "");
@@ -132,7 +137,6 @@ export function UserFormPage({ userId }: UserFormPageProps) {
 
   const currentUser = editing && user?.id === parsedId ? user : null;
   const isOwnAccount = currentUser !== null && session?.userId === currentUser.id;
-  const statusAllowed = currentUser?.isActive ? canDeactivate : canActivate;
   const detailLoading = loading || (editing && (isHydrating || currentUser === null && loadError === null));
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -180,8 +184,8 @@ export function UserFormPage({ userId }: UserFormPageProps) {
           method: editing ? "PUT" : "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(editing
-            ? toUserUpdatePayload(normalizedName, normalizedEmail, phoneNumber, urlImage)
-            : toUserCreatePayload(normalizedName, normalizedEmail, password, confirmPassword, phoneNumber, urlImage)),
+            ? toUserUpdatePayload(normalizedName, normalizedEmail, phoneNumber, urlImage, formIsActive)
+            : toUserCreatePayload(normalizedName, normalizedEmail, password, confirmPassword, phoneNumber, urlImage, formIsActive)),
         },
       );
       if (!response) return;
@@ -206,23 +210,6 @@ export function UserFormPage({ userId }: UserFormPageProps) {
     }
   };
 
-  const toggleStatus = async () => {
-    if (!currentUser || !statusAllowed || statusSubmitting) return;
-    const operation = currentUser.isActive ? "deactivate" : "activate";
-    setStatusSubmitting(true);
-    try {
-      const response = await fetchWithAuth("/api/gerit/v1/users/" + currentUser.id + "/" + operation, { method: "PATCH" });
-      if (!response) return;
-      const payload = await response.json().catch(() => null) as unknown;
-      if (!response.ok) throw new Error(errorMessage(payload, t("users.errors.status")));
-      toast({ title: t("users.toasts.successTitle"), description: t(operation === "activate" ? "users.toasts.activated" : "users.toasts.deactivated") });
-      await loadUser();
-    } catch (error) {
-      toast({ title: t("users.toasts.errorTitle"), description: error instanceof Error ? error.message : t("users.errors.status"), variant: "destructive" });
-    } finally {
-      setStatusSubmitting(false);
-    }
-  };
 
   const deleteUser = async () => {
     if (!currentUser || !canDelete || deleteSubmitting) return;
@@ -281,7 +268,7 @@ export function UserFormPage({ userId }: UserFormPageProps) {
 
   const title = editing ? currentUser?.name ?? t("users.form.editTitle") : t("users.form.newTitle");
   return (
-    <div data-testid={editing ? "user-details-page-root" : "users-create-page-root"} className="flex min-h-0 flex-1 flex-col overflow-hidden">
+    <div data-testid={editing ? "user-details-page-root" : "users-create-page-root"} data-user-form-mode={editing ? "edit" : "create"} className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <div className="gerit-calendar-scrollbar flex min-h-0 flex-1 flex-col overflow-auto bg-background px-4 py-4 sm:px-6 dark:bg-background">
         <div className="mb-6 flex flex-col gap-4 rounded-sm border border-border/80 bg-card px-6 py-5 shadow-none dark:border-border dark:bg-card sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-4">
@@ -294,10 +281,9 @@ export function UserFormPage({ userId }: UserFormPageProps) {
               <p className="mt-1 text-sm uppercase tracking-gerit-overline text-muted-foreground dark:text-muted-foreground">{t("users.form.subtitle")}</p>
             </div>
           </div>
-          {currentUser && (statusAllowed || canDelete) ? (
+          {currentUser && canDelete ? (
             <div className="flex flex-wrap items-center gap-2 self-start sm:self-center">
-              {statusAllowed ? <button type="button" onClick={() => void toggleStatus()} disabled={statusSubmitting || deleteSubmitting || submitting} className="inline-flex items-center gap-2 rounded-sm border border-input bg-card px-4 py-2 text-sm font-semibold text-foreground transition-colors hover:border-ring hover:text-primary disabled:opacity-50">{statusSubmitting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Power className="h-4 w-4" aria-hidden="true" />}{t(currentUser.isActive ? "users.actions.deactivate" : "users.actions.activate")}</button> : null}
-              {canDelete ? <button type="button" onClick={() => setDeleteOpen(true)} disabled={statusSubmitting || deleteSubmitting || submitting} className="inline-flex items-center gap-2 rounded-sm border border-destructive/40 bg-card px-4 py-2 text-sm font-semibold text-destructive transition-colors hover:border-destructive disabled:opacity-50"><Trash2 className="h-4 w-4" aria-hidden="true" /><span>{t("users.actions.delete")}</span></button> : null}
+              <button type="button" onClick={() => setDeleteOpen(true)} disabled={deleteSubmitting || submitting} className="inline-flex items-center gap-2 rounded-sm border border-destructive/40 bg-card px-4 py-2 text-sm font-semibold text-destructive transition-colors hover:border-destructive disabled:opacity-50"><Trash2 className="h-4 w-4" aria-hidden="true" /><span>{t("users.actions.delete")}</span></button>
             </div>
           ) : null}
         </div>
@@ -307,24 +293,22 @@ export function UserFormPage({ userId }: UserFormPageProps) {
         {!detailLoading && (!editing || currentUser) ? (
           <form onSubmit={(event) => void handleSubmit(event)} className="space-y-6">
             <section data-testid="user-fields-section" className="rounded-sm border border-border/80 bg-surface p-6 shadow-none dark:border-border dark:bg-surface">
-              <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1.45fr)_minmax(18rem,0.85fr)]">
-                <div className="space-y-5">
-                  <label className="block"><span className="mb-2 block text-xs font-semibold text-muted-foreground">{t("users.form.name")}</span><Input id="user-name" required maxLength={150} autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} disabled={submitting || deleteSubmitting || (editing ? !canUpdate : !canCreate)} /></label>
-                  <label className="block"><span className="mb-2 block text-xs font-semibold text-muted-foreground">{t("users.form.email")}</span><Input id="user-email" type="email" required maxLength={256} autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} disabled={submitting || deleteSubmitting || (editing ? !canUpdate : !canCreate)} /></label>
-                  <label className="block"><span className="mb-2 block text-xs font-semibold text-muted-foreground">{t("users.form.phoneNumber")}</span><Input id="user-phone-number" type="tel" maxLength={editing ? USER_UPDATE_PHONE_MAX_LENGTH : USER_CREATE_PHONE_MAX_LENGTH} autoComplete="tel" value={phoneNumber} onChange={(event) => setPhoneNumber(event.target.value)} disabled={submitting || deleteSubmitting || (editing ? !canUpdate : !canCreate)} /></label>
-                  {!editing ? <>
-                    <label className="block"><span className="mb-2 block text-xs font-semibold text-muted-foreground">{t("users.form.password")}</span><Input id="user-password" type="password" required minLength={8} maxLength={100} autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} disabled={submitting || !canCreate} aria-describedby="user-password-help" /></label>
-                    <p id="user-password-help" className="-mt-3 text-xs text-muted-foreground">{t("users.form.passwordHelp")}</p>
-                    <label className="block"><span className="mb-2 block text-xs font-semibold text-muted-foreground">{t("users.form.confirmPassword")}</span><Input id="user-confirm-password" type="password" required minLength={8} maxLength={100} autoComplete="new-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} disabled={submitting || !canCreate} /></label>
-                  </> : null}
-                  {editing && isOwnAccount ? (
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_auto] sm:items-end">
-                      <label className="block"><span className="mb-2 block text-xs font-semibold text-muted-foreground">{t("users.form.password")}</span><Input id="user-password-masked" type="password" value="••••••••••" disabled aria-label={t("users.form.passwordMasked")} autoComplete="off" /></label>
-                      <button type="button" onClick={() => setPasswordDialogOpen(true)} className="inline-flex h-10 items-center justify-center gap-2 rounded-sm border border-input bg-card px-4 text-sm font-semibold text-foreground transition-colors hover:border-ring hover:text-primary"><KeyRound className="h-4 w-4" aria-hidden="true" />{t("users.actions.changePassword")}</button>
-                    </div>
-                  ) : null}
-                </div>
-                <HubImage urlImage={urlImage} onUrlImageChange={setUrlImage} pendingFile={pendingImageFile} onPendingFileChange={setPendingImageFile} disabled={submitting || deleteSubmitting || (editing ? !canUpdate : !canCreate)} />
+              <div className="grid grid-cols-1 gap-6 md:grid-cols-6 lg:grid-cols-12">
+                <label data-testid="user-name-field" className="block md:col-span-4 lg:col-span-7 lg:col-start-1 lg:row-start-1"><span className="mb-2 block text-xs font-semibold text-muted-foreground">{t("users.form.name")}</span><Input id="user-name" required maxLength={150} autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} disabled={submitting || deleteSubmitting || (editing ? !canUpdate : !canCreate)} /></label>
+                <div data-testid="user-status-field" className="md:col-span-2 lg:col-span-1 lg:col-start-8 lg:row-start-1"><HubSwitch id="user-is-active-switch" testId="user-is-active-switch" label={t("users.form.status")} checked={formIsActive} checkedLabel={t("users.status.active")} uncheckedLabel={t("users.status.inactive")} onCheckedChange={setFormIsActive} disabled={submitting || deleteSubmitting || (editing ? !canUpdate : !canCreate)} /></div>
+                <div data-testid="user-image-field" className="md:col-span-2 md:row-span-3 lg:col-span-4 lg:col-start-9 lg:row-start-1 lg:row-span-3"><HubImage urlImage={urlImage} onUrlImageChange={setUrlImage} pendingFile={pendingImageFile} onPendingFileChange={setPendingImageFile} disabled={submitting || deleteSubmitting || (editing ? !canUpdate : !canCreate)} /></div>
+                <label data-testid="user-email-field" className="block md:col-span-4 lg:col-span-8 lg:col-start-1 lg:row-start-2"><span className="mb-2 block text-xs font-semibold text-muted-foreground">{t("users.form.email")}</span><Input id="user-email" type="email" required maxLength={256} autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} disabled={submitting || deleteSubmitting || (editing ? !canUpdate : !canCreate)} /></label>
+                <label data-testid="user-phone-field" className="block md:col-span-4 lg:col-span-8 lg:col-start-1 lg:row-start-3"><span className="mb-2 block text-xs font-semibold text-muted-foreground">{t("users.form.phoneNumber")}</span><Input id="user-phone-number" type="tel" maxLength={editing ? USER_UPDATE_PHONE_MAX_LENGTH : USER_CREATE_PHONE_MAX_LENGTH} autoComplete="tel" value={phoneNumber} onChange={(event) => setPhoneNumber(event.target.value)} disabled={submitting || deleteSubmitting || (editing ? !canUpdate : !canCreate)} /></label>
+                {!editing ? <>
+                  <label data-testid="user-password-field" className="block md:col-span-3 lg:col-span-8 lg:col-start-1 lg:row-start-4"><span className="mb-2 block text-xs font-semibold text-muted-foreground">{t("users.form.password")}</span><Input id="user-password" type="password" required minLength={8} maxLength={100} autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} disabled={submitting || !canCreate} aria-describedby="user-password-help" /><p id="user-password-help" className="mt-2 text-xs text-muted-foreground">{t("users.form.passwordHelp")}</p></label>
+                  <label data-testid="user-confirm-password-field" className="block md:col-span-3 lg:col-span-4 lg:col-start-9 lg:row-start-4"><span className="mb-2 block text-xs font-semibold text-muted-foreground">{t("users.form.confirmPassword")}</span><Input id="user-confirm-password" type="password" required minLength={8} maxLength={100} autoComplete="new-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} disabled={submitting || !canCreate} /></label>
+                </> : <>
+                  <div data-testid="user-password-field" className="grid grid-cols-1 gap-2 md:col-span-4 md:grid-cols-6 lg:col-span-8 lg:col-start-1 lg:row-start-4">
+                    <label className="block md:col-span-4 lg:col-span-4"><span className="mb-2 block text-xs font-semibold text-muted-foreground">{t("users.form.password")}</span><Input id="user-password-masked" type="password" value="••••••••••" disabled aria-label={t("users.form.passwordMasked")} autoComplete="off" /></label>
+                    <button data-testid="user-change-password" type="button" onClick={() => { if (isOwnAccount && currentUser) setPasswordDialogOpen(true); }} disabled={!isOwnAccount || submitting || deleteSubmitting} className="inline-flex h-10 items-center justify-center gap-2 self-end rounded-sm border border-input bg-card px-3 text-sm font-semibold text-foreground transition-colors hover:border-ring hover:text-primary disabled:cursor-not-allowed disabled:opacity-50 md:col-span-2"><KeyRound className="h-4 w-4 shrink-0" aria-hidden="true" /><span>{t("users.actions.changePassword")}</span></button>
+                  </div>
+                  <label data-testid="user-last-access-field" className="block md:col-span-2 lg:col-span-4 lg:col-start-9 lg:row-start-4"><span className="mb-2 block text-xs font-semibold text-muted-foreground">{t("users.form.lastAccessAt")}</span><Input id="user-last-access-at" value={formatLastAccess(currentUser?.lastAccessAt ?? null, locale, timezone)} disabled readOnly aria-readonly="true" /></label>
+                </>}
               </div>
             </section>
             <div className="flex justify-start gap-3">

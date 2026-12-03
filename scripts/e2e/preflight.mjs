@@ -186,6 +186,19 @@ const MUTATING_AUTHORIZATION_WORKING_FILES = new Set([
   "tests/users/users-e2e-authorization.test.mjs",
   "tests/users/users-e2e-authorization.ts",
 ]);
+const USERS_MUTATING_WORKING_FILES = new Set([
+  "domains/operations/users/user-form-page.tsx",
+  "domains/operations/users/users-contract.ts",
+  "domains/operations/users/users-format.ts",
+  "domains/operations/users/users-page.tsx",
+  "scripts/e2e/preflight.mjs",
+  "tests/e2e/preflight.test.mjs",
+  "tests/e2e/users-journey.spec.ts",
+  "tests/e2e/users-self-password.spec.ts",
+  "tests/users/users-contract.test.mjs",
+  "tests/users/users-e2e-authorization.test.mjs",
+  "tests/users/users-e2e-authorization.ts",
+]);
 
 const RESOURCES_WORKING_FILES = new Set([
   "app/(workspace)/resources/[resourceId]/page.tsx",
@@ -420,7 +433,7 @@ export async function evaluatePreflight({
   const scopedResourcesMutationChanges = capability === "resources" && mode === "mutating" && normalizedChangedFiles.length > 0 &&
     normalizedChangedFiles.every((file) => RESOURCES_WORKING_FILES.has(file));
   const scopedAuthorizationMutationChanges = ["teams", "user-preferences", "users"].includes(capability) && mode === "mutating" && normalizedChangedFiles.length > 0 &&
-    normalizedChangedFiles.every((file) => MUTATING_AUTHORIZATION_WORKING_FILES.has(file));
+    normalizedChangedFiles.every((file) => (capability === "users" ? USERS_MUTATING_WORKING_FILES : MUTATING_AUTHORIZATION_WORKING_FILES).has(file));
   checks.workingTreePreserved = !git.dirty || scopedClientVisualChanges || scopedTeamsVisualChanges || scopedDesignSystemVisualChanges || scopedActionsMutationChanges || scopedResourcesMutationChanges || scopedAuthorizationMutationChanges;
   const equipmentTypesManifestPath = resolve(repoRoot, ".e2e-debug/equipment-types-journey/cleanup-manifest.json");
   if (capability === "equipment-types" && mode === "mutating" && fileExists(equipmentTypesManifestPath)) {

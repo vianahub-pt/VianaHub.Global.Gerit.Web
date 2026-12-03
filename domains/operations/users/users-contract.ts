@@ -116,6 +116,7 @@ export function toUserCreatePayload(
   confirmPassword: string,
   phoneNumber: string,
   urlImage: string,
+  isActive: boolean,
 ) {
   return {
     name: name.trim(),
@@ -124,6 +125,7 @@ export function toUserCreatePayload(
     confirmPassword,
     phoneNumber: phoneNumber.trim() || null,
     urlImage: urlImage.trim() || null,
+    isActive,
   };
 }
 
@@ -132,12 +134,14 @@ export function toUserUpdatePayload(
   email: string,
   phoneNumber: string,
   urlImage: string,
+  isActive: boolean,
 ) {
   return {
     name: name.trim(),
     email: email.trim(),
     phoneNumber: phoneNumber.trim() || null,
     urlImage: urlImage.trim() || null,
+    isActive,
   };
 }
 

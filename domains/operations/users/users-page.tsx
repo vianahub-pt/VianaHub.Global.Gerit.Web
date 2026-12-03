@@ -9,6 +9,7 @@ import { useTranslation } from "@/platform/i18n";
 import { useToast } from "@/shared/feedback";
 import { HubGrid, type HubGridColumn, type RowDensity } from "@/shared/hub-grid";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
+import { formatLastAccess } from "@/domains/operations/users/users-format";
 import { useIdentityPreferences } from "@/domains/identity/preferences";
 import {
   buildUsersQuery,
@@ -34,20 +35,6 @@ function errorMessage(payload: unknown, fallback: string) {
   return fallback;
 }
 
-function formatLastAccess(value: string | null, locale: string, timezone: string) {
-  if (!value) return "—";
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) return "—";
-  try {
-    return new Intl.DateTimeFormat(locale, {
-      dateStyle: "short",
-      timeStyle: "short",
-      timeZone: timezone || "UTC",
-    }).format(parsed);
-  } catch {
-    return "—";
-  }
-}
 
 export function UsersPage() {
   const { fetchWithAuth, hasPermission, isAuthenticated, isHydrating, roles } = useAuth();

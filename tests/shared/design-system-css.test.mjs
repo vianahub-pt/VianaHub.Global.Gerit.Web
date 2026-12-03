@@ -60,10 +60,11 @@ test("Tailwind scans components and compiles semantic tokens with valid alpha va
   assert.ok(tailwindConfig.content.some((entry) => entry.includes("./app/")));
 
   const classes = [
-    "bg-primary", "bg-primary/18", "bg-primary/14", "text-primary-foreground", "bg-foreground/10",
+    "bg-primary", "bg-primary/18", "bg-primary/14", "text-primary-foreground", "bg-brand", "bg-brand/20", "text-brand-foreground", "bg-action", "text-action-foreground", "bg-foreground/10",
     "border-border/40", "border-destructive/40",
     "bg-success", "bg-success/40", "bg-destructive/25", "bg-surface", "bg-surface/75",
     "ring-ring/55", "ring-destructive/55", "bg-scrim/50", "bg-background/72", "bg-background/88",
+    "bg-sidebar-submenu", "text-sidebar-muted-foreground", "ring-sidebar-ring",
   ];
   const css = await generateUtilities(classes);
 
@@ -72,6 +73,11 @@ test("Tailwind scans components and compiles semantic tokens with valid alpha va
   assert.equal(declarationsFor(css, "bg-primary/18")["background-color"], "hsl(var(--primary) / 0.18)");
   assert.equal(declarationsFor(css, "bg-primary/14")["background-color"], "hsl(var(--primary) / 0.14)");
   assert.equal(declarationsFor(css, "text-primary-foreground")["color"], "hsl(var(--primary-foreground) / var(--tw-text-opacity, 1))");
+  assert.equal(declarationsFor(css, "bg-brand")["background-color"], "hsl(var(--brand) / var(--tw-bg-opacity, 1))");
+  assert.equal(declarationsFor(css, "bg-brand/20")["background-color"], "hsl(var(--brand) / 0.2)");
+  assert.equal(declarationsFor(css, "text-brand-foreground")["color"], "hsl(var(--brand-foreground) / var(--tw-text-opacity, 1))");
+  assert.equal(declarationsFor(css, "bg-action")["background-color"], "hsl(var(--action) / var(--tw-bg-opacity, 1))");
+  assert.equal(declarationsFor(css, "text-action-foreground")["color"], "hsl(var(--action-foreground) / var(--tw-text-opacity, 1))");
   assert.equal(declarationsFor(css, "bg-foreground/10")["background-color"], "hsl(var(--foreground) / 0.1)");
   assert.equal(declarationsFor(css, "border-border/40")["border-color"], "hsl(var(--border) / 0.4)");
   assert.equal(declarationsFor(css, "border-destructive/40")["border-color"], "hsl(var(--destructive) / 0.4)");
@@ -85,9 +91,26 @@ test("Tailwind scans components and compiles semantic tokens with valid alpha va
   assert.equal(declarationsFor(css, "bg-scrim/50")["background-color"], "hsl(var(--scrim) / 0.5)");
   assert.equal(declarationsFor(css, "bg-background/72")["background-color"], "hsl(var(--background) / 0.72)");
   assert.equal(declarationsFor(css, "bg-background/88")["background-color"], "hsl(var(--background) / 0.88)");
+  assert.equal(declarationsFor(css, "bg-sidebar-submenu")["background-color"], "hsl(var(--sidebar-submenu) / var(--tw-bg-opacity, 1))");
+  assert.equal(declarationsFor(css, "text-sidebar-muted-foreground")["color"], "hsl(var(--sidebar-muted-foreground) / var(--tw-text-opacity, 1))");
 
   const sheetCss = await generateUtilities(["bg-primary"]);
   assert.equal(declarationsFor(sheetCss, "bg-scrim/80")["background-color"], "hsl(var(--scrim) / 0.8)");
+});
+
+test("the shared default button uses the action tokens without changing primary text semantics", () => {
+  const button = fs.readFileSync(path.join(root, "shared/ui/button.tsx"), "utf8");
+  const alertDialog = fs.readFileSync(path.join(root, "shared/ui/alert-dialog.tsx"), "utf8");
+  assert.match(button, /default:\s*"bg-action text-action-foreground hover:bg-action-hover"/);
+  assert.match(alertDialog, /bg-action[\s\S]*text-action-foreground[\s\S]*hover:bg-action-hover/);
+  assert.doesNotMatch(button, /default:\s*"bg-primary text-primary-foreground/);
+  assert.match(globalsCss, /button\.bg-primary[\s\S]*?background-color:\s*hsl\(var\(--action\)\)/);
+});
+
+test("toast close icons use an opaque semantic foreground for contrast", () => {
+  const toast = fs.readFileSync(path.join(root, "shared/ui/toast.tsx"), "utf8");
+  assert.match(toast, /absolute right-2 top-2 rounded-md p-1 text-muted-foreground opacity-0/);
+  assert.doesNotMatch(toast, /text-foreground\/50/);
 });
 
 test("semantic Gerit typography utilities preserve the existing rendered scale", async () => {
@@ -177,4 +200,38 @@ test("UI helper directories are included in the audited source roots", () => {
   assert.match(auditor, /"lib"/);
   assert.ok(fs.existsSync(path.join(root, "hooks/use-mobile.tsx")));
   assert.ok(fs.existsSync(path.join(root, "lib/utils.ts")));
+});
+
+test("content panels use borders without decorative shadows", () => {
+  const panelFiles = [
+    "shared/hub-grid/hub-grid.tsx",
+    "shared/layout/module-placeholder.tsx",
+    "domains/operations/actions/actions-page.tsx",
+    "domains/operations/actions/action-form-page.tsx",
+    "domains/operations/clients/clients-page.tsx",
+    "domains/operations/clients/clients-v1.tsx",
+    "domains/operations/clients/clients-details.tsx",
+    "domains/operations/clients/clients-v1-addresses.tsx",
+    "domains/operations/clients/clients-v1-contacts.tsx",
+    "domains/operations/clients/clients-create.tsx",
+    "domains/operations/equipment-types/equipment-types-page.tsx",
+    "domains/operations/equipment-types/equipment-type-form-page.tsx",
+    "domains/operations/equipments/equipments-page.tsx",
+    "domains/operations/resources/resources-page.tsx",
+    "domains/operations/resources/resource-form-page.tsx",
+    "domains/operations/roles/roles-page.tsx",
+    "domains/operations/roles/role-form-page.tsx",
+    "domains/operations/teams/teams-page.tsx",
+    "domains/operations/teams/team-form-page.tsx",
+    "domains/operations/users/users-page.tsx",
+    "domains/operations/users/user-form-page.tsx",
+    "domains/operations/vehicles/vehicles-page.tsx",
+    "domains/identity/preferences/user-preferences-page.tsx",
+    "domains/workspace/dashboard/dashboard-insights.tsx",
+  ];
+  for (const relativePath of panelFiles) {
+    const source = fs.readFileSync(path.join(root, relativePath), "utf8");
+    assert.doesNotMatch(source, /(?:dark:)?shadow-(?:inner|sm|md|lg|xl|2xl|\[[^\]]+\])/,
+      `${relativePath} should keep content panels visually flat`);
+  }
 });

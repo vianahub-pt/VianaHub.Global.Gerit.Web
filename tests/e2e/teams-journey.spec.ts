@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { authenticateFromLogin } from "./helpers/auth";
 import { discoverCsvTeamIds, reconcileTeamsRun } from "./helpers/teams-cleanup";
 import { selectHubGridPageSize } from "./helpers/hub-grid-page-size";
+import { installVisualPointer } from "./helpers/visual-pointer";
 import { authorizeCapabilityQaMutation } from "../../scripts/e2e/mutating-capabilities.mjs";
 
 const nameLabel = /^(name|nome|nombre)$/i;
@@ -21,39 +22,6 @@ async function waitForToastToClear(page: Page) {
     else await expect(toast).toBeHidden();
   }
   await expect(openToasts).toHaveCount(0, { timeout: 2_000 });
-}
-
-async function installVisualPointer(page: Page) {
-  await page.addInitScript((visual) => {
-    if (!visual) return;
-    const install = () => {
-      if (document.getElementById("gerit-e2e-pointer-style")) return;
-      const style = document.createElement("style");
-      style.id = "gerit-e2e-pointer-style";
-      style.textContent = "#gerit-e2e-pointer{position:fixed;z-index:2147483647;left:0;top:0;width:20px;height:20px;border:2px solid #ff3b30;border-radius:50%;pointer-events:none;transform:translate(-50%,-50%);opacity:0;transition:left .12s ease-out,top .12s ease-out,opacity .08s ease;box-shadow:0 0 0 4px rgba(255,59,48,.22)}#gerit-e2e-pointer.visible{opacity:.9}#gerit-e2e-pointer.clicked{animation:gerit-e2e-click .45s ease-out}@keyframes gerit-e2e-click{0%{box-shadow:0 0 0 3px rgba(255,59,48,.45);transform:translate(-50%,-50%) scale(.8)}100%{box-shadow:0 0 0 15px rgba(255,59,48,0);transform:translate(-50%,-50%) scale(1.2)}}";
-      document.head.appendChild(style);
-      const pointer = document.createElement("div");
-      pointer.id = "gerit-e2e-pointer";
-      document.body.appendChild(pointer);
-      const movePointer = (x: number, y: number) => {
-        pointer.style.left = `${x}px`;
-        pointer.style.top = `${y}px`;
-        pointer.classList.add("visible");
-      };
-      document.addEventListener("pointermove", (event) => movePointer(event.clientX, event.clientY), true);
-      document.addEventListener("focusin", (event) => {
-        const bounds = (event.target as HTMLElement).getBoundingClientRect();
-        movePointer(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2);
-      }, true);
-      document.addEventListener("pointerdown", () => {
-        pointer.classList.remove("clicked");
-        void pointer.offsetWidth;
-        pointer.classList.add("clicked");
-      }, true);
-    };
-    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", install, { once: true });
-    else install();
-  }, process.env.E2E_VISUAL === "true");
 }
 
 async function api(page: Page, method: string, path: string, body?: unknown) {

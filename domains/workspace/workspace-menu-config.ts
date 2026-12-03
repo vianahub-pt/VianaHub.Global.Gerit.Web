@@ -100,12 +100,6 @@ export function useWorkspaceMenuConfig(): HubMenuSection[] {
             icon: Building2,
           },
           {
-            key: "teamMembers",
-            label: t("workspace.sidebar.teamMembers"),
-            href: "/teamMembers",
-            icon: UserRound,
-          },
-          {
             key: "functions",
             label: t("workspace.sidebar.functions"),
             href: "/functions",

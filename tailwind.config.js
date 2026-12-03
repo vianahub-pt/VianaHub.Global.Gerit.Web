@@ -39,6 +39,15 @@ module.exports = {
 					foreground: hslToken("primary-foreground")
 				},
 				'primary-hover': hslToken("primary-hover"),
+				brand: {
+					DEFAULT: hslToken("brand"),
+					foreground: hslToken("brand-foreground")
+				},
+				action: {
+					DEFAULT: hslToken("action"),
+					foreground: hslToken("action-foreground")
+				},
+				'action-hover': hslToken("action-hover"),
 				secondary: {
 					DEFAULT: hslToken("secondary"),
 					foreground: hslToken("secondary-foreground")
@@ -80,6 +89,8 @@ module.exports = {
 				sidebar: {
 					DEFAULT: hslToken("sidebar-background"),
 					foreground: hslToken("sidebar-foreground"),
+					'muted-foreground': hslToken("sidebar-muted-foreground"),
+					submenu: hslToken("sidebar-submenu"),
 					primary: hslToken("sidebar-primary"),
 					'primary-foreground': hslToken("sidebar-primary-foreground"),
 					accent: hslToken("sidebar-accent"),

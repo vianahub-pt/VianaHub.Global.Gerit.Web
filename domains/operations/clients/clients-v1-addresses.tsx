@@ -265,7 +265,7 @@ export function ClientAddressesPanel({ clientId, active = true }: { clientId: nu
 
   return <section data-testid="client-addresses-panel" className="space-y-4">
     {pageError ? <p role="alert" data-testid="client-address-error" className="rounded-sm border border-destructive/40 bg-card p-4 text-sm text-destructive">{pageError}<button type="button" onClick={() => void loadPage()} className="ml-3 underline">{t("clients.contacts.actions.retry")}</button></p> : null}
-    {canRead || canCreate || canUpdate ? <section data-testid="client-address-form-panel" className="rounded-sm border border-border/80 bg-surface p-5 shadow-lg">
+    {canRead || canCreate || canUpdate ? <section data-testid="client-address-form-panel" className="rounded-sm border border-border/80 bg-surface p-5 shadow-none">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-semibold">{t(mode === "edit" ? "clients.actions.edit" : "clients.addresses.form.title")}</h2><div className="flex flex-wrap items-center justify-end gap-2">{bulkUploadControl}{canCreate ? <button type="button" data-testid="client-address-new" onClick={beginCreate} disabled={submitting || detailLoading} className="rounded-sm border border-primary/50 px-3 py-2 text-sm font-medium text-primary disabled:opacity-50">{t("clients.actions.add")}</button> : null}</div>{detailLoading ? <p role="status" className="w-full text-sm text-muted-foreground">{t("clients.addresses.loadingDetail")}</p> : null}</div>
       {typesLoading ? <p role="status" className="mb-3 text-sm text-muted-foreground">{t("clients.addresses.loadingTypes")}</p> : null}
       <form onSubmit={(event) => void submitForm(event)} className="space-y-4" data-testid="client-address-form">

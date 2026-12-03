@@ -25,6 +25,7 @@ const config = {
 };
 const clientsCleanupSpec = await readFile("tests/e2e/clients-journey.spec.ts", "utf8");
 const designSystemReadOnlyVisualSpec = await readFile("tests/e2e/design-system-read-only-visual-journey.spec.ts", "utf8");
+const usersHeaderReadOnlyVisualSpec = await readFile("tests/e2e/users-form-header-journey.spec.ts", "utf8");
 const workspaceMenuConfig = await readFile("domains/workspace/workspace-menu-config.ts", "utf8");
 const workspaceShell = await readFile("shared/layout/workspace-shell.tsx", "utf8");
 const valid = {
@@ -104,9 +105,11 @@ test("preflight accepts only scoped dirty Client files for local mocked visual v
   assert.equal(result.authorization, "READ_ONLY_AUTHORIZED");
 });
 
-test("read-only visual preflight selects the guarded real-QA journey for the seven design-system capabilities", async () => {
+test("read-only visual preflight selects guarded journeys for design-system capabilities and Users", async () => {
   const capabilities = ["actions", "roles", "resources", "equipment-types", "teams", "user-preferences", "users", "design-system-completion"];
   for (const capability of capabilities) {
+    const isUsers = capability === "users";
+    const selectedSpec = isUsers ? "users-form-header-journey.spec.ts" : "design-system-read-only-visual-journey.spec.ts";
     const result = await evaluatePreflight({
       ...valid,
       capability,
@@ -114,9 +117,9 @@ test("read-only visual preflight selects the guarded real-QA journey for the sev
       readOnlyVisual: true,
       mutatingApproved: false,
       stage: "prepare",
-      git: withBranch("feature/design-system-seven-visual-readonly"),
-      fileExists: (candidate) => String(candidate).endsWith("design-system-read-only-visual-journey.spec.ts"),
-      readText: async () => designSystemReadOnlyVisualSpec,
+      git: withBranch(isUsers ? "fix/users-form-header-standardization" : "feature/design-system-seven-visual-readonly"),
+      fileExists: (candidate) => String(candidate).endsWith(selectedSpec),
+      readText: async () => isUsers ? usersHeaderReadOnlyVisualSpec : designSystemReadOnlyVisualSpec,
     });
     assert.equal(result.status, "PRECHECK_CONFIG_PASS", capability);
     assert.equal(result.authorization, "READ_ONLY_AUTHORIZED", capability);
@@ -291,6 +294,42 @@ test("read-only visual preflight selects the guarded real-QA journey for the sev
   });
   assert.equal(unsupported.status, "PREFLIGHT_BLOCKED");
   assert.equal(unsupported.checks.readOnlyMutationGuard, false);
+});
+
+test("Users header read-only visual preflight accepts only its scoped form and guard spec", async () => {
+  const result = await evaluatePreflight({
+    ...valid,
+    capability: "users",
+    mode: "read-only",
+    readOnlyVisual: true,
+    mutatingApproved: false,
+    stage: "prepare",
+    git: {
+      ...withBranch("fix/users-form-header-standardization"),
+      dirty: true,
+      changedFiles: ["domains/operations/users/user-form-page.tsx", "tests/e2e/users-form-header-journey.spec.ts"],
+    },
+    fileExists: (candidate) => String(candidate).endsWith("users-form-header-journey.spec.ts"),
+    readText: async () => usersHeaderReadOnlyVisualSpec,
+  });
+  assert.equal(result.status, "PRECHECK_CONFIG_PASS");
+  assert.equal(result.authorization, "READ_ONLY_AUTHORIZED");
+  assert.equal(result.checks.readOnlyMutationGuard, true);
+  assert.equal(result.checks.workingTreePreserved, true);
+
+  const weakenedGuard = await evaluatePreflight({
+    ...valid,
+    capability: "users",
+    mode: "read-only",
+    readOnlyVisual: true,
+    mutatingApproved: false,
+    stage: "prepare",
+    git: { ...withBranch("fix/users-form-header-standardization"), dirty: false },
+    fileExists: (candidate) => String(candidate).endsWith("users-form-header-journey.spec.ts"),
+    readText: async () => usersHeaderReadOnlyVisualSpec.replaceAll('route.abort("blockedbyclient")', "route.continue()"),
+  });
+  assert.equal(weakenedGuard.status, "PREFLIGHT_BLOCKED");
+  assert.equal(weakenedGuard.checks.readOnlyMutationGuard, false);
 });
 
 test("visual matrix rejects uncaptured combinations instead of waiving unsupported surfaces", () => {

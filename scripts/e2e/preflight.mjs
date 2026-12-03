@@ -39,6 +39,7 @@ const DESIGN_SYSTEM_VISUAL_WORKING_FILES = new Set([
   "scripts/e2e/run-capability.mjs",
   "tests/e2e/design-system-read-only-visual-journey.spec.ts",
   "tests/e2e/helpers/visual-pointer.ts",
+  "tests/e2e/users-form-header-journey.spec.ts",
   "playwright.config.ts",
   "tests/e2e/teams-journey.spec.ts",
   "tests/e2e/hub-image-journey.spec.ts",
@@ -293,6 +294,22 @@ function hasDesignSystemReadOnlyVisualPlan(specText) {
   return required.every((marker) => specText.includes(marker));
 }
 
+function hasUsersHeaderReadOnlyVisualPlan(specText) {
+  const required = [
+    'page.context().route("**/*"',
+    "classifyReadOnlyApiRequest",
+    'route.abort("blockedbyclient")',
+    "authenticateFromLogin(page)",
+    'getByTestId("theme-toggle")',
+    "E2E_READ_ONLY_HOMOLOGATION_STATUS",
+    "attemptedBusinessWrites",
+    "expect(attemptedBusinessWrites).toEqual([])",
+    '"create", "own-user", "other-user"',
+    "captures: 12",
+  ];
+  return required.every((marker) => specText.includes(marker));
+}
+
 function hasTeamsMockedVisualPlan(specText) {
   return specText.includes('page.route("**/api/**"') &&
     specText.includes('path === "/api/auth/login" && method === "POST"') &&
@@ -483,7 +500,7 @@ export async function evaluatePreflight({
   checks.capabilityAllowed = CAPABILITIES.includes(capability);
 
   const selectedSpec = readOnlyVisual
-    ? capability === "clients" ? "client-address-read-only-journey.spec.ts" : "design-system-read-only-visual-journey.spec.ts"
+    ? capability === "clients" ? "client-address-read-only-journey.spec.ts" : capability === "users" ? "users-form-header-journey.spec.ts" : "design-system-read-only-visual-journey.spec.ts"
     : mockedVisual && capability === "teams"
       ? "teams-form-mocked-journey.spec.ts"
       : capability + "-journey.spec.ts";
@@ -493,7 +510,9 @@ export async function evaluatePreflight({
     const specText = checks.canonicalSpec ? await readText(spec) : "";
     checks.readOnlyMutationGuard = checks.canonicalSpec && (capability === "clients"
       ? hasReadOnlyClientAddressPlan(specText)
-      : DESIGN_SYSTEM_VISUAL_CAPABILITIES.has(capability) && hasDesignSystemReadOnlyVisualPlan(specText));
+      : capability === "users"
+        ? hasUsersHeaderReadOnlyVisualPlan(specText)
+        : DESIGN_SYSTEM_VISUAL_CAPABILITIES.has(capability) && hasDesignSystemReadOnlyVisualPlan(specText));
     checks.cleanupPlan = checks.readOnlyMutationGuard;
   } else if (mockedVisual && capability === "teams" && checks.canonicalSpec) {
     checks.cleanupPlan = hasTeamsMockedVisualPlan(await readText(spec));

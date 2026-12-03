@@ -45,7 +45,7 @@ export type HubMenuProps = {
   collapsed: boolean;
   onToggleCollapse: () => void;
   hoveredSection?: string;
-  onSectionHover?: (sectionKey: string | null) => void;
+  onSectionHover?: (sectionKey: string | null, topOffset?: number) => void;
   /** When true, renders only items without section header/separator (for floating panels) */
   floating?: boolean;
   /** Callback when a section icon is clicked in collapsed mode, passes the section key and the icon's top offset */
@@ -103,52 +103,55 @@ export function HubMenu({ sections, collapsed, onToggleCollapse, hoveredSection,
     return expandedSections[sectionKey] ?? section.defaultExpanded ?? true;
   };
 
-  // In collapsed mode, show only section icons with tooltips
+  // In collapsed mode, reveal the section navigation on hover/focus or click.
   // In expanded mode, show full section with items
   if (collapsed) {
     return (
-      <TooltipProvider>
-        <nav className="flex-1 overflow-y-auto px-2 py-4" data-testid="hub-menu-root">
-          {sections.map((section) => {
-            const isHovered = hoveredSection === section.key;
-            return (
-              <div
-                key={section.key}
-                className="mb-1"
+      <nav className="flex-1 overflow-y-auto px-2 py-4" data-testid="hub-menu-root">
+        {sections.map((section) => {
+          const isHovered = hoveredSection === section.key;
+          const isSectionActive = section.items.some(isActive);
+          const panelId = `workspace-sidebar-panel-${section.key}`;
+          const revealSection = (button: HTMLButtonElement) => {
+            onSectionHover?.(section.key, button.offsetTop);
+          };
+
+          return (
+            <div key={section.key} className="mb-1">
+              <button
+                type="button"
+                data-sidebar-section-trigger={section.key}
+                className={cn(
+                  "flex h-9 w-9 items-center justify-center rounded-md transition-colors",
+                  "relative",
+                  "text-sidebar-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:bg-sidebar-accent focus-visible:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
+                  (isHovered || isSectionActive) && "bg-sidebar-accent text-sidebar-accent-foreground",
+                )}
+                aria-label={section.title}
+                aria-haspopup="true"
+                aria-controls={panelId}
+                aria-expanded={isHovered}
+                onMouseEnter={(event) => revealSection(event.currentTarget)}
+                onFocus={(event) => {
+                  if (event.currentTarget.dataset.skipFlyoutFocus !== "true") {
+                    revealSection(event.currentTarget);
+                  }
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "ArrowRight") {
+                    event.preventDefault();
+                    document.querySelector<HTMLElement>(`#${panelId} a`)?.focus();
+                  }
+                }}
+                onClick={(event) => onSectionClick?.(section.key, event.currentTarget.offsetTop)}
               >
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <button
-                      className={cn(
-                        "flex h-9 w-9 items-center justify-center rounded-md transition-colors",
-                        "hover:bg-secondary",
-                        isHovered && "bg-secondary"
-                      )}
-                      aria-label={section.title}
-                      onClick={(e) => {
-                        const btn = e.currentTarget;
-                        const topOffset = btn.offsetTop;
-                        if (isHovered) {
-                          onSectionClick?.(null);
-                        } else {
-                          onSectionClick?.(section.key, topOffset);
-                        }
-                      }}
-                    >
-                      {section.icon && (
-                        <section.icon className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
-                      )}
-                    </button>
-                  </TooltipTrigger>
-                  <TooltipContent side="right" align="center">
-                    {section.title}
-                  </TooltipContent>
-                </Tooltip>
-              </div>
-            );
-          })}
-        </nav>
-      </TooltipProvider>
+                {section.icon && <section.icon className="h-5 w-5" aria-hidden="true" />}
+                {isSectionActive && <span aria-hidden="true" className="absolute left-0 top-1/2 h-4 w-0.5 -translate-y-1/2 rounded-full bg-sidebar-primary" />}
+              </button>
+            </div>
+          );
+        })}
+      </nav>
     );
   }
 
@@ -163,21 +166,22 @@ export function HubMenu({ sections, collapsed, onToggleCollapse, hoveredSection,
           return (
             <SidebarGroup key={section.key} className={cn("mb-2", !expanded && isCollapsible && "mb-1")}>
               {!floating && (isCollapsible ? (
-                <SidebarGroupLabel asChild className="mb-2 px-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground hover:text-foreground">
+                <SidebarGroupLabel asChild className="mb-2 px-2 text-xs font-semibold uppercase tracking-wider text-sidebar-muted-foreground hover:text-sidebar-foreground">
                   <button
                     type="button"
+                    data-sidebar-section={section.key}
                     className="flex w-full items-center justify-between text-left"
                     aria-expanded={expanded}
                     aria-controls={contentId}
                     onClick={() => toggleSection(section.key)}
                   >
                     <span className="flex min-w-0 items-center gap-2">
-                      {section.icon && <section.icon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />}
+                      {section.icon && <section.icon className="h-4 w-4 shrink-0 text-sidebar-muted-foreground" aria-hidden="true" />}
                       <span className="truncate">{section.title}</span>
                     </span>
                     <ChevronDown
                       className={cn(
-                        "h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200",
+                        "h-4 w-4 shrink-0 text-sidebar-muted-foreground transition-transform duration-200",
                         expanded && "rotate-180"
                       )}
                       aria-hidden="true"
@@ -185,9 +189,9 @@ export function HubMenu({ sections, collapsed, onToggleCollapse, hoveredSection,
                   </button>
                 </SidebarGroupLabel>
               ) : (
-                <SidebarGroupLabel className="mb-2 px-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                <SidebarGroupLabel className="mb-2 px-2 text-xs font-semibold uppercase tracking-wider text-sidebar-muted-foreground">
                   <span className="flex min-w-0 items-center gap-2">
-                    {section.icon && <section.icon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />}
+                    {section.icon && <section.icon className="h-4 w-4 shrink-0 text-sidebar-muted-foreground" aria-hidden="true" />}
                     <span className="truncate">{section.title}</span>
                   </span>
                 </SidebarGroupLabel>
@@ -195,7 +199,7 @@ export function HubMenu({ sections, collapsed, onToggleCollapse, hoveredSection,
               <SidebarGroupContent className={cn(
                 "transition-all duration-200 ease-in-out",
                 !expanded && "h-0 overflow-hidden opacity-0 pb-0",
-                expanded && !floating && "bg-accent/30 rounded-md px-2 py-1 -mx-2",
+                expanded && !floating && "bg-sidebar-submenu rounded-md px-2 py-1 -mx-2",
                 expanded && floating && "px-2 py-1"
               )} id={contentId}>
                 <SidebarMenu>
@@ -207,25 +211,27 @@ export function HubMenu({ sections, collapsed, onToggleCollapse, hoveredSection,
                         <SidebarMenuButton
                           asChild
                           isActive={active}
-                          tooltip={item.label}
+                          tooltip={floating ? undefined : item.label}
                           size="default"
+                          className="text-sidebar-foreground hover:text-sidebar-accent-foreground"
                         >
                           <Link
                             href={item.href}
                             className={cn(
-                              "flex h-9 items-center gap-3 rounded-md px-2 text-sm font-medium transition-colors hover:bg-secondary",
-                              active && "bg-secondary"
+                              "flex h-9 items-center gap-3 rounded-md px-2 text-sm font-medium transition-colors",
+                              "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:bg-sidebar-accent focus-visible:text-sidebar-accent-foreground",
+                              active && "bg-sidebar-accent text-sidebar-accent-foreground"
                             )}
                           >
                             <Icon
                               className={cn(
                                 "h-4 w-4 shrink-0",
-                                active && "text-primary",
+                                active && "text-sidebar-primary",
                               )}
                             />
                             <span className="whitespace-nowrap truncate overflow-hidden">{item.label}</span>
                             {active && (
-                              <span className="ml-auto h-4 w-0.5 rounded-full bg-primary" />
+                              <span className="ml-auto h-4 w-0.5 rounded-full bg-sidebar-primary" />
                             )}
                           </Link>
                         </SidebarMenuButton>

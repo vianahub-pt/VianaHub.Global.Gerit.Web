@@ -82,13 +82,6 @@ export function TenantSidebar({ collapsed }: { collapsed: boolean }) {
             icon: Car,
           },
 
-          {
-            key: "teamMembers",
-            label: t("workspace.sidebar.teamMembers"),
-            href: "/operations/teamMembers",
-            icon: Users,
-            matchExact: true,
-          },
         ],
       },
       {

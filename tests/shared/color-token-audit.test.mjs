@@ -123,8 +123,8 @@ test("Dashboard e Autenticação permanecem sem cores fixas e consomem tokens gl
   assert.match(dashboardInsights, /text-info/);
   assert.match(dashboardInsights, /bg-secondary .*text-secondary-foreground/);
   assert.match(dashboardInsights, /bg-muted/);
-  assert.match(dashboardHome, /bg-primary text-primary-foreground/);
-  assert.match(dashboardHome, /hsl\(var\(--primary\)\/0\.9\)/);
+  assert.match(dashboardHome, /bg-brand text-brand-foreground/);
+  assert.match(dashboardHome, /hsl\(var\(--brand\)\/0\.9\)/);
   assert.match(loginScreen, /hsl\(var\(--accent\)\/0\.22\)/);
   assert.match(loginScreen, /hsl\(var\(--background\)\/0\.70\)/);
   assert.match(loginScreen, /border-border/);

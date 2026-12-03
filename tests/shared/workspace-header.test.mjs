@@ -44,7 +44,7 @@ test("WorkspaceShell exposes Header controls without a second theme implementati
   assert.match(shell, /headerControls\?: ReactNode/);
   assert.match(shell, /\{headerControls\}/);
   assert.doesNotMatch(shell, /data-testid="theme-toggle"|setTheme\(/);
-  assert.match(shell, /resolvedTheme/);
+  assert.match(shell, /<GeritLogo[\s\S]*theme="dark"/);
   assert.match(nav, /min-w-0 flex-1/);
   assert.match(nav, /shrink-0 items-center/);
 });

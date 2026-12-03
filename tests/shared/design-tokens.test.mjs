@@ -72,16 +72,26 @@ function expectContrast(tokens, foreground, background, minimum, description) {
 
 const expected = {
   light: {
-    primary: "#027DB6", "primary-foreground": "#FFFFFF", "primary-hover": "#0372A6",
-    accent: "#04A6F1", "accent-foreground": "#0A0E10", ring: "#003CE0", input: "#78838E",
+    background: "#F0F2F4", foreground: "#243447", card: "#FFFFFF", "card-foreground": "#243447", surface: "#FFFFFF", "surface-foreground": "#243447",
+    primary: "#22406B", "primary-foreground": "#FFFFFF", "primary-hover": "#1C3559",
+    brand: "#22406B", "brand-foreground": "#FFFFFF",
+    action: "#FF9F1C", "action-foreground": "#17202B", "action-hover": "#F58F0B",
+    secondary: "#E6EDF5", muted: "#E6EDF5", "muted-foreground": "#596B82", border: "#CBD5E1",
+    "sidebar-background": "#22406B", "sidebar-foreground": "#FFFFFF", "sidebar-muted-foreground": "#D5E0EF", "sidebar-submenu": "#192F50", "sidebar-accent": "#36547E",
+    accent: "#04A6F1", "accent-foreground": "#0A0E10", ring: "#22406B", input: "#78838E",
     destructive: "#B91C1C", "destructive-foreground": "#FFFFFF", "destructive-soft": "#FEE2E2", "destructive-soft-foreground": "#991B1B",
     success: "#15803D", "success-foreground": "#FFFFFF", "success-soft": "#DCFCE7", "success-soft-foreground": "#166534",
     warning: "#B45309", "warning-foreground": "#FFFFFF", "warning-soft": "#FEF3C7", "warning-soft-foreground": "#92400E",
     info: "#0E7490", "info-foreground": "#FFFFFF", "info-soft": "#CFFAFE", "info-soft-foreground": "#155E75",
   },
   dark: {
-    primary: "#027DB6", "primary-foreground": "#FFFFFF", "primary-hover": "#0372A6",
-    accent: "#04A6F1", "accent-foreground": "#0A0E10", ring: "#B3C2FF", input: "#607D8B",
+    background: "#141C28", foreground: "#EDF2F9", card: "#202C3D", "card-foreground": "#EDF2F9", surface: "#202C3D", "surface-foreground": "#EDF2F9",
+    primary: "#8DADD6", "primary-foreground": "#17202B", "primary-hover": "#9AB8DC",
+    brand: "#22406B", "brand-foreground": "#FFFFFF",
+    action: "#FF9F1C", "action-foreground": "#17202B", "action-hover": "#F58F0B",
+    secondary: "#293D57", muted: "#293D57", "muted-foreground": "#B3C0D1", border: "#3B4D65",
+    "sidebar-background": "#22406B", "sidebar-foreground": "#FFFFFF", "sidebar-muted-foreground": "#D5E0EF", "sidebar-submenu": "#192F50", "sidebar-accent": "#36547E",
+    accent: "#04A6F1", "accent-foreground": "#0A0E10", ring: "#EDF2F9", input: "#859BB1",
     destructive: "#F87171", "destructive-foreground": "#450A0A", "destructive-soft": "#450A0A", "destructive-soft-foreground": "#FCA5A5",
     success: "#22C55E", "success-foreground": "#052E16", "success-soft": "#14532D", "success-soft-foreground": "#BBF7D0",
     warning: "#FBBF24", "warning-foreground": "#422006", "warning-soft": "#451A03", "warning-soft-foreground": "#FDE68A",
@@ -101,6 +111,8 @@ for (const theme of ["light", "dark"]) {
     const tokens = themeTokens(theme);
     const pairs = [
       ["primary", "primary-foreground"], ["primary-hover", "primary-foreground"],
+      ["brand", "brand-foreground"],
+      ["action", "action-foreground"], ["action-hover", "action-foreground"],
       ["accent", "accent-foreground"], ["destructive", "destructive-foreground"],
       ["success", "success-foreground"], ["warning", "warning-foreground"], ["info", "info-foreground"],
       ["success-soft", "success-soft-foreground"], ["warning-soft", "warning-soft-foreground"],
@@ -109,6 +121,19 @@ for (const theme of ["light", "dark"]) {
     for (const [background, foreground] of pairs) {
       expectContrast(tokens, foreground, background, 4.5, theme + " " + background + "/" + foreground);
     }
+    for (const surface of ["background", "card", "secondary"]) {
+      expectContrast(tokens, "muted-foreground", surface, 4.5, theme + " muted-foreground/" + surface);
+    }
+    for (const surface of ["background", "card"]) {
+      expectContrast(tokens, "primary", surface, 4.5, theme + " primary text/" + surface);
+    }
+    expectContrast(tokens, "sidebar-foreground", "sidebar-background", 4.5, theme + " sidebar text/background");
+    expectContrast(tokens, "sidebar-muted-foreground", "sidebar-background", 4.5, theme + " sidebar muted text/background");
+    expectContrast(tokens, "sidebar-foreground", "sidebar-submenu", 4.5, theme + " submenu text/background");
+    expectContrast(tokens, "sidebar-muted-foreground", "sidebar-submenu", 4.5, theme + " submenu secondary text/background");
+    expectContrast(tokens, "sidebar-accent-foreground", "sidebar-accent", 4.5, theme + " sidebar selected text/background");
+    expectContrast(tokens, "sidebar-primary-foreground", "sidebar-primary", 4.5, theme + " sidebar action text/background");
+    expectContrast(tokens, "sidebar-ring", "sidebar-background", 3, theme + " sidebar focus ring/background");
   });
 
   test(theme + ": bordas dos controlos e focus ring contrastam com as superfícies", () => {
@@ -117,14 +142,15 @@ for (const theme of ["light", "dark"]) {
       expectContrast(tokens, "input", surface, 3, theme + " input/" + surface);
       expectContrast(tokens, "ring", surface, 3, theme + " ring/" + surface);
     }
+    expectContrast(tokens, "input", "muted", 3, theme + " HubSwitch thumb ring/muted track");
   });
 }
 
 test("Tailwind expõe tokens e controlos usam borda e focus ring integrais", () => {
-  for (const token of ["primary-hover", "success-soft", "warning-soft", "info-soft", "destructive-soft"]) {
-    assert.ok(tailwind.includes("'" + token + "'") || tailwind.includes(token + ":"), "Tailwind não mapeia " + token);
+  for (const token of ["primary-hover", "brand", "action", "action-hover", "sidebar-muted-foreground", "sidebar-submenu", "success-soft", "warning-soft", "info-soft", "destructive-soft"]) {
+    assert.ok(tailwind.includes("'" + token + "'") || tailwind.includes(token + ":") || tailwind.includes('hslToken("' + token + '")'), "Tailwind não mapeia " + token);
   }
-  for (const token of ["success-foreground", "success-soft-foreground", "warning-foreground", "warning-soft-foreground", "info-foreground", "info-soft-foreground", "destructive-soft-foreground"]) {
+  for (const token of ["brand-foreground", "action-foreground", "success-foreground", "success-soft-foreground", "warning-foreground", "warning-soft-foreground", "info-foreground", "info-soft-foreground", "destructive-soft-foreground"]) {
     assert.ok(tailwind.includes("hslToken(\"" + token + "\")"), "Tailwind não mapeia " + token + " com suporte a alpha");
   }
   for (const file of ["shared/ui/input.tsx", "shared/ui/select.tsx", "shared/ui/hub-select.tsx"]) {

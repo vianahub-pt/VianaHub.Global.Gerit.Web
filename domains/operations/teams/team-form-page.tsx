@@ -159,7 +159,7 @@ export function TeamFormPage({ teamId }: TeamFormPageProps) {
   return (
     <div data-testid={editing ? "team-details-page-root" : "teams-create-page-root"} className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <div className="gerit-calendar-scrollbar flex min-h-0 flex-1 flex-col overflow-auto bg-background px-4 py-4 sm:px-6 dark:bg-background">
-        <div className="mb-6 flex flex-col gap-4 rounded-sm border border-border/80 bg-card px-6 py-5 shadow-lg dark:border-border dark:bg-card sm:flex-row sm:items-center sm:justify-between">
+        <div className="mb-6 flex flex-col gap-4 rounded-sm border border-border/80 bg-card px-6 py-5 shadow-none dark:border-border dark:bg-card sm:flex-row sm:items-center sm:justify-between">
           <div>
             <div className="flex flex-wrap items-center gap-3">
               <h1 className="text-2xl font-semibold text-foreground dark:text-foreground sm:text-3xl">{pageTitle}</h1>
@@ -174,7 +174,7 @@ export function TeamFormPage({ teamId }: TeamFormPageProps) {
         {!detailLoading && !loadError && !formAccessAllowed ? <section role="alert" className="rounded-sm border border-destructive/40 bg-card p-6 text-sm text-destructive">{t("teams.errors.permission")}</section> : null}
         {!detailLoading && !loadError && formAccessAllowed && (!editing || currentTeam) ? (
           <form onSubmit={(event) => void handleSubmit(event)} className="space-y-6">
-            <section data-testid="team-fields-section" className="rounded-sm border border-border/80 bg-surface p-6 shadow-lg dark:border-border dark:bg-surface">
+            <section data-testid="team-fields-section" className="rounded-sm border border-border/80 bg-surface p-6 shadow-none dark:border-border dark:bg-surface">
               <div className="grid grid-cols-1 gap-6 sm:grid-cols-12">
                 <label data-testid="team-name-field" className="block sm:col-span-8 md:col-span-10"><span className="mb-2 block text-xs font-semibold text-muted-foreground">{t("teams.form.name")}</span><Input id="team-name" required maxLength={150} value={name} onChange={(event) => setName(event.target.value)} disabled={submitting || deleteSubmitting || !canSave} /></label>
                 <div data-testid="team-status-field" className="sm:col-span-4 md:col-span-2"><HubSwitch id="team-is-active-switch" testId="team-is-active-switch" label={t("teams.table.status")} checked={formIsActive} onCheckedChange={setFormIsActive} disabled={submitting || deleteSubmitting || !canSave} /></div>

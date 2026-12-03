@@ -50,7 +50,7 @@ export function WorkspaceHeaderControls() {
           label: t(`language.short.${option}`),
         }))}
         variant="compact"
-        triggerClassName="w-14 px-1 sm:w-[4.5rem] sm:px-2"
+        triggerClassName="w-14 border-sidebar-border bg-transparent px-1 text-sidebar-foreground hover:text-sidebar-foreground hover:border-sidebar-border sm:w-[4.5rem] sm:px-2"
         testId="workspace-language-select"
         disabled={preferences.loadStatus === "loading"}
       />
@@ -59,7 +59,7 @@ export function WorkspaceHeaderControls() {
         data-testid="theme-toggle"
         onClick={() => preferences.setAppearance(isDark ? "light" : "dark")}
         disabled={preferences.loadStatus === "loading"}
-        className="inline-flex h-8 w-8 items-center sm:h-9 sm:w-9 justify-center rounded-full border border-border bg-card text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-wait disabled:opacity-50"
+        className="inline-flex h-8 w-8 items-center sm:h-9 sm:w-9 justify-center rounded-full border border-sidebar-border bg-transparent text-sidebar-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring disabled:cursor-wait disabled:opacity-50"
         aria-label={isDark ? t("workspace.toggleThemeToLight") : t("workspace.toggleThemeToDark")}
         title={isDark ? t("workspace.toggleThemeToLight") : t("workspace.toggleThemeToDark")}
       >

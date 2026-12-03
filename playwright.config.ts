@@ -87,7 +87,7 @@ export default defineConfig({
         headless: visualE2E ? false : undefined,
         viewport: visualE2E ? null : undefined,
         launchOptions: visualE2E
-          ? { args: ["--start-maximized"], slowMo: 300 }
+          ? { args: ["--start-maximized"], slowMo: 30 }
           : undefined,
         trace: sanitizedE2EArtifacts ? "off" : "on",
         screenshot: sanitizedE2EArtifacts ? "off" : "only-on-failure",

@@ -345,7 +345,7 @@ export function ClientContactPersonsPanel({ clientId, active = true }: { clientI
   }, [page, pageData.totalPages]);
 
   if (clientId === null) {
-    return <section data-testid="client-contact-persons-unavailable" className="rounded-sm border border-border/80 bg-surface p-6 shadow-lg"><h2 className="text-lg font-semibold text-foreground">{t("clients.contacts.title")}</h2><p className="mt-2 text-sm text-muted-foreground">{t("clients.contacts.errors.clientRequired")}</p></section>;
+    return <section data-testid="client-contact-persons-unavailable" className="rounded-sm border border-border/80 bg-surface p-6 shadow-none"><h2 className="text-lg font-semibold text-foreground">{t("clients.contacts.title")}</h2><p className="mt-2 text-sm text-muted-foreground">{t("clients.contacts.errors.clientRequired")}</p></section>;
   }
 
   if (!isHydrating && isAuthenticated && !canRead) {
@@ -365,7 +365,7 @@ export function ClientContactPersonsPanel({ clientId, active = true }: { clientI
     return (
       <section data-testid="client-contact-person-panel" className="space-y-4">
         {error ? <p role="alert" data-testid="client-contact-error" className="rounded-sm border border-destructive/40 bg-card p-4 text-sm text-destructive">{error}<button type="button" onClick={() => void loadPage()} className="ml-3 underline">{t("clients.contacts.actions.retry")}</button></p> : null}
-        {canRead || canCreate || canUpdate ? <section data-testid="client-contact-inline-form-panel" className="rounded-sm border border-border/80 bg-surface p-6 shadow-lg">
+        {canRead || canCreate || canUpdate ? <section data-testid="client-contact-inline-form-panel" className="rounded-sm border border-border/80 bg-surface p-6 shadow-none">
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-lg font-semibold text-foreground">{t(mode === "edit" ? "clients.contacts.actions.edit" : mode === "create" ? "clients.contacts.actions.new" : "clients.contacts.form.selectToEdit")}</h2>
             <div className="ml-auto flex flex-wrap items-center justify-end gap-2">

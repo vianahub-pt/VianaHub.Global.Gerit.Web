@@ -5,6 +5,7 @@ import type { BrowserContext, CDPSession } from "@playwright/test";
 import { relative, resolve } from "node:path";
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { authenticateFromLogin } from "./helpers/auth";
+import { installVisualPointer } from "./helpers/visual-pointer";
 import { classifyReadOnlyApiRequest } from "../../scripts/e2e/read-only-api-guard.mjs";
 
 const surfaces = {
@@ -18,7 +19,7 @@ const surfaces = {
 } as const;
 
 type VisualCapability = keyof typeof surfaces;
-type ApplicationCapability = VisualCapability | "clients" | "equipments" | "team-members" | "vehicles";
+type ApplicationCapability = VisualCapability | "clients" | "equipments" | "vehicles";
 type VisualSurface = { href: string; root: string; apiPath: string; createHref: string | null; createRoot: string | null; captureSurface?: "list" | "create" | "detail" | "preferences" };
 type PendingSurface = {
   id: string; capability: ApplicationCapability; kind: "list" | "create" | "detail" | "preferences";
@@ -43,6 +44,7 @@ const pendingOperationalSurfaces: PendingSurface[] = [
   { id: "resources-detail", capability: "resources", kind: "detail", navHref: "/resources/", navRoot: "resources-page-root", listApiPath: "/api/gerit/v1/resources/paged", root: "resource-details-page-root", detailApiPattern: "^/api/gerit/v1/resources/\\d+/?$" },
   { id: "equipment-types-detail", capability: "equipment-types", kind: "detail", navHref: "/equipment-types/", navRoot: "equipment-types-page-root", listApiPath: "/api/gerit/v1/equipment-types/paged", root: "equipment-type-details-page-root", detailApiPattern: "^/api/gerit/v1/equipment-types/\\d+/?$" },
   { id: "teams-detail", capability: "teams", kind: "detail", navHref: "/teams/", navRoot: "teams-page-root", listApiPath: "/api/gerit/v1/teams/paged", root: "team-details-page-root", detailApiPattern: "^/api/gerit/v1/teams/\\d+/?$" },
+  { id: "teams-list", capability: "teams", kind: "list", navHref: "/teams/", navRoot: "teams-page-root", listApiPath: "/api/gerit/v1/teams/paged", root: "teams-page-root", exerciseListInteractions: true },
   { id: "users-detail", capability: "users", kind: "detail", navHref: "/users/", navRoot: "users-page-root", listApiPath: "/api/gerit/v1/users/paged", root: "user-details-page-root", detailApiPattern: "^/api/gerit/v1/users/\\d+/?$" },
   { id: "clients-list", capability: "clients", kind: "list", navHref: "/clients/", navRoot: "clients-page-root", listApiPath: "/api/gerit/v1/clients/paged", root: "clients-page-root", exerciseListInteractions: true },
   { id: "clients-create", capability: "clients", kind: "create", navHref: "/clients/", navRoot: "clients-page-root", listApiPath: "/api/gerit/v1/clients/paged", root: "client-create-page", targetHref: "/clients/new/" },
@@ -50,7 +52,6 @@ const pendingOperationalSurfaces: PendingSurface[] = [
   { id: "user-preferences", capability: "user-preferences", kind: "preferences", navHref: "/preferences/", navRoot: "user-preferences-page-root", listApiPath: "/api/gerit/v1/user-preferences/user/", root: "user-preferences-page-root" },
   { id: "clients-detail", capability: "clients", kind: "detail", navHref: "/clients/", navRoot: "clients-page-root", listApiPath: "/api/gerit/v1/clients/paged", root: "client-detail-page", detailApiPattern: "^/api/gerit/v1/clients/\\d+/?$" },
   { id: "equipments-list", capability: "equipments", kind: "list", navHref: "/equipments/", navRoot: "equipments-page-root", listApiPath: "/api/gerit/v1/equipments/paged", root: "equipments-page-root", exerciseListInteractions: true },
-  { id: "team-members-list", capability: "team-members", kind: "list", navHref: "/teamMembers/", navRoot: "team-members-page-root", listApiPath: "/api/gerit/v1/team-members/paged", root: "team-members-page-root", exerciseListInteractions: true },
   { id: "vehicles-list", capability: "vehicles", kind: "list", navHref: "/vehicles/", navRoot: "vehicles-page-root", listApiPath: "/api/gerit/v1/vehicles/paged", root: "vehicles-page-root", exerciseListInteractions: true },
 ];
 
@@ -64,6 +65,40 @@ if (pendingSurfaceFilter && (selectedPendingOperationalSurfaces.length === 0 || 
 
 function safePath(pathname: string) {
   return pathname.split("/").map((part) => /^\d+$/.test(part) ? "{id}" : part).join("/");
+}
+
+async function installCommittedBaselinePalette(page: Page) {
+  if (process.env.E2E_PALETTE_PHASE !== "baseline") return;
+  const baselineSourceCommit = execFileSync("git", ["merge-base", "HEAD", "origin/develop"], { encoding: "utf8" }).trim();
+  const baselineSource = execFileSync("git", ["show", baselineSourceCommit + ":app/globals.css"], { encoding: "utf8" });
+  const extractThemeTokens = (selector: string) => {
+    const match = baselineSource.match(new RegExp(selector + "\\s*\\{([\\s\\S]*?)\\n\\s*\\}", "m"));
+    if (!match) throw new Error("Unable to resolve the committed baseline theme tokens.");
+    return match[1];
+  };
+  const compatibilityCss = `:root {${extractThemeTokens(":root")} --brand: var(--primary); --brand-foreground: var(--primary-foreground); --action: var(--primary); --action-foreground: var(--primary-foreground); --action-hover: var(--primary-hover);}
+    .dark {${extractThemeTokens("\\.dark")} --brand: var(--primary); --brand-foreground: var(--primary-foreground); --action: var(--primary); --action-foreground: var(--primary-foreground); --action-hover: var(--primary-hover);}
+    :root { --sidebar-foreground: var(--foreground); --sidebar-muted-foreground: var(--muted-foreground); --sidebar-submenu: var(--card); --sidebar-accent: var(--secondary); --sidebar-accent-foreground: var(--foreground); }
+    .dark { --sidebar-foreground: var(--foreground); --sidebar-muted-foreground: var(--muted-foreground); --sidebar-submenu: var(--card); --sidebar-accent: var(--secondary); --sidebar-accent-foreground: var(--foreground); }
+    [data-testid="hub-nav-root"] { background-color: hsl(var(--card)) !important; color: hsl(var(--foreground)) !important; border-color: hsl(var(--border)) !important; }
+    [data-testid="hub-nav-root"] .text-muted-foreground { color: hsl(var(--muted-foreground)) !important; }
+    [data-testid="hub-nav-root"] .text-foreground { color: hsl(var(--foreground)) !important; }
+    [data-testid="hub-nav-root"] [class~="text-sidebar-foreground"], [data-testid="hub-nav-root"] [class~="text-sidebar-foreground/80"] { color: hsl(var(--foreground)) !important; }
+    [data-testid="desktop-sidebar"], [data-testid="mobile-menu"] { background-color: hsl(var(--card)) !important; color: hsl(var(--foreground)) !important; border-color: hsl(var(--border)) !important; }
+    [data-testid="hub-menu-root"] a:hover, [data-testid="hub-menu-root"] [data-active="true"], [data-testid="hub-menu-root"] button:hover { background-color: hsl(var(--secondary)) !important; color: hsl(var(--foreground)) !important; }
+    [data-testid="hub-menu-root"] .text-sidebar-primary { color: hsl(var(--primary)) !important; }
+    [data-testid="hub-menu-root"] .bg-sidebar-primary { background-color: hsl(var(--primary)) !important; }
+    [data-testid="user-profile-menu-root"] > button { background-color: hsl(var(--primary)) !important; color: hsl(var(--primary-foreground)) !important; }
+    .dark input[role="switch"] + span span { background-color: hsl(var(--primary-foreground)) !important; }
+    button.bg-action, a.bg-action, [role="button"].bg-action { background-color: hsl(var(--primary)) !important; color: hsl(var(--primary-foreground)) !important; }
+    button.bg-action:hover:not(:disabled), a.bg-action:hover, [role="button"].bg-action:hover { background-color: hsl(var(--primary-hover)) !important; }`;
+  await page.evaluate((content) => {
+    document.getElementById("varal-baseline-compatibility")?.remove();
+    const style = document.createElement("style");
+    style.id = "varal-baseline-compatibility";
+    style.textContent = content;
+    document.head.append(style);
+  }, compatibilityCss);
 }
 
 async function installReadOnlyApiGuard(page: Page, blockedRequests: BlockedRequest[]) {
@@ -237,8 +272,8 @@ async function sanitizeCaptureData(page: Page, activeCapability: ApplicationCapa
   }, { capability: activeCapability, rootId: activeSurface.root, captureSurface: activeSurface.captureSurface });
 }
 
-async function assertCaptureSafety(page: Page, activeSurface: VisualSurface = surface) {
-  const profileButton = page.getByTestId("user-profile-menu-root").getByRole("button");
+async function assertCaptureSafety(page: Page, activeSurface: VisualSurface = surface, activeCapability: ApplicationCapability = capability) {
+  const profileButton = page.getByTestId("user-profile-menu-root").locator(":scope > button");
   await expect(profileButton).toBeVisible();
   await expect(profileButton).toHaveText("DV");
   await expect(page.getByTestId("workspace-language-select")).toBeVisible();
@@ -247,8 +282,10 @@ async function assertCaptureSafety(page: Page, activeSurface: VisualSurface = su
   const activeRootId = pathname === activeSurface.createHref && activeSurface.createRoot ? activeSurface.createRoot : activeSurface.root;
   const combos = page.getByTestId(activeRootId).getByRole("combobox");
   if (await combos.count()) await expect(combos.first()).toBeVisible();
-  const violations = await page.evaluate(() => {
+  await sanitizeCaptureData(page, activeCapability, activeSurface);
+  const violations = await page.evaluate(({ capability: captureCapability, rootId, captureSurface }) => {
     const failures: string[] = [];
+    if (captureCapability === "clients" && captureSurface === "detail" && document.querySelector<HTMLElement>(`[data-testid="${rootId}"] h1`)?.textContent?.trim() !== "Cliente de teste") failures.push("client-heading");
     document.querySelectorAll<HTMLInputElement>("main input:not([type=hidden]):not([type=password]):not([type=file])").forEach((input) => {
       const label = [input.getAttribute("aria-label"), input.getAttribute("placeholder"), input.labels?.[0]?.textContent].filter(Boolean).join(" ").toLowerCase();
       if (!input.value) return;
@@ -272,8 +309,8 @@ async function assertCaptureSafety(page: Page, activeSurface: VisualSurface = su
       }));
     });
     return failures;
-  });
-  expect(violations, "capture must retain synthetic text only in personal/free-text fields").toEqual([]);
+  }, { capability: activeCapability, rootId: activeSurface.root, captureSurface: activeSurface.captureSurface });
+  expect(violations, "capture must retain synthetic text only in personal/free-text fields; rejected categories: " + [...new Set(violations)].join(", ")).toEqual([]);
 }
 
 async function waitForCaptureReadiness(page: Page, activeSurface: VisualSurface = surface, activeCapability: ApplicationCapability = capability) {
@@ -296,14 +333,10 @@ async function capture(
   await expect(page.locator("[toast-close]"), "visual evidence must not contain transient notifications").toHaveCount(0);
   await expect(page.getByRole("alert").filter({ hasText: /failed to fetch|não foi possível carregar as preferências|não foi possível guardar as preferências|no se pudieron cargar las preferencias|no se pudieron guardar las preferencias|unable to load preferences|unable to save preferences/i }), "visual evidence must not contain failed-load or save-error alerts").toHaveCount(0);
   const fileName = name + ".png";
-  const expanded = page.getByTestId("user-profile-menu-root").getByRole("button");
+  const expanded = page.getByTestId("user-profile-menu-root").locator(":scope > button");
   if (await expanded.getAttribute("aria-expanded") === "true") await expanded.click();
   await waitForCaptureReadiness(page, activeSurface, activeCapability);
-  await sanitizeCaptureData(page, activeCapability, activeSurface);
-  if (activeCapability === "clients" && activeSurface.captureSurface === "detail") {
-    await expect(page.getByTestId(activeSurface.root).getByRole("heading", { level: 1 })).toHaveText("Cliente de teste");
-  }
-  await assertCaptureSafety(page, activeSurface);
+  await assertCaptureSafety(page, activeSurface, activeCapability);
   const screenshotPath = resolve(directory, fileName);
   const image = await page.screenshot({ path: screenshotPath, fullPage: false, animations: "disabled" });
   capturedScreenshots.push(fileName);
@@ -387,7 +420,8 @@ async function exerciseListSearchAndFilter(page: Page, root: ReturnType<Page["ge
 }
 
 async function measureContrast(page: Page) {
-  return page.evaluate(() => {
+  const baselinePalette = process.env.E2E_PALETTE_PHASE === "baseline";
+  return page.evaluate((useCommittedBaseline) => {
     type Color = { r: number; g: number; b: number; a: number };
     const parse = (value: string): Color | null => {
       const match = value.match(/rgba?\(([^)]+)\)/);
@@ -402,12 +436,26 @@ async function measureContrast(page: Page) {
       return 0.2126 * channel(color.r) + 0.7152 * channel(color.g) + 0.0722 * channel(color.b);
     };
     const ratio = (foreground: Color, background: Color) => { const fg = luminance(blend(foreground, background)); const bg = luminance(background); return (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05); };
-    const fallback = document.documentElement.classList.contains("dark") ? { r: 8, g: 10, b: 12, a: 1 } : { r: 242, g: 245, b: 248, a: 1 };
+    const fallback = document.documentElement.classList.contains("dark")
+      ? useCommittedBaseline ? { r: 8, g: 10, b: 12, a: 1 } : { r: 20, g: 28, b: 40, a: 1 }
+      : useCommittedBaseline ? { r: 242, g: 245, b: 248, a: 1 } : { r: 240, g: 242, b: 244, a: 1 };
     const samples: Array<{ ratio: number; threshold: number }> = [];
     const lowContrastSamples: Array<Record<string, string | number | null>> = [];
-    const main = document.querySelector("main");
-    if (!main) return { samples: 0, belowInternalAaThreshold: 0, minimumRatio: null, lowContrastSamples };
-    const walker = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
+    const root = document.body;
+    if (!root) return { samples: 0, belowInternalAaThreshold: 0, minimumRatio: null, lowContrastSamples };
+    const backgroundFor = (element: Element) => {
+      const ancestors: Element[] = [];
+      let current: Element | null = element;
+      while (current) { ancestors.unshift(current); current = current.parentElement; }
+      let background = fallback;
+      for (const ancestor of ancestors) { const color = parse(getComputedStyle(ancestor).backgroundColor); if (color && color.a > 0) background = blend(color, background); }
+      return background;
+    };
+    const isVisible = (element: Element) => {
+      const style = getComputedStyle(element);
+      return style.visibility !== "hidden" && Number(style.opacity) >= 0.6 && element.getClientRects().length > 0;
+    };
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     let node = walker.nextNode();
     while (node) {
       const textNode = node;
@@ -415,14 +463,10 @@ async function measureContrast(page: Page) {
       if (!textNode.textContent?.trim() || !(textNode.parentElement instanceof HTMLElement)) continue;
       const element = textNode.parentElement;
       const style = getComputedStyle(element);
-      if (style.visibility === "hidden" || Number(style.opacity) < 0.6 || element.getClientRects().length === 0) continue;
+      if (!isVisible(element)) continue;
       const foreground = parse(style.color);
       if (!foreground || foreground.a === 0) continue;
-      const ancestors: HTMLElement[] = [];
-      let current: HTMLElement | null = element;
-      while (current) { ancestors.unshift(current); current = current.parentElement; }
-      let background = fallback;
-      for (const ancestor of ancestors) { const color = parse(getComputedStyle(ancestor).backgroundColor); if (color && color.a > 0) background = blend(color, background); }
+      const background = backgroundFor(element);
       const fontSize = Number.parseFloat(style.fontSize);
       const weight = Number.parseInt(style.fontWeight, 10) || 400;
       const large = fontSize >= 24 || (fontSize >= 18.66 && weight >= 700);
@@ -441,8 +485,29 @@ async function measureContrast(page: Page) {
         threshold,
       });
     }
+    for (const icon of Array.from(document.querySelectorAll<SVGElement>("svg"))) {
+      if (!isVisible(icon)) continue;
+      const style = getComputedStyle(icon);
+      const foreground = parse(style.color);
+      if (!foreground || foreground.a === 0) continue;
+      const background = backgroundFor(icon);
+      const measuredRatio = ratio(foreground, background);
+      samples.push({ ratio: measuredRatio, threshold: 3 });
+      if (measuredRatio < 3 && lowContrastSamples.length < 25) lowContrastSamples.push({
+        kind: "icon",
+        testId: icon.closest("[data-testid]")?.getAttribute("data-testid") ?? null,
+        tag: "svg",
+        className: typeof icon.className === "object" ? icon.getAttribute("class") ?? "" : String(icon.className),
+        foreground: style.color,
+        background: "rgb(" + [background.r, background.g, background.b].map(Math.round).join(", ") + ")",
+        fontSize: null,
+        fontWeight: null,
+        ratio: Number(measuredRatio.toFixed(2)),
+        threshold: 3,
+      });
+    }
     return { samples: samples.length, belowInternalAaThreshold: samples.filter((sample) => sample.ratio < sample.threshold).length, minimumRatio: samples.length ? Number(Math.min(...samples.map((sample) => sample.ratio)).toFixed(2)) : null, lowContrastSamples };
-  });
+  }, baselinePalette);
 }
 
 async function waitForVisualStability(page: Page) {
@@ -512,10 +577,10 @@ async function inspectKeyboardAndNames(page: Page) {
   return { ...semantics, accessibilitySamples, ...keyboard };
 }
 
-async function createContactSheets(context: BrowserContext, directory: string) {
+async function createContactSheets(context: BrowserContext, directory: string, evidenceItems: Array<Record<string, unknown>> = captureEvidence) {
   const contactSheets: Array<Record<string, unknown>> = [];
   for (const theme of ["light", "dark"] as const) for (const viewport of ["desktop", "mobile"] as const) {
-    const items = captureEvidence.filter((item) => item.theme === theme && item.viewport === viewport && typeof item.path === "string");
+    const items = evidenceItems.filter((item) => item.theme === theme && item.viewport === viewport && typeof item.path === "string");
     const cards: string[] = [];
     for (const item of items) {
       const file = await readFile(resolve(process.cwd(), String(item.path)));
@@ -618,16 +683,32 @@ async function inspectChromiumAccessibility(page: Page, root: ReturnType<Page["g
   })));
   let focusOrder: Array<Record<string, unknown>> = [];
   let focusVisible = false;
+  let focusTarget: Record<string, unknown> | null = null;
   let focusOrderComplete: boolean | null = inspectKeyboard ? false : null;
+  await page.bringToFront();
+  await page.evaluate(() => window.focus());
+  await expect.poll(() => page.evaluate(() => document.hasFocus())).toBe(true);
   await page.evaluate(() => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); window.scrollTo(0, 0); });
+  const inspectFirstKeyboardFocus = (target: Page) => target.evaluate(() => {
+    const element = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (!element || element === document.body || element === document.documentElement) return null;
+    const style = getComputedStyle(element);
+    const outlineVisible = style.outlineStyle !== "none" && style.outlineWidth !== "0px" && style.outlineColor !== "transparent" && style.outlineColor !== "rgba(0, 0, 0, 0)";
+    const boxShadowLayers = style.boxShadow.split(/,\s*(?=rgba?\()/);
+    const boxShadowVisible = boxShadowLayers.some((shadow) => shadow !== "none" && !/rgba\([^)]*,\s*0(?:\.0+)?\)/.test(shadow));
+    return { tag: element.tagName.toLowerCase(), testId: element.getAttribute("data-testid"), className: typeof element.className === "string" ? element.className : "", focused: element.matches(":focus"), focusVisible: element.matches(":focus-visible"), documentHasFocus: document.hasFocus(), isConnected: element.isConnected, outline: style.outline, outlineStyle: style.outlineStyle, outlineWidth: style.outlineWidth, outlineColor: style.outlineColor, ringColor: style.getPropertyValue("--tw-ring-color"), boxShadow: style.boxShadow, boxShadowVisible, visibleIndicator: outlineVisible || boxShadowVisible };
+  });
   if (!inspectKeyboard) {
-    await page.keyboard.press("Tab");
-    const firstFocus = await page.evaluate(() => {
-      const element = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-      if (!element || element === document.body || element === document.documentElement) return null;
-      return { focusVisible: element.matches(":focus-visible"), outlineStyle: getComputedStyle(element).outlineStyle, outlineWidth: getComputedStyle(element).outlineWidth, boxShadowVisible: getComputedStyle(element).boxShadow !== "none" };
-    });
-    focusVisible = Boolean(firstFocus && firstFocus.focusVisible && ((firstFocus.outlineStyle !== "none" && firstFocus.outlineWidth !== "0px") || firstFocus.boxShadowVisible));
+    let firstFocus: Awaited<ReturnType<typeof inspectFirstKeyboardFocus>> = null;
+    let keyboardTabsIssued = 0;
+    for (let tab = 1; tab <= 10; tab++) {
+      await page.keyboard.press("Tab");
+      keyboardTabsIssued = tab;
+      firstFocus = await inspectFirstKeyboardFocus(page);
+      if (firstFocus?.visibleIndicator) break;
+    }
+    focusVisible = Boolean(firstFocus?.visibleIndicator);
+    focusTarget = firstFocus ? { tag: firstFocus.tag, testId: firstFocus.testId, className: firstFocus.className, keyboardTabsIssued, focused: firstFocus.focused, focusVisiblePseudo: firstFocus.focusVisible, documentHasFocus: firstFocus.documentHasFocus, isConnected: firstFocus.isConnected, outline: firstFocus.outline, outlineStyle: firstFocus.outlineStyle, outlineWidth: firstFocus.outlineWidth, outlineColor: firstFocus.outlineColor, ringColor: firstFocus.ringColor, boxShadow: firstFocus.boxShadow, boxShadowVisible: firstFocus.boxShadowVisible, visibleIndicator: firstFocus.visibleIndicator } : null;
   } else {
     const visited = new Set<string>();
     for (let index = 0; index < 250; index++) {
@@ -652,7 +733,9 @@ async function inspectChromiumAccessibility(page: Page, root: ReturnType<Page["g
           focusVisible: element.matches(":focus-visible"),
           outlineStyle: getComputedStyle(element).outlineStyle,
           outlineWidth: getComputedStyle(element).outlineWidth,
-          boxShadowVisible: getComputedStyle(element).boxShadow !== "none",
+          outlineColor: getComputedStyle(element).outlineColor,
+          boxShadowVisible: getComputedStyle(element).boxShadow.split(/,\s*(?=rgba?\()/).some((shadow) => shadow !== "none" && !/rgba\([^)]*,\s*0(?:\.0+)?\)/.test(shadow)),
+          visibleIndicator: getComputedStyle(element).outlineStyle !== "none" && getComputedStyle(element).outlineWidth !== "0px" && getComputedStyle(element).outlineColor !== "transparent" && getComputedStyle(element).outlineColor !== "rgba(0, 0, 0, 0)" || getComputedStyle(element).boxShadow.split(/,\s*(?=rgba?\()/).some((shadow) => shadow !== "none" && !/rgba\([^)]*,\s*0(?:\.0+)?\)/.test(shadow)),
         };
       });
       if (!active) { focusOrderComplete = true; break; }
@@ -665,7 +748,7 @@ async function inspectChromiumAccessibility(page: Page, root: ReturnType<Page["g
       const signature = String(active.focusIdentity ?? (focusedNode.nodeId ? String(focusedNode.nodeId) : active.tag + ":" + role + ":" + name));
       if (visited.has(signature)) { focusOrderComplete = true; break; }
       visited.add(signature);
-      focusVisible ||= active.focusVisible && (active.outlineStyle !== "none" && active.outlineWidth !== "0px" || active.boxShadowVisible);
+      focusVisible ||= active.visibleIndicator;
       focusOrder.push({ role, namePresent: Boolean(name), name: active.inDataRow || !active.inMain ? undefined : name || undefined, nameRedacted: (active.inDataRow || !active.inMain) && Boolean(name), descriptionPresent: Boolean(ax?.description?.value), valuePresent: ax?.value?.value !== undefined && ax.value.value !== "", states: Object.fromEntries((ax?.properties ?? []).filter((property) => property.name && stateNames.has(property.name)).map((property) => [property.name!, property.value?.value ?? true])), focusVisible: active.focusVisible, visibleIndicator: active.outlineStyle !== "none" && active.outlineWidth !== "0px" || active.boxShadowVisible });
     }
   }
@@ -676,7 +759,7 @@ async function inspectChromiumAccessibility(page: Page, root: ReturnType<Page["g
     unnamedControls,
     tables,
     liveRegions,
-    focus: { keyboardTabOrder: focusOrder, focusableCountVisited: focusOrder.length, focusOrderComplete, focusVisible },
+    focus: { keyboardTabOrder: focusOrder, focusableCountVisited: focusOrder.length, focusOrderComplete, focusVisible, focusTarget },
   };
 }
 
@@ -715,6 +798,16 @@ async function runPendingOperationalMatrix(page: Page) {
   const loginResponsePromise = page.waitForResponse((response) => response.request().method() === "POST" && new URL(response.url()).pathname.replace(/\/$/, "") === "/api/auth/login" && !(response.status() >= 300 && response.status() < 400));
   await authenticateFromLogin(page);
   expect((await loginResponsePromise).status()).toBe(200);
+  const visualPointer = page.locator("#gerit-e2e-pointer");
+  await expect(visualPointer, "the visual pointer must be active during the login interaction").toHaveClass(/visible/);
+  const visualPointerStyles = await visualPointer.evaluate((element) => ({
+    transition: getComputedStyle(element).transitionDuration,
+    pointerEvents: getComputedStyle(element).pointerEvents,
+    ariaHidden: element.getAttribute("aria-hidden"),
+    motion: element.getAttribute("data-motion"),
+  }));
+  expect(visualPointerStyles).toMatchObject({ transition: expect.stringContaining("0.08s"), pointerEvents: "none", ariaHidden: "true", motion: "request-animation-frame-damped" });
+  await installCommittedBaselinePalette(page);
   await expect(page.getByTestId("workspace-header-controls")).toHaveAttribute("data-preferences-hydrated", "true");
   await expect(page.getByTestId("theme-toggle")).toBeEnabled();
   const cdp = await page.context().newCDPSession(page);
@@ -821,15 +914,15 @@ async function runPendingOperationalMatrix(page: Page) {
     } catch (error) {
       const result = stage === "matrix" ? "FAIL" : "NOT_TESTED";
       const errorSummary = error instanceof Error ? error.message.split(/\r?\n/, 1)[0].replace(/https?:\/\/\S+/g, "<url>").replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "<email>"): "Unknown failure";
+      const matcherResult = typeof error === "object" && error !== null && "matcherResult" in error
+        ? (error as { matcherResult?: { actual?: unknown; expected?: unknown } }).matcherResult
+        : undefined;
+      const safeMatcherValue = (value: unknown) => ["number", "boolean"].includes(typeof value) || value === null ? value : undefined;
+      const errorLocation = error instanceof Error ? error.stack?.match(/design-system-read-only-visual-journey\.spec\.ts:(\d+:\d+)/)?.[1] ?? null : null;
       const alertText = await page.getByRole("alert").allTextContents().catch(() => [] as string[]);
       const alertKinds = alertText.map((text) => /failed to fetch/i.test(text) ? "network-failure" : /não foi possível guardar|não foi possível salvar|unable to save|no se pudieron guardar/i.test(text) ? "blocked-save-feedback" : "other-alert");
       const alertDetails = await page.getByRole("alert").evaluateAll((elements) => elements.map((element) => ({ tag: element.tagName.toLowerCase(), testId: element.getAttribute("data-testid"), className: typeof element.className === "string" ? element.className.split(/\s+/).slice(0, 4) : [], textLength: element.textContent?.trim().length ?? 0 }))).catch(() => [] as Array<Record<string, unknown>>);
-      failures.push({ matrixId: pending.id, stage, result, errorType: error instanceof Error ? error.name : "UnknownError", errorSummary, observedReads: reads.slice(-5), alertKinds, alertDetails });
-      if (pending.id === "team-members-list" && stage === "sidebar-navigation" && reads.some((read) => read.path === "/api/gerit/v1/team-members/paged/" && read.status === 404)) {
-        const toastCloses = page.locator("[toast-close]");
-        for (const toastClose of await toastCloses.all()) await toastClose.evaluate((button) => (button as HTMLButtonElement).click());
-        await expect(toastCloses).toHaveCount(0);
-      }
+      failures.push({ matrixId: pending.id, stage, result, errorType: error instanceof Error ? error.name : "UnknownError", errorSummary, errorLocation, expected: safeMatcherValue(matcherResult?.expected), actual: safeMatcherValue(matcherResult?.actual), observedReads: reads.slice(-5), alertKinds, alertDetails });
       for (const theme of ["light", "dark"] as const) for (const viewport of ["desktop", "mobile"] as const) {
         if (!matrix.some((item) => item.matrixId === pending.id && item.theme === theme && item.viewport === viewport)) matrix.push({ matrixId: pending.id, capability: pending.capability, surface: pending.kind, theme, viewport, result, reason: "execution did not produce the screenshot and structural assertions" });
       }
@@ -851,6 +944,7 @@ async function runPendingOperationalMatrix(page: Page) {
   const a11yRecords = accessibility.filter((item) => Object.hasOwn(item, "ariaSnapshot"));
   const unnamedControlCount = a11yRecords.reduce((sum, item) => sum + (Array.isArray(item.unnamedControls) ? item.unnamedControls.length : 0), 0);
   const contrastViolationCount = matrix.reduce((sum, item) => sum + Number((item.contrast as { belowInternalAaThreshold: number } | undefined)?.belowInternalAaThreshold ?? 0), 0);
+  const baselineReference = process.env.E2E_PALETTE_PHASE === "baseline";
   const invalidHeaderReferenceCount = a11yRecords.flatMap((item) => Array.isArray(item.tables) ? item.tables : []).reduce((sum, table) => sum + (Array.isArray(table.invalidExplicitReferences) ? table.invalidExplicitReferences.length : 0), 0);
   const userGridEvidence = a11yRecords.filter((item) => item.matrixId === "users-list");
   const userGridSelected = selectedPendingOperationalSurfaces.some((item) => item.id === "users-list");
@@ -863,18 +957,8 @@ async function runPendingOperationalMatrix(page: Page) {
   const accessibilityChecksPassed = a11yRecords.length === expectedCombinationCount && unnamedControlCount === 0 && contrastViolationCount === 0 && invalidHeaderReferenceCount === 0 && userGridSnapshotPass && userGridHeadersPass && cellRowsPass && keyboardFocusPass && keyboardOrderPass;
   const allSelectedCombinationsPassed = matrix.length === expectedCombinationCount && matrix.every((item) => item.result === "PASS") && failures.length === 0 && integrityFailures.length === 0 && accessibilityChecksPassed;
   const uncaptured = matrix.filter((item) => item.result !== "PASS");
-  const onlyTeamMembersNotTested = uncaptured.length === 4 && uncaptured.every((item) => item.matrixId === "team-members-list" && item.result === "NOT_TESTED");
-  const teamMembers404 = failures.length === 1
-    && failures[0].matrixId === "team-members-list"
-    && failures[0].stage === "sidebar-navigation"
-    && (failures[0].observedReads as SafeRequest[]).some((read) => read.path === "/api/gerit/v1/team-members/paged/" && read.status === 404);
-  const knownExternalBlocker = !pendingSurfaceFilter
-    && selectedPendingOperationalSurfaces.some((item) => item.id === "team-members-list")
-    && matrix.length === expectedCombinationCount
-    && onlyTeamMembersNotTested
-    && teamMembers404
-    && integrityFailures.length === 0;
-  const status = allSelectedCombinationsPassed ? pendingSurfaceFilter ? "FOCUSED_PASS" : "PASS" : knownExternalBlocker ? "PARTIAL" : "FAIL";
+  const baselineReferenceComplete = baselineReference && matrix.length === expectedCombinationCount && matrix.every((item) => item.result === "PASS") && failures.length === 0 && integrityFailures.length === 0 && a11yRecords.length === expectedCombinationCount;
+  const status = baselineReferenceComplete ? "BASELINE_REFERENCE" : allSelectedCombinationsPassed ? pendingSurfaceFilter ? "FOCUSED_PASS" : "PASS" : "FAIL";
   await cdp.detach();
   const blockedPreferences = blockedRequests.filter((request) => request.path.includes("/user-preferences/"));
   const unexpectedWrites = blockedRequests.filter((request) => !request.path.includes("/user-preferences/"));
@@ -882,6 +966,7 @@ async function runPendingOperationalMatrix(page: Page) {
     schemaVersion: 1, status, runId, sourceCommit, sourceFingerprint, generatedAtUtc: new Date().toISOString(),
     runner: "official Playwright Test Chromium headed, maximized, configured slow motion",
     loginHttp: 200, matrixCount: matrix.length, captureCount: captureEvidence.length,
+    visualPointer: { observedDuringLogin: true, redColor: "#ff3b30", motion: visualPointerStyles.motion, transitionDuration: visualPointerStyles.transition, clickPulse: "gerit-e2e-click 450ms", pointerEvents: "none", ariaHidden: true },
     cleanup: { businessWritesReachedQa: false, writesBlockedBeforeNetwork: blockedRequests.length - blockedPreferences.length, preferenceWritesBlockedBeforeNetwork: blockedPreferences.length, unexpectedWrites: unexpectedWrites.length },
     accessibilityAcceptance: { complete: a11yRecords.length === expectedCombinationCount, exposedInteractiveControlsUnnamed: unnamedControlCount, internalContrastViolations: contrastViolationCount, invalidTableHeaderReferences: invalidHeaderReferenceCount, userGridSnapshotPass, userGridHeadersPass, cellRowsPass, keyboardFocusPass, keyboardOrderPass, pass: accessibilityChecksPassed },
     matrix, captures: captureEvidence, interactions, accessibility, integrity, contactSheets, failures,
@@ -890,13 +975,17 @@ async function runPendingOperationalMatrix(page: Page) {
   await writeFile(resolve(directory, "read-only-visual-report.json"), JSON.stringify(report, null, 2) + "\n", "utf8");
   expect(a11yRecords, "each theme and viewport combination must capture ARIA and Chromium accessibility evidence").toHaveLength(expectedCombinationCount);
   expect(a11yRecords.flatMap((item) => Array.isArray(item.unnamedControls) ? item.unnamedControls : []), "exposed interactive controls must have Chromium-computed accessible names").toEqual([]);
-  expect(matrix.filter((item) => selectedPendingOperationalSurfaces.some((surface) => surface.id === item.matrixId)).reduce((sum, item) => sum + Number((item.contrast as { belowInternalAaThreshold: number }).belowInternalAaThreshold), 0), "no sampled visible text may fall below the existing internal AA contrast threshold").toBe(0);
+  if (!baselineReference) {
+    expect(matrix.filter((item) => selectedPendingOperationalSurfaces.some((surface) => surface.id === item.matrixId)).reduce((sum, item) => sum + Number((item.contrast as { belowInternalAaThreshold: number }).belowInternalAaThreshold), 0), "no sampled visible text may fall below the existing internal AA contrast threshold").toBe(0);
+  }
   expect(a11yRecords.flatMap((item) => Array.isArray(item.tables) ? item.tables : []).flatMap((table) => Array.isArray(table.invalidExplicitReferences) ? table.invalidExplicitReferences : []), "explicit table header references must resolve").toEqual([]);
   expect(userGridEvidence.every((item) => ((item.ariaSnapshot as { roleCounts?: Record<string, number> }).roleCounts?.table ?? 0) > 0), "Users ARIA snapshots must expose the HubGrid as a table").toBe(true);
   expect(userGridEvidence.every((item) => Array.isArray(item.tables) && item.tables.some((table) => Number(table.headerCount) > 0 && Number(table.dataRowCount) > 0)), "Users table must expose column headers and data rows").toBe(true);
   expect(a11yRecords.flatMap((item) => Array.isArray(item.tables) ? item.tables : []).every((table) => table.allCellsUnderRows === true), "data cells must remain structurally associated with table rows").toBe(true);
-  expect(a11yRecords.every((item) => (item.focus as { focusVisible?: boolean }).focusVisible === true), "keyboard focus must remain visible in every theme and viewport").toBe(true);
-  expect(a11yRecords.filter((item) => item.viewport === "desktop").every((item) => { const focus = item.focus as { focusableCountVisited?: number; focusOrderComplete?: boolean }; return focus.focusOrderComplete === true && Number(focus.focusableCountVisited) > 0; }), "desktop Tab order must be traversed to the cycle in both themes").toBe(true);
+  if (!baselineReference) {
+    expect(a11yRecords.every((item) => (item.focus as { focusVisible?: boolean }).focusVisible === true), "keyboard focus must remain visible in every theme and viewport").toBe(true);
+    expect(a11yRecords.filter((item) => item.viewport === "desktop").every((item) => { const focus = item.focus as { focusableCountVisited?: number; focusOrderComplete?: boolean }; return focus.focusOrderComplete === true && Number(focus.focusableCountVisited) > 0; }), "desktop Tab order must be traversed to the cycle in both themes").toBe(true);
+  }
   if (completionMode && selectedPendingOperationalSurfaces.some((item) => item.id === "users-detail")) {
     const affected = accessibility.filter((item) => ["users-detail", "clients-create", "clients-detail"].includes(String(item.matrixId)));
     expect(affected.reduce((sum, item) => sum + Number(item.unnamedControls), 0), "visible, exposed controls must have an accessible name").toBe(0);
@@ -912,13 +1001,115 @@ async function runPendingOperationalMatrix(page: Page) {
   expect(unexpectedWrites, "read-only run must not reach or attempt business mutations").toEqual([]);
   expect(integrityFailures, "all original PNGs must match their manifest SHA and resolution").toEqual([]);
   expect(
-    uncaptured.filter((item) => !(knownExternalBlocker && item.matrixId === "team-members-list" && item.result === "NOT_TESTED")),
-    "all selected combinations must pass except the explicitly documented Team Members QA 404 blocker",
+    uncaptured,
+    "all selected combinations must pass",
   ).toEqual([]);
-  expect(failures.length === 0 || knownExternalBlocker, "only the exact Team Members QA 404 blocker may produce a partial run").toBe(true);
+  expect(failures, "all selected surface journeys must complete").toEqual([]);
   expect(matrix).toHaveLength(expectedCombinationCount);
 }
 
+test("Varal palette auxiliary read-only screenshot matrix", async ({ page }) => {
+  test.skip(process.env.E2E_PALETTE_CAPTURE_EXTRAS !== "true", "Auxiliary palette captures are opt-in for this visual experiment.");
+  test.setTimeout(300_000);
+  const phase = process.env.E2E_PALETTE_PHASE;
+  if (phase !== "baseline" && phase !== "varal") throw new Error("E2E_PALETTE_PHASE must be baseline or varal.");
+  const sourceCommit = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+  const baselineSourceCommit = execFileSync("git", ["merge-base", "HEAD", "origin/develop"], { encoding: "utf8" }).trim();
+  const sourceFingerprint = execFileSync(process.execPath, ["--input-type=module", "-e", "import { computeSourceFingerprint } from './scripts/e2e/build-fingerprint.mjs'; console.log(await computeSourceFingerprint());"], { encoding: "utf8" }).trim();
+  const baselineSource = phase === "baseline" ? execFileSync("git", ["show", baselineSourceCommit + ":app/globals.css"], { encoding: "utf8" }) : null;
+  const extractThemeTokens = (source: string, selector: string) => {
+    const match = source.match(new RegExp(selector + "\\s*\\{([\\s\\S]*?)\\n\\s*\\}", "m"));
+    if (!match) throw new Error("Unable to resolve the committed baseline theme tokens.");
+    return match[1];
+  };
+  const baselineCompatibilityCss = baselineSource
+    ? `:root {${extractThemeTokens(baselineSource, ":root")} --brand: var(--primary); --brand-foreground: var(--primary-foreground); --action: var(--primary); --action-foreground: var(--primary-foreground); --action-hover: var(--primary-hover);}
+      .dark {${extractThemeTokens(baselineSource, "\\.dark")} --brand: var(--primary); --brand-foreground: var(--primary-foreground); --action: var(--primary); --action-foreground: var(--primary-foreground); --action-hover: var(--primary-hover);}
+      [data-testid="hub-nav-root"] { background-color: hsl(var(--card)) !important; color: hsl(var(--foreground)) !important; border-color: hsl(var(--border)) !important; }
+      [data-testid="hub-nav-root"] .text-muted-foreground { color: hsl(var(--muted-foreground)) !important; }
+      [data-testid="hub-nav-root"] .text-foreground { color: hsl(var(--foreground)) !important; }
+      [data-testid="hub-nav-root"] [class~="text-sidebar-foreground"], [data-testid="hub-nav-root"] [class~="text-sidebar-foreground/80"] { color: hsl(var(--foreground)) !important; }
+      [data-testid="desktop-sidebar"], [data-testid="mobile-menu"] { background-color: hsl(var(--card)) !important; color: hsl(var(--foreground)) !important; border-color: hsl(var(--border)) !important; }
+      [data-testid="hub-menu-root"] a:hover, [data-testid="hub-menu-root"] [data-active="true"], [data-testid="hub-menu-root"] button:hover { background-color: hsl(var(--secondary)) !important; color: hsl(var(--foreground)) !important; }
+      [data-testid="hub-menu-root"] .text-sidebar-primary { color: hsl(var(--primary)) !important; }
+      [data-testid="hub-menu-root"] .bg-sidebar-primary { background-color: hsl(var(--primary)) !important; }
+      [data-testid="user-profile-menu-root"] > button { background-color: hsl(var(--primary)) !important; color: hsl(var(--primary-foreground)) !important; }
+      .dark input[role="switch"] + span span { background-color: hsl(var(--primary-foreground)) !important; }
+      button.bg-action, a.bg-action, [role="button"].bg-action { background-color: hsl(var(--primary)) !important; color: hsl(var(--primary-foreground)) !important; }
+      button.bg-action:hover:not(:disabled), a.bg-action:hover, [role="button"].bg-action:hover { background-color: hsl(var(--primary-hover)) !important; }`
+    : null;
+  const installBaselineCompatibility = async () => {
+    if (!baselineCompatibilityCss) return;
+    await page.evaluate((content) => {
+      document.getElementById("varal-baseline-compatibility")?.remove();
+      const style = document.createElement("style");
+      style.id = "varal-baseline-compatibility";
+      style.textContent = content;
+      document.head.append(style);
+    }, baselineCompatibilityCss);
+  };
+  const directory = resolve(".e2e-debug/varal-palette-experiment", phase);
+  await mkdir(directory, { recursive: true });
+  const blockedRequests: BlockedRequest[] = [];
+  const reads: SafeRequest[] = [];
+  const evidence: Array<Record<string, unknown>> = [];
+  await installReadOnlyApiGuard(page, blockedRequests);
+  observeBusinessReads(page, reads);
+  await installVisualPointer(page);
+  await page.addInitScript(() => { localStorage.setItem("theme", "light"); });
+  await page.goto("/login/", { waitUntil: "domcontentloaded" });
+  await installBaselineCompatibility();
+  const loginRoot = page.getByTestId("login-screen-root");
+  await expect(loginRoot).toHaveAttribute("data-hydrated", "true");
+  await page.locator('input[type="email"]').evaluate((input: HTMLInputElement) => { input.value = "design.review@example.invalid"; });
+
+  const captureAuxiliary = async (surfaceId: string, root: ReturnType<Page["getByTestId"]>, theme: "light" | "dark", viewport: { name: "desktop" | "mobile"; width: number; height: number }) => {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    await expect(root).toBeVisible();
+    await waitForVisualStability(page);
+    await page.evaluate(async () => { await document.fonts.ready; await Promise.all(Array.from(document.images, image => image.decode().catch(() => undefined))); });
+    if (surfaceId === "dashboard") {
+      const profile = page.getByTestId("user-profile-menu-root").locator(":scope > button");
+      await profile.evaluate(button => { button.textContent = "DV"; });
+    }
+    const path = resolve(directory, surfaceId + "-" + theme + "-" + viewport.name + ".png");
+    const image = await page.screenshot({ path, fullPage: false, animations: "disabled" });
+      evidence.push({ matrixId: surfaceId, capability: surfaceId, surface: surfaceId, route: safePath(new URL(page.url()).pathname), theme, viewport: viewport.name, expectedResolution: { width: viewport.width, height: viewport.height }, observedResolution: { width: image.readUInt32BE(16), height: image.readUInt32BE(20) }, sha256: createHash("sha256").update(image).digest("hex"), path: relative(process.cwd(), path).replaceAll("\\", "/") });
+  };
+  const viewports = [
+    { name: "desktop" as const, width: 1440, height: 900 },
+    { name: "mobile" as const, width: 390, height: 844 },
+  ];
+  for (const theme of ["light", "dark"] as const) {
+    const applied = await page.locator("html").evaluate(element => element.classList.contains("dark") ? "dark" : "light");
+    if (applied !== theme) await page.getByRole("button", { name: /alternar tema|toggle theme/i }).click();
+    await expect.poll(() => page.locator("html").evaluate(element => element.classList.contains("dark") ? "dark" : "light")).toBe(theme);
+    for (const viewport of viewports) await captureAuxiliary("login", loginRoot, theme, viewport);
+  }
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const loginResponsePromise = page.waitForResponse(response => response.request().method() === "POST" && new URL(response.url()).pathname.replace(/\/$/, "") === "/api/auth/login" && !(response.status() >= 300 && response.status() < 400));
+  await authenticateFromLogin(page);
+  expect((await loginResponsePromise).status()).toBe(200);
+  await installBaselineCompatibility();
+  await expect(page.getByTestId("workspace-shell-root")).toBeVisible();
+  const dashboardRoot = page.getByTestId("gerit-dashboard-home-root");
+  await expect(dashboardRoot).toBeVisible();
+  await expect(page.getByTestId("workspace-header-controls")).toHaveAttribute("data-preferences-hydrated", "true");
+  for (const theme of ["light", "dark"] as const) {
+    await applyCaptureTheme(page, theme, "actions", blockedRequests);
+    for (const viewport of viewports) await captureAuxiliary("dashboard", dashboardRoot, theme, viewport);
+  }
+
+  const preferenceWrites = blockedRequests.filter(request => request.path.includes("/user-preferences/") && !["GET", "HEAD"].includes(request.method));
+  const unexpectedWrites = blockedRequests.filter(request => !request.path.includes("/user-preferences/"));
+  expect(unexpectedWrites, "auxiliary read-only captures must not attempt business writes").toEqual([]);
+  const contactSheets = await createContactSheets(page.context(), directory, evidence);
+  expect(contactSheets).toHaveLength(4);
+  expect(contactSheets.every((sheet) => sheet.items === 2), "each theme and viewport contact sheet must compare Login and Dashboard").toBe(true);
+  await writeFile(resolve(directory, "auxiliary-captures.json"), JSON.stringify({ phase, sourceCommit, baselineSourceCommit, paletteSource: phase === "baseline" ? "committed origin/develop color tokens with legacy component mapping" : "working-tree Varal tokens", sourceFingerprint, generatedAtUtc: new Date().toISOString(), runner: "official Playwright Test Chromium headed, maximized, configured slow motion", loginHttp: 200, matrixCount: evidence.length, captures: evidence, contactSheets, businessReads: reads, cleanup: { businessWritesReachedQa: false, preferenceWritesBlockedBeforeNetwork: preferenceWrites.length, unexpectedWrites: unexpectedWrites.length } }, null, 2) + "\n", "utf8");
+  expect(evidence).toHaveLength(8);
+});
 test("synthetic business and preference writes are blocked before network", async ({ page }) => {
   const blockedRequests: BlockedRequest[] = [];
   const responses: string[] = [];
@@ -956,7 +1147,8 @@ test("synthetic business and preference writes are blocked before network", asyn
   expect(responses).toEqual([]);
 });
 
-test(completionMode ? "complete 48 pending visual combinations read-only" : "real QA visual surface in Light and Dark at Desktop and Mobile viewports", async ({ page }) => {
+test(completionMode ? "complete pending visual combinations read-only" : "real QA visual surface in Light and Dark at Desktop and Mobile viewports", async ({ page }) => {
+  await installVisualPointer(page);
   if (completionMode) { await runPendingOperationalMatrix(page); return; }
   test.setTimeout(300_000);
   const blockedRequests: BlockedRequest[] = [];
@@ -1129,4 +1321,777 @@ test(completionMode ? "complete 48 pending visual combinations read-only" : "rea
     await mkdir(resolve(statusPath, ".."), { recursive: true });
     await writeFile(statusPath, JSON.stringify({ status: "PASS", capability, screenshots: combinations.length }), "utf8");
   }
+});
+
+test("Varal interactive global navigation read-only smoke", async ({ page, browser }) => {
+  test.skip(process.env.E2E_NAVIGATION_SMOKE !== "true", "Complete navigation interactions are opt-in for the palette experiment.");
+  test.setTimeout(900_000);
+  if (process.env.E2E_PALETTE_PHASE !== "varal") throw new Error("Interactive navigation smoke must run against the Varal palette.");
+
+  const blockedRequests: BlockedRequest[] = [];
+  const reads: SafeRequest[] = [];
+  const sourceCommit = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+  const sourceFingerprint = execFileSync(process.execPath, ["--input-type=module", "-e", "import { computeSourceFingerprint } from './scripts/e2e/build-fingerprint.mjs'; console.log(await computeSourceFingerprint());"], { encoding: "utf8" }).trim();
+  const runId = Date.now().toString(36) + "-" + process.pid.toString(36);
+  const directory = resolve(".e2e-debug/varal-palette-experiment/navigation", sourceCommit.slice(0, 12) + "-" + runId);
+  await mkdir(directory, { recursive: true });
+  const evidence: Array<Record<string, unknown>> = [];
+  const coverage: Array<Record<string, unknown>> = [];
+  const userMenuCoverage: Array<Record<string, unknown>> = [];
+  const mouseTrail: Array<Record<string, unknown>> = [];
+  const lastMousePoint = new WeakMap<Page, { x: number; y: number }>();
+  let screenshotIndex = 0;
+
+  await installReadOnlyApiGuard(page, blockedRequests);
+  let visualPreferenceTheme: "light" | "dark" = "light";
+  const installVisualPreferenceTheme = async (target: Page) => target.route("**/api/gerit/v1/user-preferences/user/**", async (route) => {
+    if (route.request().method().toUpperCase() !== "GET") {
+      await route.fallback();
+      return;
+    }
+    const response = await route.fetch();
+    if (response.status() !== 200) {
+      await route.fulfill({ response });
+      return;
+    }
+    const payload = await response.json() as Record<string, unknown>;
+    await route.fulfill({ response, json: { ...payload, appearance: visualPreferenceTheme } });
+  });
+  await installVisualPreferenceTheme(page);
+  observeBusinessReads(page, reads);
+  await installVisualPointer(page);
+  const authenticateReadOnly = async (target: Page) => {
+    try {
+      await authenticateFromLogin(target);
+    } catch (error) {
+      for (const selector of ['input[type="email"]', 'input[type="password"]']) {
+        const field = target.locator(selector);
+        if (await field.count().catch(() => 0)) await field.evaluate((input) => {
+          const valueSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+          valueSetter?.call(input, "");
+          input.dispatchEvent(new Event("input", { bubbles: true }));
+          input.dispatchEvent(new Event("change", { bubbles: true }));
+        }).catch(() => undefined);
+      }
+      throw error;
+    }
+  };
+  await authenticateReadOnly(page);
+  await expect(page.getByTestId("workspace-shell-root")).toBeVisible();
+  await expect(page.getByTestId("workspace-header-controls")).toHaveAttribute("data-preferences-hydrated", "true");
+
+  const safeScreenshot = async (target: Page, name: string, viewport: "desktop" | "mobile", theme: "light" | "dark") => {
+    await expect(target.getByTestId("workspace-header-controls")).toHaveAttribute("data-preferences-hydrated", "true");
+    const appliedTheme = await target.locator("html").evaluate((element) => element.classList.contains("dark") ? "dark" : "light");
+    expect(appliedTheme, `${name} must capture the requested ${theme} theme`).toBe(theme);
+    await waitForVisualStability(target);
+    const stableTheme = await target.locator("html").evaluate((element) => ({
+      theme: element.classList.contains("dark") ? "dark" : "light",
+      muted: getComputedStyle(element).getPropertyValue("--muted").trim().split(/\s+/).map((part) => Number.parseFloat(part)),
+    }));
+    expect(stableTheme.theme, `${name} theme must remain applied after visual transitions settle`).toBe(theme);
+    expect(stableTheme.muted, `${name} must expose the settled ${theme} semantic palette`).toHaveLength(3);
+    (theme === "dark" ? [213.91, 35.94, 25.1] : [212, 42.86, 93.14]).forEach((value, index) => {
+      expect(stableTheme.muted[index], `${name} ${theme} palette token ${index + 1}`).toBeCloseTo(value, 1);
+    });
+    await sanitizeCaptureData(target, "users", surfaces.users);
+    await target.evaluate(() => {
+      const profile = document.querySelector<HTMLElement>("[data-testid='user-profile-menu-root'] > button");
+      if (profile) profile.textContent = "DV";
+      const displayName = document.querySelector<HTMLElement>("[data-testid='user-profile-name']");
+      const displayEmail = document.querySelector<HTMLElement>("[data-testid='user-profile-email']");
+      if (displayName) displayName.textContent = "Utilizador de teste";
+      if (displayEmail) displayEmail.textContent = "utilizador@example.test";
+    });
+    const contrast = await measureContrast(target);
+    expect(contrast.belowInternalAaThreshold, name + " has rendered text or icon contrast below the internal threshold: " + JSON.stringify(contrast.lowContrastSamples)).toBe(0);
+    screenshotIndex += 1;
+    const fileName = String(screenshotIndex).padStart(3, "0") + "-" + name.replace(/[^a-z0-9-]+/gi, "-").toLowerCase() + ".png";
+    const screenshot = await target.screenshot({ path: resolve(directory, fileName), fullPage: false, animations: "disabled" });
+    evidence.push({ state: name, viewport, theme, route: safePath(new URL(target.url()).pathname), contrast, screenshot: fileName, sha256: createHash("sha256").update(screenshot).digest("hex") });
+    return contrast;
+  };
+
+  const moveMouseNaturally = async (target: Page, locator: ReturnType<Page["getByTestId"]>, action: "hover" | "click") => {
+    const bounds = await locator.boundingBox();
+    if (!bounds) throw new Error("Mouse target has no visible hit area.");
+    const viewport = target.viewportSize() ?? await target.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight }));
+    const from = lastMousePoint.get(target) ?? { x: 8, y: 8 };
+    const index = mouseTrail.length;
+    const destination = {
+      x: Math.max(2, Math.min(viewport.width - 2, bounds.x + bounds.width * (index % 2 === 0 ? 0.46 : 0.54))),
+      y: Math.max(2, Math.min(viewport.height - 2, bounds.y + bounds.height * (index % 3 === 0 ? 0.46 : 0.54))),
+    };
+    const dx = destination.x - from.x;
+    const dy = destination.y - from.y;
+    const distance = Math.hypot(dx, dy);
+    const steps = Math.max(6, Math.min(14, Math.ceil(distance / 90)));
+    const constrainedFlyoutEntry = action === "hover" && await locator.evaluate((element) => Boolean(element.closest('[data-testid="workspace-sidebar-flyout"]'))).catch(() => false);
+    const curve = constrainedFlyoutEntry ? 0 : Math.max(-48, Math.min(48, (index % 2 === 0 ? 1 : -1) * distance * 0.08));
+    const control1 = constrainedFlyoutEntry
+      ? { x: from.x + dx / 3, y: from.y + dy / 3 }
+      : { x: from.x + dx * 0.28 - dy * 0.08, y: from.y + dy * 0.28 + curve };
+    const control2 = constrainedFlyoutEntry
+      ? { x: from.x + dx * 2 / 3, y: from.y + dy * 2 / 3 }
+      : { x: from.x + dx * 0.72 + dy * 0.08, y: from.y + dy * 0.72 + curve * 0.35 };
+    for (let step = 1; step <= steps; step += 1) {
+      const t = step / steps;
+      const inverse = 1 - t;
+      const x = inverse ** 3 * from.x + 3 * inverse ** 2 * t * control1.x + 3 * inverse * t ** 2 * control2.x + t ** 3 * destination.x;
+      const y = inverse ** 3 * from.y + 3 * inverse ** 2 * t * control1.y + 3 * inverse * t ** 2 * control2.y + t ** 3 * destination.y;
+      await target.mouse.move(
+        Math.max(1, Math.min(viewport.width - 1, x)),
+        Math.max(1, Math.min(viewport.height - 1, y)),
+      );
+    }
+    lastMousePoint.set(target, destination);
+    await target.waitForTimeout(32);
+    const pointer = target.locator("#gerit-e2e-pointer");
+    await expect(pointer).toHaveClass(/visible/);
+    const pointerMotion = await pointer.evaluate((element) => ({
+      transition: getComputedStyle(element).transitionDuration,
+      pointerEvents: getComputedStyle(element).pointerEvents,
+      ariaHidden: element.getAttribute("aria-hidden"),
+      motion: element.getAttribute("data-motion"),
+    }));
+    expect(pointerMotion).toMatchObject({ transition: expect.stringContaining("0.08s"), pointerEvents: "none", ariaHidden: "true", motion: "request-animation-frame-damped" });
+    const identity = await locator.evaluate((element) => ({
+      testId: element.getAttribute("data-testid"),
+      role: element.getAttribute("role") ?? element.tagName.toLowerCase(),
+    })).catch(() => ({ testId: null, role: "detached-target" }));
+    mouseTrail.push({ action, route: safePath(new URL(target.url()).pathname), ...identity, from, to: destination, steps, durationMs: steps * 30 + 32, pointerVisible: true, pointerMotion: pointerMotion.motion, pointerTransition: pointerMotion.transition });
+  };
+
+  const humanClick = async (target: Page, locator: ReturnType<Page["getByTestId"]>) => {
+    await expect(locator).toBeVisible();
+    await moveMouseNaturally(target, locator, "click");
+    await target.mouse.down();
+    await expect(target.locator("#gerit-e2e-pointer")).toHaveClass(/clicked/);
+    await target.waitForTimeout(65);
+    await target.mouse.up();
+    await target.waitForTimeout(90);
+  };
+
+  const humanHover = async (target: Page, locator: ReturnType<Page["getByTestId"]>) => {
+    await expect(locator).toBeVisible();
+    await moveMouseNaturally(target, locator, "hover");
+  };
+
+  const inventoryFor = async (container: ReturnType<Page["getByTestId"]>) => container.evaluate((nav) =>
+    Array.from(nav.querySelectorAll<HTMLButtonElement>("button[data-sidebar-section][aria-controls]")).map((trigger) => {
+      const key = trigger.dataset.sidebarSection ?? "";
+      const sectionContent = document.getElementById(trigger.getAttribute("aria-controls") ?? "");
+      return {
+        key,
+        title: trigger.innerText.trim(),
+        items: Array.from(sectionContent?.querySelectorAll<HTMLAnchorElement>("a[href]") ?? []).map((link) => ({
+          label: link.innerText.trim(),
+          href: link.getAttribute("href") ?? "",
+          disabled: link.getAttribute("aria-disabled") === "true" || link.hasAttribute("disabled"),
+        })),
+      };
+    }),
+  );
+  const inventorySignature = (inventory: Array<{ key: string; items: Array<{ href: string }> }>) => JSON.stringify(
+    inventory.map((section) => [section.key, section.items.map((item) => item.href).sort()]).sort(([left], [right]) => String(left).localeCompare(String(right))),
+  );
+
+  const routeOutcome = async (target: Page) => {
+    const main = target.locator("main");
+    if (!(await main.count()) || !(await main.isVisible())) return "NOT_IMPLEMENTED";
+    const text = (await main.innerText()).toLocaleLowerCase();
+    if (/page not found|not found|página não encontrada|página inexistente|404/.test(text)) return "NOT_IMPLEMENTED";
+    if (/not authorized|unauthorized|sem autorização|sem permissões|acesso negado|forbidden/.test(text)) return "NOT_AUTHORIZED";
+    return text.trim().length > 0 ? "PASS" : "FAIL";
+  };
+
+  const clickRoute = async (target: Page, href: string, item: { key: string; label: string; disabled?: boolean }, section: { key: string; title: string }, theme: "light" | "dark", mode: string, viewport: "desktop" | "mobile", useTouch: boolean, targetBlockedRequests: BlockedRequest[] = blockedRequests) => {
+    const normalizedPath = (value: string) => new URL(value, "http://127.0.0.1:3100").pathname.replace(/\/+$/, "") || "/";
+    let container: ReturnType<Page["getByTestId"]>;
+    let link: ReturnType<Page["getByRole"]>;
+
+    if (viewport === "mobile") {
+      const menu = target.getByTestId("mobile-menu");
+      if (!(await menu.isVisible())) {
+        const hamburger = target.getByTestId("hamburger-menu");
+        if (useTouch) {
+          await hamburger.tap();
+      } else await humanClick(target, hamburger);
+      }
+      await expect(menu).toBeVisible();
+      container = menu;
+    } else {
+      container = target.getByTestId("desktop-sidebar");
+    }
+
+    const sectionToggle = container.locator(`[data-sidebar-section="${section.key}"]`);
+    if (viewport === "mobile") {
+      if (await sectionToggle.getAttribute("aria-expanded") !== "true") {
+        if (useTouch) {
+          await sectionToggle.tap();
+        } else await humanClick(target, sectionToggle);
+      }
+      const contentId = await sectionToggle.getAttribute("aria-controls");
+      const content = container.locator(`[id="${contentId}"]`);
+      link = content.getByRole("link", { name: item.label, exact: true });
+    } else if (mode === "collapsed") {
+      const trigger = container.locator(`[data-sidebar-section-trigger="${section.key}"]`);
+      await humanHover(target, trigger);
+      const flyout = target.getByTestId("workspace-sidebar-flyout");
+      await expect(flyout).toBeVisible();
+      const flyoutLink = flyout.getByRole("link", { name: item.label, exact: true });
+      await expect(flyoutLink).toBeVisible();
+      await humanHover(target, flyoutLink);
+      await expect(target.getByRole("tooltip")).toHaveCount(0);
+      link = flyoutLink;
+    } else {
+      const contentId = await sectionToggle.getAttribute("aria-controls");
+      if (await sectionToggle.getAttribute("aria-expanded") !== "true") await humanClick(target, sectionToggle);
+      const content = container.locator(`[id="${contentId}"]`);
+      link = content.getByRole("link", { name: item.label, exact: true });
+      await humanHover(target, link);
+    }
+
+    await expect(link).toBeVisible();
+    const targetHref = await link.getAttribute("href");
+    if (!targetHref || normalizedPath(targetHref) !== normalizedPath(href)) throw new Error("Navigation inventory href changed before the link was selected.");
+    if (item.disabled) {
+      const contrast = await safeScreenshot(target, `${viewport}-${theme}-${mode}-${section.key}-${item.key}-disabled`, viewport, theme);
+      coverage.push({ viewport, theme, sidebar: mode, section: section.title, option: item.label, href: safePath(normalizedPath(href)), outcome: "NOT_APPLICABLE", reason: "navigation option is disabled in the authenticated UI", ariaDisabled: true, contrast: { minimumRatio: contrast.minimumRatio, violations: contrast.belowInternalAaThreshold }, evidence: evidence[evidence.length - 1]?.screenshot });
+      if (viewport === "mobile") {
+        const closeButton = target.getByTestId("close-mobile-menu");
+        await closeButton.tap();
+      }
+      return "NOT_APPLICABLE";
+    }
+    const previousPath = normalizedPath(new URL(target.url()).pathname);
+    if (useTouch) {
+      await link.tap();
+    } else await humanClick(target, link);
+    await expect(target).toHaveURL((url) => normalizedPath(url.pathname) === normalizedPath(href));
+    // The App Router updates location before the destination has committed its shell.
+    await target.waitForTimeout(75);
+    const isTeamsRoot = normalizedPath(href) === "/teams";
+    if (isTeamsRoot) {
+      await expect(target.getByTestId("teams-page-root"), "the existing Teams capability must finish rendering before navigation classification").toBeVisible({ timeout: 15_000 });
+    }
+    if (viewport === "mobile") {
+      const mobileMenu = target.getByTestId("mobile-menu");
+      if (previousPath === normalizedPath(href) && await mobileMenu.isVisible()) await target.getByTestId("close-mobile-menu").tap();
+      await expect(mobileMenu).toBeHidden();
+    }
+    const shell = target.getByTestId("workspace-shell-root");
+    const shellVisible = await shell.isVisible().catch(() => false);
+    let outcome = isTeamsRoot ? "PASS" : shellVisible ? await routeOutcome(target) : "NOT_IMPLEMENTED";
+    if (outcome === "PASS") await expect(shell).toBeVisible();
+    expect(outcome).not.toBe("FAIL");
+    if (outcome === "NOT_IMPLEMENTED") {
+      if (!shellVisible) {
+        await target.goBack();
+        await expect(target).toHaveURL((url) => normalizedPath(url.pathname) === previousPath);
+        await expect(target.getByTestId("workspace-shell-root")).toBeVisible();
+      }
+      if (viewport === "mobile") {
+        const mobileMenu = target.getByTestId("mobile-menu");
+        if (await mobileMenu.isVisible()) await target.getByTestId("close-mobile-menu").tap();
+        await expect(mobileMenu).toBeHidden();
+      }
+      await setThemeAndVerify(target, theme, viewport, targetBlockedRequests, false);
+    } else {
+      await setThemeAndVerify(target, theme, viewport, targetBlockedRequests, false);
+    }
+    const contrast = await safeScreenshot(target, `${viewport}-${theme}-${mode}-${section.key}-${item.key}`, viewport, theme);
+    const screenshot = evidence[evidence.length - 1]?.screenshot;
+    coverage.push({ viewport, theme, sidebar: mode, section: section.title, option: item.label, href: safePath(normalizedPath(href)), outcome, reason: outcome === "NOT_IMPLEMENTED" ? "route does not render the authenticated workspace shell or a supported page" : null, ariaDisabled: item.disabled, contrast: { minimumRatio: contrast.minimumRatio, violations: contrast.belowInternalAaThreshold }, evidence: screenshot });
+    return outcome;
+  };
+
+  const ensureDesktopExpanded = async (target: Page) => {
+    await target.setViewportSize({ width: 1440, height: 900 });
+    const sidebar = target.getByTestId("desktop-sidebar");
+    await expect(sidebar).toBeVisible();
+    if (await target.getByTestId("workspace-shell-root").getAttribute("data-collapsed") === "true") await humanClick(target, target.getByTestId("toggle-sidebar"));
+    await expect(target.getByTestId("workspace-shell-root")).toHaveAttribute("data-collapsed", "false");
+    return sidebar;
+  };
+
+  const runDesktopNavigation = async (target: Page, theme: "light" | "dark", mode: "expanded" | "collapsed") => {
+    await target.setViewportSize({ width: 1440, height: 900 });
+    const sidebar = target.getByTestId("desktop-sidebar");
+    await expect(sidebar).toBeVisible();
+    const shell = target.getByTestId("workspace-shell-root");
+    const wantsCollapsed = mode === "collapsed";
+    if ((await shell.getAttribute("data-collapsed")) !== String(wantsCollapsed)) await humanClick(target, target.getByTestId("toggle-sidebar"));
+    await expect(shell).toHaveAttribute("data-collapsed", String(wantsCollapsed));
+    if (mode === "expanded") {
+      const logoLink = target.locator('[data-testid="hub-nav-root"] a[aria-label]').first();
+      await expect(logoLink).toBeVisible();
+      await humanHover(target, logoLink);
+      const logoHoverStyle = await logoLink.evaluate((element) => ({ backgroundColor: getComputedStyle(element).backgroundColor, foregroundColor: getComputedStyle(element).color }));
+      coverage.push({ viewport: "desktop", theme, interaction: "logo-hover", result: "PASS", ...logoHoverStyle });
+      await safeScreenshot(target, `desktop-${theme}-logo-hover`, "desktop", theme);
+    }
+    const pointerBlockedBefore = blockedRequests.length;
+    const pointerTrack = await target.getByTestId("hub-nav-root").evaluate((header) => {
+      const bounds = header.getBoundingClientRect();
+      const y = Math.round(bounds.top + bounds.height / 2);
+      const points: number[] = [];
+      for (let x = Math.ceil(bounds.left + 8); x < bounds.right - 8; x += 6) {
+        const hit = document.elementFromPoint(x, y);
+        if (hit && header.contains(hit) && !hit.closest("a,button,input,select,textarea,[role='button'],[role='combobox']")) points.push(x);
+      }
+      return points.length >= 2 ? { startX: points[0], endX: points[points.length - 1], y } : null;
+    });
+    if (pointerTrack) {
+      await target.mouse.move(pointerTrack.startX, pointerTrack.y, { steps: 4 });
+      await target.mouse.down();
+      await target.mouse.move(pointerTrack.endX, pointerTrack.y, { steps: 12 });
+      await target.mouse.up();
+      await target.evaluate(() => window.getSelection()?.removeAllRanges());
+      coverage.push({ viewport: "desktop", theme, sidebar: mode, interaction: "mouse-sweep-and-drag", result: "PASS", target: "non-interactive header background", businessWrites: 0 });
+    } else {
+      coverage.push({ viewport: "desktop", theme, sidebar: mode, interaction: "mouse-sweep-and-drag", result: "NOT_APPLICABLE", reason: "header had fewer than two safe non-interactive pointer coordinates", businessWrites: 0 });
+    }
+    expect(blockedRequests.slice(pointerBlockedBefore).filter((request) => !request.path.includes("/user-preferences/")), "pointer movement and safe header dragging must not attempt business writes").toEqual([]);
+    let inventory = await inventoryFor(sidebar);
+    if (mode === "collapsed") {
+      const sectionTriggers = sidebar.locator("button[data-sidebar-section-trigger]");
+      inventory = [];
+      for (const trigger of await sectionTriggers.all()) {
+        const key = await trigger.getAttribute("data-sidebar-section-trigger") ?? "";
+        const title = await trigger.getAttribute("aria-label") ?? (await trigger.innerText()).trim();
+        await humanHover(target, trigger);
+        const flyout = target.getByTestId("workspace-sidebar-flyout");
+        await expect(flyout).toBeVisible();
+        const items = await flyout.locator("a[href]").evaluateAll((links) => links.map((link) => ({
+          label: (link as HTMLElement).innerText.trim(),
+          href: link.getAttribute("href") ?? "",
+          disabled: link.getAttribute("aria-disabled") === "true" || link.hasAttribute("disabled"),
+        })));
+        inventory.push({ key, title, items });
+      }
+    }
+    for (const section of inventory) {
+      if (mode === "expanded") {
+        const toggle = sidebar.locator(`[data-sidebar-section="${section.key}"]`);
+        await humanHover(target, toggle);
+        if (await toggle.getAttribute("aria-expanded") !== "true") await humanClick(target, toggle);
+        const contentId = await toggle.getAttribute("aria-controls");
+        await expect(sidebar.locator(`[id="${contentId}"]`)).toBeVisible();
+        await safeScreenshot(target, `desktop-${theme}-expanded-section-${section.key}`, "desktop", theme);
+        for (const [index, item] of section.items.entries()) {
+          if (await toggle.getAttribute("aria-expanded") !== "true") await humanClick(target, toggle);
+          const currentContentId = await toggle.getAttribute("aria-controls");
+          const sectionContent = sidebar.locator(`[id="${currentContentId}"]`);
+          const link = sectionContent.getByRole("link", { name: item.label, exact: true });
+          await expect(link).toBeVisible();
+          await humanHover(target, link);
+          await safeScreenshot(target, `desktop-${theme}-expanded-option-hover-${section.key}-${index}`, "desktop", theme);
+          await clickRoute(target, item.href, { ...item, key: section.key + "-" + index }, section, theme, mode, "desktop", false);
+        }
+        if (await toggle.getAttribute("aria-expanded") === "true") await humanClick(target, toggle);
+      } else {
+        const trigger = sidebar.locator(`[data-sidebar-section-trigger="${section.key}"]`);
+        await expect(trigger).toBeVisible();
+        await target.evaluate(() => {
+          const aside = document.querySelector<HTMLElement>('[data-testid="desktop-sidebar"]');
+          if (!aside || aside.dataset.e2eMouseLeaveWatch === "installed") return;
+          aside.dataset.e2eMouseLeaveWatch = "installed";
+          aside.dataset.e2eMouseLeaveCount = "0";
+          aside.addEventListener("mouseleave", () => { aside.dataset.e2eMouseLeaveCount = String(Number(aside.dataset.e2eMouseLeaveCount ?? 0) + 1); });
+        });
+        await humanHover(target, trigger);
+        await expect(trigger, `hovering collapsed section ${section.key} must expand its navigation trigger`).toHaveAttribute("aria-expanded", "true");
+        await expect(target.getByTestId("workspace-shell-root"), `hover state must be retained for ${section.key}`).toHaveAttribute("data-hovered-section", section.key);
+        const flyout = target.getByTestId("workspace-sidebar-flyout");
+        try {
+          await expect(flyout).toBeVisible();
+        } catch {
+          const state = await target.evaluate((key) => {
+            const root = document.querySelector<HTMLElement>('[data-testid="workspace-shell-root"]');
+            const button = document.querySelector<HTMLButtonElement>(`[data-sidebar-section-trigger="${key}"]`);
+            const aside = document.querySelector<HTMLElement>('[data-testid="desktop-sidebar"]');
+            return { collapsed: root?.getAttribute("data-collapsed"), expanded: button?.getAttribute("aria-expanded"), controlledPanelExists: Boolean(button?.getAttribute("aria-controls") && document.getElementById(button.getAttribute("aria-controls")!)), flyoutCount: document.querySelectorAll('[data-testid="workspace-sidebar-flyout"]').length, asideMouseLeaveCount: aside?.dataset.e2eMouseLeaveCount };
+          }, section.key);
+          console.log("[E2E] collapsed hover diagnostics: " + JSON.stringify(state));
+          throw new Error(`Collapsed hover panel failed for ${section.key}: ${JSON.stringify(state)}`);
+        }
+        await expect(target.getByRole("tooltip")).toHaveCount(0);
+        await safeScreenshot(target, `desktop-${theme}-collapsed-hover-section-${section.key}`, "desktop", theme);
+        for (const [index, item] of section.items.entries()) {
+          await humanHover(target, trigger);
+          await expect(flyout).toBeVisible();
+          await expect(trigger).toHaveAttribute("aria-expanded", "true");
+          await expect(target.getByTestId("workspace-shell-root")).toHaveAttribute("data-hovered-section", section.key);
+          const link = flyout.locator(`a[href="${item.href}"]`);
+          await expect(link).toBeVisible();
+          await expect(link).toContainText(item.label);
+          await humanHover(target, link);
+          await expect(flyout).toBeVisible();
+          await safeScreenshot(target, `desktop-${theme}-collapsed-option-hover-${section.key}-${index}`, "desktop", theme);
+          await clickRoute(target, item.href, { ...item, key: section.key + "-" + index }, section, theme, mode, "desktop", false);
+        }
+        await target.mouse.move(1100, 850);
+        await expect(target.getByTestId("workspace-sidebar-flyout")).toHaveCount(0);
+      }
+    }
+
+    if (mode === "expanded") {
+      if (await target.getByTestId("workspace-shell-root").getAttribute("data-collapsed") !== "true") await humanClick(target, target.getByTestId("toggle-sidebar"));
+      await expect(target.getByTestId("workspace-shell-root")).toHaveAttribute("data-collapsed", "true");
+    } else {
+      const trigger = sidebar.locator('[data-sidebar-section-trigger="clients"]');
+      await humanClick(target, trigger);
+      await expect(trigger, "clicking a collapsed section must pin its submenu open").toHaveAttribute("aria-expanded", "true");
+      await expect(shell, "clicking a collapsed section must persist its pinned navigation state").toHaveAttribute("data-pinned-section", "clients");
+      await expect(target.getByTestId("workspace-sidebar-flyout")).toBeVisible();
+      await target.keyboard.press("Escape");
+      await expect(target.getByTestId("workspace-sidebar-flyout")).toHaveCount(0);
+      await expect(trigger).toBeFocused();
+      await target.getByTestId("toggle-sidebar").focus();
+      await trigger.focus();
+      await expect(target.getByTestId("workspace-sidebar-flyout")).toBeVisible();
+      await target.keyboard.press("ArrowRight");
+      await expect(target.getByTestId("workspace-sidebar-flyout").getByRole("link").first()).toBeFocused();
+      await target.keyboard.press("Escape");
+      await expect(target.getByTestId("workspace-sidebar-flyout")).toHaveCount(0);
+      if (await target.getByTestId("workspace-shell-root").getAttribute("data-collapsed") === "true") await humanClick(target, target.getByTestId("toggle-sidebar"));
+      await expect(target.getByTestId("workspace-shell-root")).toHaveAttribute("data-collapsed", "false");
+    }
+    return inventory;
+  };
+
+  const testHeaderAndProfileMenu = async (target: Page, theme: "light" | "dark", viewport: "desktop" | "mobile", useTouch: boolean, targetBlockedRequests: BlockedRequest[] = blockedRequests) => {
+    const dismissInteractionToasts = async () => {
+      const closeButtons = target.locator("[toast-close]");
+      for (const closeButton of await closeButtons.all()) {
+        if (await closeButton.isVisible()) await closeButton.evaluate((button) => (button as HTMLButtonElement).click());
+      }
+      await expect(closeButtons, "interaction feedback must be dismissed before the next navigation target").toHaveCount(0);
+    };
+    await setThemeAndVerify(target, theme, viewport, targetBlockedRequests, false);
+    const themeToggle = target.getByTestId("theme-toggle");
+    const language = target.getByTestId("workspace-language-select");
+    await expect(themeToggle).toBeVisible();
+    await expect(language).toBeVisible();
+    if (!useTouch) {
+      await humanHover(target, themeToggle);
+      await safeScreenshot(target, `${viewport}-${theme}-theme-toggle-hover`, viewport, theme);
+    }
+    await themeToggle.focus();
+    await safeScreenshot(target, `${viewport}-${theme}-theme-toggle-focus`, viewport, theme);
+    if (useTouch) {
+      await language.tap();
+    } else await humanClick(target, language);
+    await expect(target.getByRole("option").first()).toBeVisible();
+    await safeScreenshot(target, `${viewport}-${theme}-language-options-open`, viewport, theme);
+    await target.keyboard.press("Escape");
+
+    const profileRoot = target.getByTestId("user-profile-menu-root");
+    const trigger = profileRoot.locator(":scope > button");
+    if (!useTouch) {
+      await humanHover(target, trigger);
+      await safeScreenshot(target, `${viewport}-${theme}-profile-trigger-hover`, viewport, theme);
+    }
+    if (useTouch) {
+      await trigger.tap();
+    } else await humanClick(target, trigger);
+    await expect(trigger).toHaveAttribute("aria-expanded", "true");
+    await expect(target.getByTestId("user-profile-name")).toBeVisible();
+    await expect(target.getByTestId("user-profile-email")).toBeVisible();
+    const optionActions = await profileRoot.locator("[data-profile-action]").evaluateAll((buttons) => buttons.map((button) => ({ action: (button as HTMLElement).dataset.profileAction ?? "", label: (button as HTMLElement).innerText.trim() })));
+    expect(optionActions.length).toBeGreaterThan(0);
+    expect(optionActions.every((option) => ["profile", "preferences", "signout"].includes(option.action))).toBe(true);
+    await safeScreenshot(target, `${viewport}-${theme}-profile-menu-open`, viewport, theme);
+    for (const option of optionActions) userMenuCoverage.push({ viewport, theme, action: option.action, label: option.label, status: option.action === "signout" && !(viewport === "desktop" && theme === "light") ? "NOT_APPLICABLE" : "NOT_TESTED", expected: option.action === "preferences" ? "open preferences page" : option.action === "profile" ? "show profile feedback" : "end authenticated session", reason: option.action === "signout" ? "session-ending action is executed once after every other scenario" : "awaiting action result", evidence: `${viewport}-${theme}-profile-menu-open` });
+
+    for (const option of optionActions.filter((candidate) => candidate.action !== "signout")) {
+      const button = profileRoot.locator(`[data-profile-action="${option.action}"]`);
+      if (!useTouch) {
+        await humanHover(target, button);
+        await safeScreenshot(target, `${viewport}-${theme}-profile-${option.action}-hover`, viewport, theme);
+      }
+      await button.focus();
+      await safeScreenshot(target, `${viewport}-${theme}-profile-${option.action}-focus`, viewport, theme);
+      if (option.action === "profile") {
+        const currentPath = new URL(target.url()).pathname;
+        if (useTouch) {
+          await button.tap();
+        } else await humanClick(target, button);
+        await expect(trigger).toHaveAttribute("aria-expanded", "false");
+        await expect(target).toHaveURL((url) => url.pathname === currentPath);
+        await expect(target.locator('[role="status"][data-state="open"]').filter({ hasText: option.label })).toBeVisible();
+        const screenshot = `${viewport}-${theme}-profile-action-result`;
+        await safeScreenshot(target, screenshot, viewport, theme);
+        const record = [...userMenuCoverage].reverse().find((entry) => entry.viewport === viewport && entry.theme === theme && entry.action === option.action);
+        if (record) Object.assign(record, { status: "PASS", observed: "profile feedback toast", reason: null, evidence: screenshot });
+        const toastClose = target.locator("[toast-close]").first();
+        if (await toastClose.count()) {
+          if (useTouch) await toastClose.tap();
+          else await humanClick(target, toastClose);
+        }
+        await dismissInteractionToasts();
+        if (useTouch) {
+          const box = await trigger.boundingBox();
+          if (!box) throw new Error("User menu trigger has no visible hit target after profile action.");
+          await trigger.tap();
+        } else await humanClick(target, trigger);
+        await expect(trigger).toHaveAttribute("aria-expanded", "true");
+      } else if (option.action === "preferences") {
+        if (useTouch) {
+          await button.tap();
+        } else await humanClick(target, button);
+        await expect(target).toHaveURL((url) => url.pathname.replace(/\/+$/, "") === "/preferences");
+        await expect(target.getByTestId("user-preferences-page-root")).toBeVisible();
+        await setThemeAndVerify(target, theme, viewport, targetBlockedRequests, false);
+        const screenshot = `${viewport}-${theme}-profile-preferences-page`;
+        await safeScreenshot(target, screenshot, viewport, theme);
+        const record = [...userMenuCoverage].reverse().find((entry) => entry.viewport === viewport && entry.theme === theme && entry.action === option.action);
+        if (record) Object.assign(record, { status: "PASS", observed: "preferences route and page root visible", reason: null, evidence: screenshot });
+        if (viewport === "mobile") {
+          await dismissInteractionToasts();
+          const hamburger = target.getByTestId("hamburger-menu");
+          await hamburger.tap();
+          const operations = target.getByTestId("mobile-menu").locator('[data-sidebar-section="operations"]');
+          if (await operations.getAttribute("aria-expanded") !== "true") {
+            await operations.tap();
+          }
+          const content = target.getByTestId("mobile-menu").locator(`[id="${await operations.getAttribute("aria-controls")}"]`);
+          const dashboardLink = content.getByRole("link", { name: /dashboard|painel/i }).first();
+          await dashboardLink.tap();
+        } else {
+          const sidebar = await ensureDesktopExpanded(target);
+          const operations = sidebar.locator('[data-sidebar-section="operations"]');
+          if (await operations.getAttribute("aria-expanded") !== "true") await humanClick(target, operations);
+          const content = sidebar.locator(`[id="${await operations.getAttribute("aria-controls")}"]`);
+          await humanClick(target, content.getByRole("link", { name: /dashboard|painel/i }).first());
+        }
+        await expect(target).toHaveURL((url) => url.pathname.replace(/\/+$/, "") === "/dashboards");
+        if (viewport === "mobile") await expect(target.getByTestId("mobile-menu")).toBeHidden();
+        await setThemeAndVerify(target, theme, viewport, targetBlockedRequests, false);
+        const reopenedTrigger = target.getByTestId("user-profile-menu-root").locator(":scope > button");
+        if (useTouch) {
+          await reopenedTrigger.tap();
+        } else await humanClick(target, reopenedTrigger);
+        await expect(reopenedTrigger).toHaveAttribute("aria-expanded", "true");
+      }
+    }
+
+    const languageTrigger = target.getByTestId("workspace-language-select");
+    if (useTouch) {
+      await languageTrigger.tap();
+    } else await humanClick(target, languageTrigger);
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
+    await target.keyboard.press("Escape");
+    if (useTouch) {
+      await trigger.tap();
+    } else await humanClick(target, trigger);
+    const firstOption = profileRoot.locator("[data-profile-action]").first();
+    await firstOption.focus();
+    await target.keyboard.press("Escape");
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
+    await expect(trigger).toBeFocused();
+  };
+
+  const testDatePicker = async (target: Page, theme: "light" | "dark", viewport: "desktop" | "mobile", useTouch: boolean, targetBlockedRequests: BlockedRequest[] = blockedRequests) => {
+    await setThemeAndVerify(target, theme, viewport, targetBlockedRequests, false);
+    const dashboard = target.getByTestId("gerit-dashboard-home-root");
+    await expect(dashboard).toBeVisible();
+    const dateButton = dashboard.locator("button[aria-expanded]").filter({ hasText: /\d{1,2}\/\d{1,2}\/\d{4}/ }).first();
+    if (useTouch) {
+      const box = await dateButton.boundingBox();
+      if (!box) throw new Error("Date picker trigger has no visible hit target.");
+      await dateButton.tap();
+    } else await humanClick(target, dateButton);
+    await expect(dateButton).toHaveAttribute("aria-expanded", "true");
+    const picker = dashboard.locator('div[class*="absolute"][class*="top-11"]');
+    await expect(picker).toBeVisible();
+    const dateRange = await dateButton.innerText();
+    expect(dateRange).toMatch(/\d{1,2}\/\d{1,2}\/\d{4}/);
+    const startDay = Number(dateRange.match(/(\d{1,2})\/\d{1,2}\/\d{4}/)?.[1]);
+    const endDay = Number(dateRange.match(/-\s*(\d{1,2})\/\d{1,2}\/\d{4}/)?.[1]);
+    for (const day of [startDay, endDay]) {
+      const selectedDay = picker.locator("button.bg-brand").filter({ hasText: new RegExp("^\\s*" + day + "\\s*$") }).first();
+      await expect(selectedDay, `date endpoint ${day} must use the selected Varal foreground/background pair`).toBeVisible();
+      await humanHover(target, selectedDay);
+      await selectedDay.focus();
+    }
+    await safeScreenshot(target, `${viewport}-${theme}-datepicker-open-selected-range`, viewport, theme);
+    await target.keyboard.press("Escape");
+  };
+
+  const setThemeAndVerify = async (target: Page, theme: "light" | "dark", viewport: "desktop" | "mobile" = "desktop", targetBlockedRequests: BlockedRequest[] = blockedRequests, captureEvidence = true) => {
+    visualPreferenceTheme = theme;
+    const headerControls = target.getByTestId("workspace-header-controls");
+    await expect(headerControls).toHaveAttribute("data-preferences-hydrated", "true");
+    const appliedTheme = await target.locator("html").evaluate((element) => element.classList.contains("dark") ? "dark" : "light");
+    if (appliedTheme !== theme) {
+      const blockedBefore = targetBlockedRequests.length;
+      const toggle = target.getByTestId("theme-toggle");
+      await expect(toggle).toBeEnabled();
+      if (viewport === "mobile") {
+        await toggle.tap();
+      } else await humanClick(target, toggle);
+      await expect.poll(() => target.locator("html").evaluate((element) => element.classList.contains("dark") ? "dark" : "light")).toBe(theme);
+      if (targetBlockedRequests.length > blockedBefore) {
+        const toastCloses = target.locator("[toast-close]");
+        const expectedFailure = target.getByRole("alert").filter({ hasText: /não foi possível guardar|não foi possível salvar|unable to save|no se pudieron guardar/i });
+        await expect(expectedFailure.locator("[toast-close]").first()).toBeVisible();
+        for (const closeButton of await expectedFailure.locator("[toast-close]").all()) await closeButton.evaluate((button) => (button as HTMLButtonElement).click());
+        await expect(toastCloses).toHaveCount(0);
+      }
+    }
+    await expect.poll(() => target.locator("html").evaluate((element) => element.classList.contains("dark") ? "dark" : "light")).toBe(theme);
+    if (captureEvidence) await safeScreenshot(target, `${viewport}-${theme}-header-theme-applied`, viewport, theme);
+  };
+
+  await setThemeAndVerify(page, "light");
+  const expandedInventory = await runDesktopNavigation(page, "light", "expanded");
+  const collapsedLightInventory = await runDesktopNavigation(page, "light", "collapsed");
+  expect(inventorySignature(collapsedLightInventory)).toBe(inventorySignature(expandedInventory));
+  await testHeaderAndProfileMenu(page, "light", "desktop", false);
+  const sidebar = await ensureDesktopExpanded(page);
+  const operations = sidebar.locator('[data-sidebar-section="operations"]');
+  if (await operations.getAttribute("aria-expanded") !== "true") await humanClick(page, operations);
+  const operationsContent = sidebar.locator(`[id="${await operations.getAttribute("aria-controls")}"]`);
+  await humanClick(page, operationsContent.getByRole("link", { name: /dashboard|painel/i }).first());
+  await expect(page).toHaveURL((url) => url.pathname.replace(/\/+$/, "") === "/dashboards");
+  await testDatePicker(page, "light", "desktop", false);
+
+  const mobileContext = await browser.newContext({ baseURL: "http://127.0.0.1:3100", viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: "block" });
+  let mobileRouteItemCount = 0;
+  try {
+    const mobilePage = await mobileContext.newPage();
+    await installVisualPointer(mobilePage);
+    const mobileBlockedRequests: BlockedRequest[] = [];
+    const mobileReads: SafeRequest[] = [];
+    await installReadOnlyApiGuard(mobilePage, mobileBlockedRequests);
+    await installVisualPreferenceTheme(mobilePage);
+    observeBusinessReads(mobilePage, mobileReads);
+    await authenticateReadOnly(mobilePage);
+    await expect(mobilePage.getByTestId("workspace-header-controls")).toHaveAttribute("data-preferences-hydrated", "true");
+    await setThemeAndVerify(mobilePage, "light", "mobile", mobileBlockedRequests);
+
+    const inventoryTrigger = mobilePage.getByTestId("hamburger-menu");
+    await inventoryTrigger.tap();
+    const mobileMenu = mobilePage.getByTestId("mobile-menu");
+    await expect(mobileMenu).toBeVisible();
+    const mobileInventory = await inventoryFor(mobileMenu);
+    expect(inventorySignature(mobileInventory)).toBe(inventorySignature(expandedInventory));
+    mobileRouteItemCount = mobileInventory.reduce((count, section) => count + section.items.length, 0);
+    const closeInventoryButton = mobilePage.getByTestId("close-mobile-menu");
+    await closeInventoryButton.tap();
+    await expect(mobileMenu).toBeHidden();
+    for (const theme of ["light", "dark"] as const) {
+      if (theme === "dark") await setThemeAndVerify(mobilePage, "dark", "mobile", mobileBlockedRequests);
+      for (const section of mobileInventory) {
+        const existingMenu = mobilePage.getByTestId("mobile-menu");
+        if (await existingMenu.isVisible()) await mobilePage.getByTestId("close-mobile-menu").tap();
+        await expect(existingMenu).toBeHidden();
+        await setThemeAndVerify(mobilePage, theme, "mobile", mobileBlockedRequests, false);
+        const transientToastCloseButtons = await mobilePage.locator("[toast-close]").all();
+        for (const closeButton of transientToastCloseButtons) {
+          if (await closeButton.isVisible()) await closeButton.tap();
+        }
+        await expect(mobilePage.locator("[toast-close]")).toHaveCount(0);
+        const menu = mobilePage.getByTestId("mobile-menu");
+        const hamburger = mobilePage.getByTestId("hamburger-menu");
+        await hamburger.tap();
+        await expect(menu).toBeVisible();
+        const sectionToggle = menu.locator(`[data-sidebar-section="${section.key}"]`);
+        if (await sectionToggle.getAttribute("aria-expanded") !== "true") {
+          await sectionToggle.tap();
+        }
+        await safeScreenshot(mobilePage, `mobile-${theme}-expanded-section-${section.key}`, "mobile", theme);
+        for (const item of section.items) {
+          await clickRoute(mobilePage, item.href, { ...item, key: section.key + "-" + item.label }, section, theme, "expanded", "mobile", true, mobileBlockedRequests);
+          await expect(menu).toBeHidden();
+        }
+      }
+      await testHeaderAndProfileMenu(mobilePage, theme, "mobile", true, mobileBlockedRequests);
+      const mobileDashboard = mobilePage.getByTestId("hamburger-menu");
+      await mobileDashboard.tap();
+      const mobileOperations = mobilePage.getByTestId("mobile-menu").locator('[data-sidebar-section="operations"]');
+      if (await mobileOperations.getAttribute("aria-expanded") !== "true") {
+        await mobileOperations.tap();
+      }
+      const mobileOperationsContent = mobilePage.getByTestId("mobile-menu").locator(`[id="${await mobileOperations.getAttribute("aria-controls")}"]`);
+      const mobileDashboardLink = mobileOperationsContent.getByRole("link", { name: /dashboard|painel/i }).first();
+      await mobileDashboardLink.tap();
+      await expect(mobilePage).toHaveURL((url) => url.pathname.replace(/\/+$/, "") === "/dashboards");
+      const mobileMenuAfterDashboardNavigation = mobilePage.getByTestId("mobile-menu");
+      if (await mobileMenuAfterDashboardNavigation.isVisible()) await mobilePage.getByTestId("close-mobile-menu").tap();
+      await expect(mobileMenuAfterDashboardNavigation).toBeHidden();
+      await testDatePicker(mobilePage, theme, "mobile", true, mobileBlockedRequests);
+    }
+    await setThemeAndVerify(mobilePage, "light", "mobile", mobileBlockedRequests);
+    const mobileWrites = mobileBlockedRequests.filter((request) => !request.path.includes("/user-preferences/") && !["GET", "HEAD"].includes(request.method));
+    expect(mobileWrites, "mobile navigation must not reach QA with any business mutation").toEqual([]);
+    expect(mobileBlockedRequests.every((request) => request.path.includes("/user-preferences/")), "mobile run may block preference writes only").toBe(true);
+    reads.push(...mobileReads);
+  } finally {
+    await mobileContext.close();
+  }
+
+  await setThemeAndVerify(page, "dark");
+  const expandedDarkInventory = await runDesktopNavigation(page, "dark", "expanded");
+  const collapsedDarkInventory = await runDesktopNavigation(page, "dark", "collapsed");
+  expect(inventorySignature(expandedDarkInventory)).toBe(inventorySignature(expandedInventory));
+  expect(inventorySignature(collapsedDarkInventory)).toBe(inventorySignature(expandedInventory));
+  await testHeaderAndProfileMenu(page, "dark", "desktop", false);
+  await ensureDesktopExpanded(page);
+  const dashboardToggle = page.getByTestId("desktop-sidebar").locator('[data-sidebar-section="operations"]');
+  if (await dashboardToggle.getAttribute("aria-expanded") !== "true") await humanClick(page, dashboardToggle);
+  const dashboardContent = page.getByTestId("desktop-sidebar").locator(`[id="${await dashboardToggle.getAttribute("aria-controls")}"]`);
+  await humanClick(page, dashboardContent.getByRole("link", { name: /dashboard|painel/i }).first());
+  await expect(page).toHaveURL((url) => url.pathname.replace(/\/+$/, "") === "/dashboards");
+  await testDatePicker(page, "dark", "desktop", false);
+  await setThemeAndVerify(page, "light");
+
+  const signOutButton = page.getByTestId("user-profile-menu-root").locator(":scope > button");
+  await humanClick(page, signOutButton);
+  const signOutOption = page.locator('[data-profile-action="signout"]');
+  await expect(signOutOption).toBeVisible();
+  await humanHover(page, signOutOption);
+  await safeScreenshot(page, "desktop-light-profile-signout-hover", "desktop", "light");
+  await signOutOption.focus();
+  await safeScreenshot(page, "desktop-light-profile-signout-focus", "desktop", "light");
+  await humanClick(page, signOutOption);
+  await expect(page).toHaveURL((url) => url.pathname.replace(/\/+$/, "") === "/login");
+  await authenticateReadOnly(page);
+  await expect(page.getByTestId("workspace-shell-root")).toBeVisible();
+  const signOutRecord = [...userMenuCoverage].reverse().find((entry) => entry.viewport === "desktop" && entry.theme === "light" && entry.action === "signout");
+  if (signOutRecord) Object.assign(signOutRecord, { status: "PASS", observed: "session ended and authenticated smoke login restored", reason: null, evidence: "desktop-light-profile-signout-focus" });
+
+  const preferenceWrites = blockedRequests.filter((request) => request.path.includes("/user-preferences/") && !["GET", "HEAD"].includes(request.method));
+  expect(blockedRequests.every((request) => request.path.includes("/user-preferences/")), "only preference writes may be attempted and all must be blocked before QA").toBe(true);
+  const routeCoverage = coverage.filter((entry) => Object.hasOwn(entry, "option"));
+  const desktopRouteCount = [expandedInventory, collapsedLightInventory, expandedDarkInventory, collapsedDarkInventory].reduce(
+    (count, inventory) => count + inventory.reduce((sectionCount, section) => sectionCount + section.items.length, 0), 0,
+  );
+  const mobileRouteCount = mobileRouteItemCount * 2;
+  const expectedRouteCount = desktopRouteCount + mobileRouteCount;
+  const uniqueRouteCoverage = new Set(routeCoverage.map((entry) => [entry.viewport, entry.theme, entry.sidebar, entry.href].join("|")));
+  expect(routeCoverage).toHaveLength(expectedRouteCount);
+  expect(uniqueRouteCoverage.size).toBe(expectedRouteCount);
+  const report = {
+    status: coverage.every((item) => item.outcome === "PASS") && userMenuCoverage.every((item) => item.status === "PASS" || item.status === "NOT_APPLICABLE") ? "PASS" : "PARTIAL",
+    sourceCommit,
+    sourceFingerprint,
+    runId,
+    runner: "official headed Playwright Chromium; desktop pointer/keyboard plus mobile touch context",
+    pointerIndicator: { appearance: "red circle with pressed-state pulse", follows: "actual Playwright mousemove, mousedown, mouseup and touch events", pointerEvents: "none", purpose: "visible interaction evidence only" },
+    mousePointerMoves: mouseTrail.length,
+    sections: expandedInventory.map((section) => ({ key: section.key, title: section.title, options: section.items.length })),
+    coverage,
+    userMenuCoverage,
+    mouseTrail,
+    screenshots: evidence,
+    businessReads: reads,
+    preferenceWrites: { attempted: preferenceWrites.length, reachedQa: false, guardInstalled: true },
+    businessWritesReachedQa: false,
+    userMenuActions: "dynamically enumerated profile, preferences, and sign-out controls; sign-in restored after final sign-out",
+  };
+  await writeFile(resolve(directory, "interactive-navigation-smoke.json"), JSON.stringify(report, null, 2) + "\n", "utf8");
+  await writeFile(resolve(directory, "pointer-trail.json"), JSON.stringify({ runner: "Playwright Chromium headed", actions: mouseTrail }, null, 2) + "\n", "utf8");
 });

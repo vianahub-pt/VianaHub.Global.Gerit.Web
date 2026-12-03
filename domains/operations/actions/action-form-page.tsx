@@ -175,7 +175,7 @@ export function ActionFormPage({ actionId }: ActionFormPageProps) {
   return (
     <div data-testid={editing ? "action-details-page-root" : "actions-create-page-root"} className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <div className="gerit-calendar-scrollbar flex min-h-0 flex-1 flex-col overflow-auto bg-background px-4 py-4 sm:px-6 dark:bg-background">
-        <div className="mb-6 flex flex-col gap-4 rounded-sm border border-border/80 bg-card px-6 py-5 shadow-lg dark:border-border dark:bg-card sm:flex-row sm:items-center sm:justify-between">
+        <div className="mb-6 flex flex-col gap-4 rounded-sm border border-border/80 bg-card px-6 py-5 shadow-none dark:border-border dark:bg-card sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-4">
             <div>
               <div className="flex items-center gap-3">
@@ -191,7 +191,7 @@ export function ActionFormPage({ actionId }: ActionFormPageProps) {
         {!detailLoading && loadError ? <section role="alert" className="rounded-sm border border-destructive/40 bg-card p-6 text-sm text-destructive">{loadError}</section> : null}
         {!detailLoading && (!editing || currentAction) ? (
           <form onSubmit={(event) => void handleSubmit(event)} className="space-y-6">
-            <section data-testid="action-fields-section" className="rounded-sm border border-border/80 bg-surface p-6 shadow-lg dark:border-border dark:bg-surface">
+            <section data-testid="action-fields-section" className="rounded-sm border border-border/80 bg-surface p-6 shadow-none dark:border-border dark:bg-surface">
               <div className="grid grid-cols-1 gap-6 sm:grid-cols-12">
                 {editing && currentAction ? (
                   <label data-testid="action-name-field" className="block sm:col-span-8 md:col-span-10">

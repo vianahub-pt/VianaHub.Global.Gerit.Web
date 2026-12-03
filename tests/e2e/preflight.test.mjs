@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { combinePreflightResults, evaluateGenericPreflight, evaluatePreflight } from "../../scripts/e2e/preflight.mjs";
+import { MUTATING_QA_CAPABILITIES } from "../../scripts/e2e/mutating-capabilities.mjs";
 import { runCapabilityLifecycle } from "../../scripts/e2e/runner-core.mjs";
 
 const git = {
@@ -23,6 +24,9 @@ const config = {
   E2E_USER_PASSWORD: "configured",
 };
 const clientsCleanupSpec = await readFile("tests/e2e/clients-journey.spec.ts", "utf8");
+const designSystemReadOnlyVisualSpec = await readFile("tests/e2e/design-system-read-only-visual-journey.spec.ts", "utf8");
+const workspaceMenuConfig = await readFile("domains/workspace/workspace-menu-config.ts", "utf8");
+const workspaceShell = await readFile("shared/layout/workspace-shell.tsx", "utf8");
 const valid = {
   capability: "equipment-types",
   mode: "mutating",
@@ -100,6 +104,206 @@ test("preflight accepts only scoped dirty Client files for local mocked visual v
   assert.equal(result.authorization, "READ_ONLY_AUTHORIZED");
 });
 
+test("read-only visual preflight selects the guarded real-QA journey for the seven design-system capabilities", async () => {
+  const capabilities = ["actions", "roles", "resources", "equipment-types", "teams", "user-preferences", "users", "design-system-completion"];
+  for (const capability of capabilities) {
+    const result = await evaluatePreflight({
+      ...valid,
+      capability,
+      mode: "read-only",
+      readOnlyVisual: true,
+      mutatingApproved: false,
+      stage: "prepare",
+      git: withBranch("feature/design-system-seven-visual-readonly"),
+      fileExists: (candidate) => String(candidate).endsWith("design-system-read-only-visual-journey.spec.ts"),
+      readText: async () => designSystemReadOnlyVisualSpec,
+    });
+    assert.equal(result.status, "PRECHECK_CONFIG_PASS", capability);
+    assert.equal(result.authorization, "READ_ONLY_AUTHORIZED", capability);
+    assert.equal(result.checks.readOnlyMutationGuard, true, capability);
+    assert.equal(result.checks.cleanupPlan, true, capability);
+  }
+
+  const shared = {
+    ...valid,
+    capability: "actions",
+    mode: "read-only",
+    readOnlyVisual: true,
+    mutatingApproved: false,
+    stage: "prepare",
+    git: withBranch("feature/design-system-seven-visual-readonly"),
+    fileExists: (candidate) => String(candidate).endsWith("design-system-read-only-visual-journey.spec.ts"),
+    readText: async () => designSystemReadOnlyVisualSpec.replace('route.abort("blockedbyclient")', 'route.continue()'),
+  };
+  const weakenedGuard = await evaluatePreflight(shared);
+  assert.equal(weakenedGuard.status, "PREFLIGHT_BLOCKED");
+  assert.equal(weakenedGuard.checks.readOnlyMutationGuard, false);
+
+  const scopedVisualChanges = await evaluatePreflight({
+    ...shared,
+    capability: "design-system-completion",
+    readText: async () => designSystemReadOnlyVisualSpec,
+    git: {
+      ...withBranch("feature/design-system-seven-visual-readonly"),
+      dirty: true,
+      changedFiles: [
+        "docs/design-system-visual-homologation-2026-12-02.md",
+        "docs/design-system-final-certification.md",
+        "docs/design-system.md",
+        "shared/hub-grid/hub-grid.tsx",
+        "shared/ui/hub-image.tsx",
+        "scripts/e2e/preflight.mjs",
+        "scripts/e2e/capabilities.mjs",
+        "scripts/e2e/run-capability.mjs",
+        "tests/e2e/design-system-read-only-visual-journey.spec.ts",
+        "tests/e2e/hub-image-journey.spec.ts",
+        "tests/e2e/user-preferences-journey.spec.ts",
+        "tests/e2e/preflight.test.mjs",
+        "tests/shared/hub-grid-accessibility.test.mjs",
+        "domains/identity/preferences/user-preferences-page.tsx",
+        "domains/identity/preferences/use-user-preferences.ts",
+        "domains/identity/preferences/user-preferences-contract.ts",
+        "tests/preferences/user-preferences-contract.test.mjs",
+      ],
+    },
+  });
+  assert.equal(scopedVisualChanges.status, "PRECHECK_CONFIG_PASS", JSON.stringify(scopedVisualChanges.checks));
+  assert.equal(scopedVisualChanges.checks.workingTreePreserved, true);
+
+  const scopedNextConfigChange = await evaluatePreflight({
+    ...shared,
+    capability: "design-system-completion",
+    readText: async () => designSystemReadOnlyVisualSpec,
+    git: { ...withBranch("feature/design-system-seven-visual-readonly"), dirty: true, changedFiles: ["next.config.mjs", "tests/e2e/design-system-read-only-visual-journey.spec.ts"] },
+  });
+  assert.equal(scopedNextConfigChange.status, "PRECHECK_CONFIG_PASS");
+  assert.equal(scopedNextConfigChange.checks.workingTreePreserved, true);
+
+  const nextConfigOutsideCompletionScope = await evaluatePreflight({
+    ...shared,
+    capability: "users",
+    readText: async () => designSystemReadOnlyVisualSpec,
+    git: { ...withBranch("feature/design-system-seven-visual-readonly"), dirty: true, changedFiles: ["next.config.mjs", "tests/e2e/design-system-read-only-visual-journey.spec.ts"] },
+  });
+  assert.equal(nextConfigOutsideCompletionScope.status, "PREFLIGHT_BLOCKED");
+  assert.equal(nextConfigOutsideCompletionScope.checks.workingTreePreserved, false);
+
+  const preferencesFixOutsideCompletionScope = await evaluatePreflight({
+    ...shared,
+    capability: "users",
+    readText: async () => designSystemReadOnlyVisualSpec,
+    git: { ...withBranch("feature/design-system-seven-visual-readonly"), dirty: true, changedFiles: ["domains/identity/preferences/use-user-preferences.ts", "tests/preferences/user-preferences-contract.test.mjs", "tests/e2e/design-system-read-only-visual-journey.spec.ts"] },
+  });
+  assert.equal(preferencesFixOutsideCompletionScope.status, "PREFLIGHT_BLOCKED");
+  assert.equal(preferencesFixOutsideCompletionScope.checks.workingTreePreserved, false);
+
+  const unrelatedDirtyTree = await evaluatePreflight({
+    ...shared,
+    readText: async () => designSystemReadOnlyVisualSpec,
+    git: { ...withBranch("feature/design-system-seven-visual-readonly"), dirty: true, changedFiles: [".env.e2e.example"] },
+  });
+  assert.equal(unrelatedDirtyTree.status, "PREFLIGHT_BLOCKED");
+  assert.equal(unrelatedDirtyTree.checks.workingTreePreserved, false);
+
+  const unsupported = await evaluatePreflight({
+    ...shared,
+    capability: "authentication",
+    readText: async () => designSystemReadOnlyVisualSpec,
+  });
+  assert.equal(unsupported.status, "PREFLIGHT_BLOCKED");
+  assert.equal(unsupported.checks.readOnlyMutationGuard, false);
+});
+
+test("visual matrix keeps Team Members QA 404 explicitly partial and rejects other uncaptured combinations", () => {
+  assert.match(designSystemReadOnlyVisualSpec, /const knownExternalBlocker = !pendingSurfaceFilter/);
+  assert.match(designSystemReadOnlyVisualSpec, /read\.path === "\/api\/gerit\/v1\/team-members\/paged\/" && read\.status === 404/);
+  assert.match(designSystemReadOnlyVisualSpec, /: knownExternalBlocker \? "PARTIAL" : "FAIL"/);
+  assert.match(designSystemReadOnlyVisualSpec, /only the exact Team Members QA 404 blocker may produce a partial run/);
+});
+
+test("visual captures dismiss the expected blocked-theme toast and sanitize the Clients detail heading", () => {
+  assert.match(designSystemReadOnlyVisualSpec, /read-only preference write failure must be dismissed before screenshot capture/);
+  assert.match(designSystemReadOnlyVisualSpec, /blockedPreferenceWritesAfter > blockedPreferenceWritesBefore/);
+  assert.match(designSystemReadOnlyVisualSpec, /toastClose\.evaluate\(\(button\) => \(button as HTMLButtonElement\)\.click\(\)\)/);
+  assert.match(designSystemReadOnlyVisualSpec, /clientTitle\.textContent = "Cliente de teste"/);
+  assert.match(designSystemReadOnlyVisualSpec, /client detail heading replaced with a synthetic label/);
+  assert.match(designSystemReadOnlyVisualSpec, /pending\.id === "team-members-list" && stage === "sidebar-navigation"/);
+  assert.match(designSystemReadOnlyVisualSpec, /await expect\(toastCloses\)\.toHaveCount\(0\)/);
+});
+
+test("UserPreferences read-only visual journey follows its configured sidebar entry and authenticated API read", () => {
+  assert.match(workspaceMenuConfig, /key: "preferences"[\s\S]*?href: "\/preferences"/);
+  assert.ok(workspaceShell.includes('import { useWorkspaceMenuConfig } from "@/domains/workspace/workspace-menu-config"'));
+  assert.ok(workspaceShell.includes("const menuSections = useWorkspaceMenuConfig()"));
+  assert.ok(workspaceShell.includes("<HubMenu"));
+  assert.ok(designSystemReadOnlyVisualSpec.includes('"user-preferences": { href: "/preferences/"'));
+  assert.ok(designSystemReadOnlyVisualSpec.includes('const sidebar = page.getByTestId("desktop-sidebar")'));
+  assert.ok(designSystemReadOnlyVisualSpec.includes('reads.some((read) => read.path.startsWith(safePath(activeSurface.apiPath)) && read.status === 200)'));
+  assert.ok(designSystemReadOnlyVisualSpec.includes("async function navigateThroughSidebar(page: Page, reads: SafeRequest[], activeSurface"));
+  assert.equal(designSystemReadOnlyVisualSpec.includes('const profileMenu = page.getByTestId("user-profile-menu-root")'), false);
+  assert.equal(designSystemReadOnlyVisualSpec.includes("page.goto(surface.href)"), false);
+});
+
+
+test("visual sidebar navigation restores the desktop viewport after mobile captures", async () => {
+  const spec = await readFile("tests/e2e/design-system-read-only-visual-journey.spec.ts", "utf8");
+  const start = spec.indexOf("async function navigateThroughSidebar(");
+  const end = spec.indexOf("async function applyCaptureTheme(", start);
+  assert.ok(start >= 0 && end > start);
+  const navigation = spec.slice(start, end);
+  const reset = navigation.indexOf("page.setViewportSize({ width: 1440, height: 900 })");
+  const desktopSidebar = navigation.indexOf('page.getByTestId("desktop-sidebar")');
+  assert.ok(reset >= 0 && desktopSidebar > reset, "desktop navigation must reset the viewport before reading the desktop sidebar");
+});
+test("visual navigation reuses the loaded route when consecutive surfaces share the same page", async () => {
+  const spec = await readFile("tests/e2e/design-system-read-only-visual-journey.spec.ts", "utf8");
+  const start = spec.indexOf("async function navigateThroughSidebar(");
+  const end = spec.indexOf("async function applyCaptureTheme(", start);
+  assert.ok(start >= 0 && end > start);
+  const navigation = spec.slice(start, end);
+  const currentPath = navigation.indexOf("const currentPath = new URL(page.url()).pathname");
+  const sameRoute = navigation.indexOf("if (currentPath === targetPath)");
+  const pageRequest = navigation.indexOf("const pageResponse = page.waitForResponse");
+  assert.ok(currentPath >= 0 && sameRoute > currentPath && pageRequest > sameRoute);
+  assert.ok(navigation.slice(sameRoute, pageRequest).includes("reads.some((read) => read.path.startsWith(safePath(activeSurface.apiPath)) && read.status === 200)"));
+});
+test("visual capture preserves components while sanitizing sensitive values and using real theme controls", async () => {
+  const spec = await readFile("tests/e2e/design-system-read-only-visual-journey.spec.ts", "utf8");
+  assert.match(spec, /async function sanitizeCaptureData\(page: Page, activeCapability: ApplicationCapability, activeSurface: VisualSurface\)/);
+  assert.match(spec, /async function assertCaptureSafety\(page: Page, activeSurface: VisualSurface = surface\)/);
+  assert.match(spec, /await assertCaptureSafety\(page, activeSurface\)/);
+  assert.match(spec, /profile\.textContent = "DV"/);
+  assert.match(spec, /example\.test/);
+  assert.match(spec, /Registo de teste/);
+  assert.match(spec, /input:not\(\[type=hidden\]\):not\(\[type=password\]\):not\(\[type=file\]\)/);
+  assert.match(spec, /document\.fonts\.ready/);
+  assert.match(spec, /image\.decode\(\)/);
+  assert.match(spec, /page\.getByTestId\("theme-toggle"\)\.click\(\)/);
+  assert.doesNotMatch(spec, /classList\.toggle\("dark"/);
+  assert.doesNotMatch(spec, /table tbody td, table tbody th \{ color: transparent/);
+  assert.match(spec, /main \[role=combobox\]/);
+  assert.doesNotMatch(spec, /mask: \[/);
+  assert.match(spec, /captureEvidence\.push\(\{/);
+  assert.match(spec, /createHash\("sha256"\)/);
+  assert.match(spec, /resolution: \{ width: pngWidth, height: pngHeight \}/);
+  assert.match(spec, /readiness: \{ surfaceVisible: true, fontsReady: true, imagesDecoded: true, themeApplied: actualTheme \}/);
+  assert.match(spec, /protectedElements:/);
+  assert.match(spec, /captureEvidence,/);
+});
+test("read-only visual report lists only screenshots successfully written by capture", () => {
+  const captureStart = designSystemReadOnlyVisualSpec.indexOf("async function capture(");
+  const reportStart = designSystemReadOnlyVisualSpec.indexOf("const report = {");
+  const reportEnd = designSystemReadOnlyVisualSpec.indexOf('await writeFile(resolve(directory, "read-only-visual-report.json")');
+  assert.ok(captureStart >= 0 && reportStart > captureStart && reportEnd > reportStart);
+  const captureBlock = designSystemReadOnlyVisualSpec.slice(captureStart, reportStart);
+  const reportBlock = designSystemReadOnlyVisualSpec.slice(reportStart, reportEnd);
+  const writeIndex = captureBlock.indexOf("await page.screenshot(");
+  const manifestIndex = captureBlock.indexOf("capturedScreenshots.push(fileName)");
+  assert.ok(writeIndex >= 0 && manifestIndex > writeIndex, "manifest entry must be recorded only after the screenshot write succeeds");
+  assert.ok(captureBlock.includes('const screenshotPath = resolve(directory, fileName)'));
+  assert.match(reportBlock, /matrix, captures: captureEvidence, interactions, accessibility, integrity, contactSheets, failures/);
+  assert.equal(reportBlock.includes("flatMap"), false, "report must not synthesize screenshot filenames");
+});
 test("Actions preflight requires the canonical cleanup journey and both explicit mutation approvals", async () => {
   const spec = await readFile("tests/e2e/actions-journey.spec.ts", "utf8");
   const cleanup = await readFile("scripts/e2e/actions-cleanup.mjs", "utf8");
@@ -206,6 +410,85 @@ test("journey guards block dirty files outside selected scope while generic prov
   });
   assert.equal(result.status, "PREFLIGHT_BLOCKED");
   assert.equal(result.checks.workingTreePreserved, false);
+});
+
+test("mutating capability contracts authorize only explicit per-capability QA opt-ins", async () => {
+  assert.deepEqual(new Set(MUTATING_QA_CAPABILITIES), new Set(["actions", "clients", "equipment-types", "resources", "roles", "teams", "user-preferences", "users"]));
+  const specs = {
+    teams: await readFile("tests/e2e/teams-journey.spec.ts", "utf8"),
+    "user-preferences": await readFile("tests/e2e/user-preferences-journey.spec.ts", "utf8"),
+    users: await readFile("tests/e2e/users-journey.spec.ts", "utf8"),
+  };
+  const usersAuthorization = await readFile("tests/users/users-e2e-authorization.ts", "utf8");
+  const approvals = { teamsMutationApproved: false, userPreferencesMutationApproved: false, usersMutationApproved: false };
+  const options = {
+    teams: { teamsMutationApproved: true },
+    "user-preferences": { userPreferencesMutationApproved: true },
+    users: { usersMutationApproved: true, config: { ...config, E2E_USERS_QA_MUTATION_APPROVAL: "11111111-1111-4111-8111-111111111111" } },
+  };
+  for (const capability of ["teams", "user-preferences", "users"]) {
+    const common = {
+      ...valid, capability, mutatingApproved: true, stage: "prepare",
+      config: { ...config, E2E_USERS_QA_MUTATION_APPROVAL: "11111111-1111-4111-8111-111111111111" },
+      readText: async (path) => {
+        if (String(path).endsWith("users-e2e-authorization.ts")) return usersAuthorization;
+        for (const [slug, specText] of Object.entries(specs)) if (String(path).endsWith(slug + "-journey.spec.ts")) return specText;
+        return "missing fixture";
+      },
+    };
+    const pending = await evaluatePreflight({ ...common, ...approvals });
+    assert.equal(pending.authorization, "MUTATING_AUTHORIZATION_PENDING", capability);
+    const approved = await evaluatePreflight({ ...common, ...options[capability] });
+    assert.equal(approved.status, "PRECHECK_CONFIG_PASS", capability);
+    assert.equal(approved.authorization, "MUTATING_AUTHORIZATION_CONFIRMED", capability);
+    assert.equal(approved.checks.cleanupPlan, true, capability);
+  }
+  const visualCaptureFiles = [
+    "tests/e2e/design-system-read-only-visual-journey.spec.ts",
+    "scripts/e2e/preflight.mjs",
+    "tests/e2e/preflight.test.mjs",
+  ];
+  const userPreferencesVisualDirtyTree = await evaluatePreflight({
+    ...valid,
+    capability: "user-preferences",
+    mode: "mutating",
+    mutatingApproved: true,
+    userPreferencesMutationApproved: true,
+    git: { ...git, dirty: true, changedFiles: visualCaptureFiles },
+    readText: async (path) => String(path).endsWith("user-preferences-journey.spec.ts") ? specs["user-preferences"] : "fixture unavailable",
+  });
+  assert.equal(userPreferencesVisualDirtyTree.checks.workingTreePreserved, true);
+  const userPreferencesUnrelatedDirtyTree = await evaluatePreflight({
+    ...valid,
+    capability: "user-preferences",
+    mode: "mutating",
+    mutatingApproved: true,
+    userPreferencesMutationApproved: true,
+    git: { ...git, dirty: true, changedFiles: [...visualCaptureFiles, "package.json"] },
+    readText: async (path) => String(path).endsWith("user-preferences-journey.spec.ts") ? specs["user-preferences"] : "fixture unavailable",
+  });
+  assert.equal(userPreferencesUnrelatedDirtyTree.checks.workingTreePreserved, false);
+  const usersWithoutId = await evaluatePreflight({
+    ...valid, capability: "users", mutatingApproved: true, usersMutationApproved: true, stage: "prepare",
+    config: { ...config }, readText: async (path) => String(path).endsWith("users-e2e-authorization.ts") ? usersAuthorization : specs.users,
+  });
+  assert.equal(usersWithoutId.checks.usersApprovalIdValid, false);
+  assert.equal(usersWithoutId.authorization, "MUTATING_AUTHORIZATION_PENDING");
+  const usersInvalidId = await evaluatePreflight({
+    ...valid, capability: "users", mutatingApproved: true, usersMutationApproved: true, stage: "prepare",
+    config: { ...config, E2E_USERS_QA_MUTATION_APPROVAL: "invalid" }, readText: async (path) => String(path).endsWith("users-e2e-authorization.ts") ? usersAuthorization : specs.users,
+  });
+  assert.equal(usersInvalidId.checks.usersApprovalIdValid, false);
+  const usersWrongEndpoint = await evaluatePreflight({
+    ...valid, capability: "users", mutatingApproved: true, usersMutationApproved: true, stage: "prepare",
+    config: { ...config, E2E_USERS_QA_MUTATION_APPROVAL: "11111111-1111-4111-8111-111111111111", GERIT_API_BASE_URL: "https://gerit-api.vianahub.pt/v1" },
+    readText: async (path) => String(path).endsWith("users-e2e-authorization.ts") ? usersAuthorization : specs.users,
+  });
+  assert.equal(usersWrongEndpoint.checks.usersQaEndpointExact, false);
+  assert.equal(usersWrongEndpoint.authorization, "MUTATING_AUTHORIZATION_PENDING");
+  const unknown = await evaluatePreflight({ ...valid, capability: "unknown", mutatingApproved: true });
+  assert.equal(unknown.checks.capabilityAllowed, false);
+  assert.equal(unknown.authorization, "MUTATING_AUTHORIZATION_PENDING");
 });
 
 test("preflight separates read-only authorization from pending mutating authorization", async () => {

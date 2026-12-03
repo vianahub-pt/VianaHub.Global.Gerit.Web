@@ -113,6 +113,14 @@ export function preferencesSaveErrorKey(status: number) {
   }
 }
 
+export function normalizePreferencesSaveError(error: unknown, fallback: string) {
+  const message = error instanceof Error ? error.message.trim() : "";
+  if (!message || /failed to fetch|fetch failed|networkerror|network request failed|load failed/i.test(message)) {
+    return fallback;
+  }
+  return message;
+}
+
 export function buildUserPreferencesApiPayload(
   state: UserPreferencesApiState,
 ): UserPreferencesApiPayload {

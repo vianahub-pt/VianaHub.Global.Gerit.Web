@@ -5,6 +5,7 @@ import {
   canPersistPreferencesAfterLoad,
   classifyPreferencesLoadStatus,
   isUserPreferencesApiResponse,
+  normalizePreferencesSaveError,
   preferencesSaveErrorKey,
 } from "../../domains/identity/preferences/user-preferences-contract.ts";
 
@@ -107,4 +108,12 @@ test("save failures map HTTP statuses to localized message keys", () => {
   assert.equal(preferencesSaveErrorKey(409), "conflict");
   assert.equal(preferencesSaveErrorKey(410), "unavailable");
   assert.equal(preferencesSaveErrorKey(500), "saveFailed");
+});
+
+test("transport errors use the localized autosave fallback instead of exposing browser error text", () => {
+  const fallback = "Não foi possível guardar as preferências. Tente novamente.";
+  assert.equal(normalizePreferencesSaveError(new TypeError("Failed to fetch"), fallback), fallback);
+  assert.equal(normalizePreferencesSaveError(new Error("NetworkError when attempting to fetch resource."), fallback), fallback);
+  assert.equal(normalizePreferencesSaveError(new Error("Não é possível guardar permissões."), fallback), "Não é possível guardar permissões.");
+  assert.equal(normalizePreferencesSaveError(null, fallback), fallback);
 });

@@ -108,7 +108,7 @@ function LoginVisualFallback({ title, body }: { title: string; body: string }) {
     >
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_22%_32%,hsl(var(--accent)/0.22),transparent_24%),radial-gradient(circle_at_36%_68%,hsl(var(--accent)/0.16),transparent_18%),linear-gradient(135deg,hsl(var(--background))_0%,hsl(var(--surface))_40%,hsl(var(--background))_100%)]" />
       <div className="absolute bottom-12 left-10 max-w-sm xl:left-14">
-        <p className="font-sans text-xs uppercase tracking-[0.42em] text-primary">
+        <p className="font-sans text-xs uppercase tracking-gerit-brand text-primary">
           {title}
         </p>
         <p className="mt-4 max-w-xs text-sm leading-6 text-foreground/72 xl:text-base">
@@ -298,7 +298,7 @@ export function LoginScreen() {
               </div>
             </div>
             <div>
-              <h1 className="mt-4 font-sans text-[2rem] font-semibold tracking-[-0.04em] text-foreground">
+              <h1 className="mt-4 font-sans text-gerit-auth-title font-semibold tracking-gerit-auth-title text-foreground">
                 {t("auth.login.title")}
               </h1>
               <p className="mt-2 max-w-[18rem] text-sm leading-6 text-muted-foreground">

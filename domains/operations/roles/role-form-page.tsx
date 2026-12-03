@@ -198,7 +198,7 @@ export function RoleFormPage({ roleId }: RoleFormPageProps) {
                 </span>
               ) : null}
             </div>
-            <p className="mt-1 text-sm uppercase tracking-[0.3em] text-muted-foreground dark:text-muted-foreground">{t("roles.form.subtitle")}</p>
+            <p className="mt-1 text-sm uppercase tracking-gerit-overline text-muted-foreground dark:text-muted-foreground">{t("roles.form.subtitle")}</p>
           </div>
         </header>
 

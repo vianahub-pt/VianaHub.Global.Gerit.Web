@@ -930,7 +930,7 @@ function GeritDashboardHomeContent() {
                 >
                   <span className="font-medium">{day.label}</span>
                   {day.time ? (
-                    <span className="mt-1 text-[0.92rem] text-inherit/90">
+                    <span className="mt-1 text-gerit-dashboard-summary text-inherit/90">
                       {day.time}
                     </span>
                   ) : null}
@@ -963,7 +963,7 @@ function GeritDashboardHomeContent() {
 
                   return (
                     <Fragment key={slot.label}>
-                      <div className="flex h-[4rem] items-start justify-end border-r border-border bg-card pr-2 pt-3 text-[0.72rem] text-muted-foreground dark:border-border dark:bg-card dark:text-muted-foreground">
+                      <div className="flex h-[4rem] items-start justify-end border-r border-border bg-card pr-2 pt-3 text-gerit-dashboard-timeline-label text-muted-foreground dark:border-border dark:bg-card dark:text-muted-foreground">
                         {slot.label}
                       </div>
 

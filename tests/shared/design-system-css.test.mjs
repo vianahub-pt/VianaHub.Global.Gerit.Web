@@ -90,6 +90,47 @@ test("Tailwind scans components and compiles semantic tokens with valid alpha va
   assert.equal(declarationsFor(sheetCss, "bg-scrim/80")["background-color"], "hsl(var(--scrim) / 0.8)");
 });
 
+test("semantic Gerit typography utilities preserve the existing rendered scale", async () => {
+  const expected = [
+    ["text-gerit-grid-control", "font-size", "0.65rem"],
+    ["text-gerit-dashboard-timeline-label", "font-size", "0.72rem"],
+    ["text-gerit-sidebar-label", "font-size", "0.74rem"],
+    ["text-gerit-dashboard-summary", "font-size", "0.92rem"],
+    ["text-gerit-profile-menu-item", "font-size", "1.08rem"],
+    ["text-gerit-profile-name", "font-size", "1.65rem"],
+    ["text-gerit-profile-avatar", "font-size", "1.9rem"],
+    ["text-gerit-auth-title", "font-size", "2rem"],
+    ["tracking-gerit-page-title", "letter-spacing", "0.03em"],
+    ["tracking-gerit-control-label", "letter-spacing", "0.06em"],
+    ["tracking-gerit-grid-label", "letter-spacing", "0.08em"],
+    ["tracking-gerit-sidebar-label", "letter-spacing", "0.12em"],
+    ["tracking-gerit-grid-control", "letter-spacing", "0.14em"],
+    ["tracking-gerit-insight-heading", "letter-spacing", "0.28em"],
+    ["tracking-gerit-form-section", "letter-spacing", "0.2em"],
+    ["tracking-gerit-overline", "letter-spacing", "0.3em"],
+    ["tracking-gerit-brand", "letter-spacing", "0.42em"],
+    ["tracking-gerit-auth-title", "letter-spacing", "-0.04em"],
+  ];
+  const css = await generateUtilities(expected.map(([className]) => className));
+  for (const [className, property, value] of expected) {
+    assert.equal(declarationsFor(css, className)[property], value, className + " must preserve its current computed value");
+  }
+
+  function sourceFiles(directory) {
+    if (!fs.existsSync(directory)) return [];
+    return fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+      const entryPath = path.join(directory, entry.name);
+      if (entry.isDirectory()) return sourceFiles(entryPath);
+      return /\.(?:js|jsx|ts|tsx)$/.test(entry.name) ? [entryPath] : [];
+    });
+  }
+  const source = ["app", "components", "core", "domains", "pages", "platform", "shared", "src"]
+    .flatMap(sourceFiles)
+    .map((file) => fs.readFileSync(path.join(root, file), "utf8"))
+    .join("\n");
+  assert.doesNotMatch(source, /\b(?:text|tracking)-\[[^\]]+\]/, "production typography must use named scale tokens");
+});
+
 test("global variables feed generated utilities in Light and Dark and propagate a controlled token change", async () => {
   const light = themeTokens("light");
   const dark = themeTokens("dark");

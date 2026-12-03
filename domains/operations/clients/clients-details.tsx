@@ -3217,7 +3217,7 @@ export function ClientsDetailsPage({ clientId: clientIdProp }: { clientId?: stri
     const ind = clientFormState.individual;
     return (
       <div className="rounded-sm border border-border bg-surface p-5 dark:border-border dark:bg-surface">
-        <p className="mb-4 text-sm font-semibold uppercase tracking-[0.2em] text-muted-foreground dark:text-muted-foreground">
+        <p className="mb-4 text-sm font-semibold uppercase tracking-gerit-form-section text-muted-foreground dark:text-muted-foreground">
           {t("clients.form.individual.sectionTitle")}
         </p>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -3357,7 +3357,7 @@ export function ClientsDetailsPage({ clientId: clientIdProp }: { clientId?: stri
     const comp = clientFormState.company;
     return (
       <div className="rounded-sm border border-border bg-surface p-5 dark:border-border dark:bg-surface">
-        <p className="mb-4 text-sm font-semibold uppercase tracking-[0.2em] text-muted-foreground dark:text-muted-foreground">
+        <p className="mb-4 text-sm font-semibold uppercase tracking-gerit-form-section text-muted-foreground dark:text-muted-foreground">
           {t("clients.form.company.sectionTitle")}
         </p>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -4352,7 +4352,7 @@ export function ClientsDetailsPage({ clientId: clientIdProp }: { clientId?: stri
                     </span>
                   )}
                 </div>
-                <p className="mt-1 text-sm uppercase tracking-[0.3em] text-muted-foreground dark:text-muted-foreground">
+                <p className="mt-1 text-sm uppercase tracking-gerit-overline text-muted-foreground dark:text-muted-foreground">
                   {client ? client.clientTypeDescription ?? "" : t("clients.detail.helper")}
                 </p>
               </div>

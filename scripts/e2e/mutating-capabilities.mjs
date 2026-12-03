@@ -1,0 +1,55 @@
+export const MUTATING_QA_CAPABILITIES = Object.freeze([
+  "actions",
+  "clients",
+  "equipment-types",
+  "resources",
+  "roles",
+  "teams",
+  "user-preferences",
+  "users",
+]);
+
+export const MUTATING_QA_APPROVAL_OPTIONS = Object.freeze({
+  actions: "--actions-qa-approved",
+  roles: "--roles-qa-approved",
+  resources: "--resources-qa-approved",
+  teams: "--teams-qa-approved",
+  "user-preferences": "--user-preferences-qa-approved",
+  users: "--users-qa-approved",
+});
+
+export const USERS_QA_API_ORIGIN = "https://gerit-api.vianahub.pt";
+
+const USERS_QA_APPROVAL_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export function isValidUsersQaMutationApproval(value) {
+  return typeof value === "string" && USERS_QA_APPROVAL_UUID.test(value);
+}
+
+export function isExactQaApiTarget(apiBaseUrl, expectedOrigin = USERS_QA_API_ORIGIN) {
+  if (typeof apiBaseUrl !== "string" || apiBaseUrl.length === 0) return false;
+  try {
+    const target = new URL(apiBaseUrl);
+    return target.origin === expectedOrigin && target.pathname === "/" &&
+      target.search === "" && target.hash === "" && target.username === "" && target.password === "";
+  } catch {
+    return false;
+  }
+}
+
+const CAPABILITY_APPROVAL_ENVIRONMENTS = Object.freeze({
+  teams: "E2E_TEAMS_QA_MUTATION_APPROVAL",
+  "user-preferences": "E2E_USER_PREFERENCES_QA_MUTATION_APPROVAL",
+});
+
+export function authorizeCapabilityQaMutation(capability, config) {
+  const approvalEnvironment = CAPABILITY_APPROVAL_ENVIRONMENTS[capability];
+  if (!approvalEnvironment) throw new Error("No mutating QA contract exists for this capability.");
+  if (config.CI === "true" || config.E2E_MUTATING_APPROVED !== "true" || config[approvalEnvironment] !== "true") {
+    throw new Error("This capability requires its local per-run QA mutation opt-ins.");
+  }
+  if (config.E2E_BASE_URL !== "http://127.0.0.1:3100" || !isExactQaApiTarget(config.GERIT_API_BASE_URL)) {
+    throw new Error("Mutating journeys require the local E2E web app and exact QA API origin.");
+  }
+  return { capability, apiOrigin: USERS_QA_API_ORIGIN };
+}

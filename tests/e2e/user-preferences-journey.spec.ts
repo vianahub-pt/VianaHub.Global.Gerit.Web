@@ -1,6 +1,8 @@
 import { mkdir, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
 import { resolve } from "node:path";
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { authorizeCapabilityQaMutation } from "../../scripts/e2e/mutating-capabilities.mjs";
 
 type StepOutcome = "PASS" | "FAIL" | "BLOCKED" | "RECOVERED" | "NOT_EXECUTED";
 type Step = { name: string; outcome: StepOutcome; durationMs: number; status?: number; url?: string; detail?: string };
@@ -331,6 +333,7 @@ async function readPreference(page: Page, userId: number) {
 
 test("UserPreferences complete visual journey", async ({ page, context, browser }, testInfo: TestInfo) => {
   test.setTimeout(300_000);
+  authorizeCapabilityQaMutation("user-preferences", process.env);
   const startedAt = Date.now();
   const steps: Step[] = [];
   let loginSucceeded = false;
@@ -348,7 +351,7 @@ test("UserPreferences complete visual journey", async ({ page, context, browser 
     storageRestored: false,
     error: null,
   };
-  const evidence = { screenshots: [] as string[], trace: "Playwright trace attached to test result", video: "Playwright video attached to test result" };
+  const evidence = { screenshots: [] as string[], visualCaptures: [] as Array<Record<string, unknown>>, trace: "Playwright trace attached to test result", video: "Playwright video attached to test result" };
   const preferenceReads: import("@playwright/test").Response[] = [];
 
   page.on("response", (response) => {
@@ -514,6 +517,59 @@ test("UserPreferences complete visual journey", async ({ page, context, browser 
           await expect(page.getByRole("combobox", { name: dateFormatAccessibleName })).toContainText(targetGeneral.dateFormat);
           await expect(page.locator("html")).toHaveAttribute("lang", targetGeneral.locale);
 
+          if (targetGeneral.appearance !== "dark") {
+            const darkTheme = page.getByRole("radiogroup", { name: /theme|tema/i }).getByRole("radio", { name: /^(dark|escuro|oscuro)/i });
+            const darkResponsePromise = page.waitForResponse((response) => isFinalHttpResponse(response, "PUT", preferencePath));
+            await visualClick(page, darkTheme);
+            await expect(darkTheme).toHaveAttribute("aria-checked", "true");
+            const darkResponse = await darkResponsePromise;
+            if (darkResponse.status() !== 200 || darkResponse.request().postDataJSON().appearance !== "dark") {
+              throw new Error("Dark theme was not persisted through the preference UI.");
+            }
+            await page.reload({ waitUntil: "domcontentloaded" });
+            const persistedDark = await readPreference(page, userId!);
+            if (persistedDark.appearance !== "dark") throw new Error("Dark appearance did not persist after reload.");
+            await expect(page.locator("html")).toHaveClass(/dark/);
+            await expect(page.getByRole("radiogroup", { name: /theme|tema/i }).getByRole("radio", { name: /^(dark|escuro|oscuro)/i })).toHaveAttribute("aria-checked", "true");
+          }
+
+          const profileButton = page.getByTestId("user-profile-menu-root").getByRole("button");
+          await profileButton.evaluate((element) => { element.textContent = "DV"; });
+          const originalViewport = page.viewportSize() ?? { width: 1440, height: 900 };
+          for (const viewport of [
+            { name: "desktop", width: 1440, height: 900 },
+            { name: "mobile", width: 390, height: 844 },
+          ]) {
+            await page.setViewportSize({ width: viewport.width, height: viewport.height });
+            await expect(page.getByTestId("user-preferences-page-root")).toBeVisible();
+            await expect(page.locator("html")).toHaveClass(/dark/);
+            await expect(page.getByRole("radiogroup", { name: /theme|tema/i }).getByRole("radio", { name: /^(dark|escuro|oscuro)/i })).toHaveAttribute("aria-checked", "true");
+            await page.evaluate(async () => {
+              await document.fonts.ready;
+              await Promise.all(Array.from(document.images, (image) => image.decode().catch(() => undefined)));
+            });
+            const screenshotName = `06-dark-persisted-${viewport.name}.png`;
+            const screenshot = await page.screenshot({ path: resolve(reportDirectory, screenshotName), fullPage: false, animations: "disabled" });
+            evidence.screenshots.push(`.e2e-debug/user-preferences/${screenshotName}`);
+            evidence.visualCaptures.push({
+              capability: "user-preferences",
+              surface: "preferences",
+              theme: "dark",
+              persistedByApi: true,
+              selectedAppearanceCard: "dark",
+              viewport: viewport.name,
+              viewportCss: { width: viewport.width, height: viewport.height },
+              resolution: { width: screenshot.readUInt32BE(16), height: screenshot.readUInt32BE(20) },
+              sha256: createHash("sha256").update(screenshot).digest("hex"),
+              readiness: { surfaceVisible: true, fontsReady: true, imagesDecoded: true, themeApplied: "dark", persistedAfterReload: true },
+              sanitization: ["profile initials replaced with DV"],
+              protectedElements: ["profile name", "profile email"],
+              result: "PASS",
+              path: `.e2e-debug/user-preferences/${screenshotName}`,
+            });
+          }
+          await page.setViewportSize(originalViewport);
+
           const restoreLocale = await selectOption(
             page,
             languageAccessibleName,
@@ -644,7 +700,7 @@ test("UserPreferences complete visual journey", async ({ page, context, browser 
           await visualClick(page, emailTab);
           await expect(emailTab).toHaveAttribute("aria-selected", "true");
           for (const item of emailCheckboxes) {
-            const control = page.getByRole("checkbox", { name: item.name });
+            const control = page.getByRole("switch", { name: item.name });
             await expect(control).toBeVisible();
             await expect(control).toHaveAccessibleName(item.name);
           }
@@ -657,8 +713,11 @@ test("UserPreferences complete visual journey", async ({ page, context, browser 
 
         await recordStep(steps, "Visible focus on email switch", async () => {
           const emailTab = page.getByRole("tab", { name: /e-?mail|notific/i });
-          const firstSwitch = page.getByRole("checkbox", { name: emailCheckboxes[0].name });
+          const panel = page.getByRole("tabpanel", { name: /e-?mail|notific/i });
+          const firstSwitch = page.getByRole("switch", { name: emailCheckboxes[0].name });
           await emailTab.focus();
+          await page.keyboard.press("Tab");
+          await expect(panel).toBeFocused();
           await page.keyboard.press("Tab");
           await expect(firstSwitch).toBeFocused();
           const focusStyle = await firstSwitch.evaluate((input) => {
@@ -694,10 +753,10 @@ test("UserPreferences complete visual journey", async ({ page, context, browser 
 
         await recordStep(steps, "Update all six email preferences through UI", async () => {
           for (const item of emailCheckboxes) {
-            await expect(page.getByRole("checkbox", { name: item.name })).toBeVisible();
+            await expect(page.getByRole("switch", { name: item.name })).toBeVisible();
           }
           for (const item of emailCheckboxes) {
-            const control = page.getByRole("checkbox", { name: item.name });
+            const control = page.getByRole("switch", { name: item.name });
             const original = originalEmailValues[item.field];
             const target = !original;
             const isFirstEmailPreference = item.field === emailCheckboxes[0].field;
@@ -840,7 +899,7 @@ test("UserPreferences complete visual journey", async ({ page, context, browser 
           const emailTab = page.getByRole("tab", { name: /e-?mail|notific/i });
           await visualClick(page, emailTab);
           for (const item of emailCheckboxes) {
-            await expect(page.getByRole("checkbox", { name: item.name })).toBeChecked({ checked: !originalEmailValues[item.field] });
+            await expect(page.getByRole("switch", { name: item.name })).toBeChecked({ checked: !originalEmailValues[item.field] });
           }
           if (!emailSavingFeedbackEvidence) {
             throw new Error("First email preference saving feedback was not measured.");
@@ -971,7 +1030,7 @@ test("UserPreferences complete visual journey", async ({ page, context, browser 
           }
           await visualClick(page, emailTab);
           for (const item of emailCheckboxes) {
-            const control = page.getByRole("checkbox", { name: item.name });
+            const control = page.getByRole("switch", { name: item.name });
             const shouldBeChecked = originalEmailValues[item.field];
             await expect(control).toBeVisible();
             if ((await control.isChecked()) !== shouldBeChecked) {
@@ -1010,7 +1069,7 @@ test("UserPreferences complete visual journey", async ({ page, context, browser 
           await expect(page.getByRole("combobox", { name: dayEndAccessibleName })).toContainText(originalEnd);
           await visualClick(page, emailTab);
           for (const item of emailCheckboxes) {
-            await expect(page.getByRole("checkbox", { name: item.name })).toBeChecked({ checked: originalEmailValues[item.field] });
+            await expect(page.getByRole("switch", { name: item.name })).toBeChecked({ checked: originalEmailValues[item.field] });
           }
           let finalStorage = await page.evaluate(({ scopedKey }) => ({ scoped: localStorage.getItem(scopedKey), legacy: localStorage.getItem("gerit.user-preferences.current") }), { scopedKey: scopedCacheKey! });
           if (finalStorage.scoped !== scopedCacheOriginal || finalStorage.legacy !== legacyCacheOriginal) {

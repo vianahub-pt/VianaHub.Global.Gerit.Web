@@ -270,23 +270,20 @@ export function UserFormPage({ userId }: UserFormPageProps) {
   return (
     <div data-testid={editing ? "user-details-page-root" : "users-create-page-root"} data-user-form-mode={editing ? "edit" : "create"} className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <div className="gerit-calendar-scrollbar flex min-h-0 flex-1 flex-col overflow-auto bg-background px-4 py-4 sm:px-6 dark:bg-background">
-        <div className="mb-6 flex flex-col gap-4 rounded-sm border border-border/80 bg-card px-6 py-5 shadow-none dark:border-border dark:bg-card sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-4">
-            <button type="button" onClick={() => router.push("/users/")} className="inline-flex h-9 w-9 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-secondary hover:text-primary" title={t("users.actions.back")} aria-label={t("users.actions.back")}><ArrowLeft className="h-5 w-5" /></button>
-            <div>
-              <div className="flex items-center gap-3">
-                <h1 className="text-2xl font-semibold text-foreground dark:text-foreground sm:text-3xl">{title}</h1>
-                {currentUser ? <span className={clsx("inline-flex rounded-full px-3 py-1 text-xs font-semibold", currentUser.isActive ? "bg-success-soft text-success-soft-foreground" : "bg-destructive-soft text-destructive-soft-foreground")}>{t(currentUser.isActive ? "users.status.active" : "users.status.inactive")}</span> : null}
-              </div>
-              <p className="mt-1 text-sm uppercase tracking-gerit-overline text-muted-foreground dark:text-muted-foreground">{t("users.form.subtitle")}</p>
+        <header data-testid="user-form-header" className="mb-6 flex flex-col gap-4 rounded-sm border border-border/80 bg-card px-6 py-5 shadow-none dark:border-border dark:bg-card sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <div className="flex flex-wrap items-center gap-3">
+              <h1 className="text-2xl font-semibold text-foreground dark:text-foreground sm:text-3xl">{title}</h1>
+              {currentUser ? <span className={clsx("inline-flex rounded-full px-3 py-1 text-xs font-semibold", currentUser.isActive ? "bg-success-soft text-success-soft-foreground" : "bg-destructive-soft text-destructive-soft-foreground")}>{t(currentUser.isActive ? "users.status.active" : "users.status.inactive")}</span> : null}
             </div>
+            <p className="mt-1 text-sm uppercase tracking-gerit-overline text-muted-foreground dark:text-muted-foreground">{t("users.form.subtitle")}</p>
           </div>
           {currentUser && canDelete ? (
             <div className="flex flex-wrap items-center gap-2 self-start sm:self-center">
               <button type="button" onClick={() => setDeleteOpen(true)} disabled={deleteSubmitting || submitting} className="inline-flex items-center gap-2 rounded-sm border border-destructive/40 bg-card px-4 py-2 text-sm font-semibold text-destructive transition-colors hover:border-destructive disabled:opacity-50"><Trash2 className="h-4 w-4" aria-hidden="true" /><span>{t("users.actions.delete")}</span></button>
             </div>
           ) : null}
-        </div>
+        </header>
 
         {detailLoading ? <div role="status" className="flex items-center justify-center py-20"><Loader2 className="h-8 w-8 animate-spin text-primary" /><span className="ml-3 text-sm text-muted-foreground">{t("users.loadingDetail")}</span></div> : null}
         {!detailLoading && loadError ? <section role="alert" className="rounded-sm border border-destructive/40 bg-card p-6 text-sm text-destructive">{loadError}</section> : null}

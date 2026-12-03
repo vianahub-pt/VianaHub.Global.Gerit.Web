@@ -33,6 +33,9 @@ function getRunPlan(capability, env = process.env, { mockedVisual = false, readO
   if (readOnlyVisual && capability === "clients") {
     return { spec: "tests/e2e/client-address-read-only-journey.spec.ts", project: "journey", mode: "read-only-visual" };
   }
+  if (readOnlyVisual && capability === "users") {
+    return { spec: "tests/e2e/users-form-header-journey.spec.ts", project: "journey", mode: "read-only-visual" };
+  }
   if (readOnlyVisual && DESIGN_SYSTEM_VISUAL_CAPABILITIES.includes(capability)) {
     return { spec: "tests/e2e/design-system-read-only-visual-journey.spec.ts", project: "journey", mode: "read-only-visual" };
   }
@@ -380,12 +383,20 @@ function selfTest() {
     capabilities: ["clients"], scope: ["clients"], scopeApproved: false, mutatingApproved: false, mockedVisual: false, readOnlyVisual: true, actionsQaApproved: false, actionsCleanupRecovery: false, rolesQaApproved: false, rolesCleanupRecovery: false, resourcesQaApproved: false, resourcesCleanupRecovery: false, teamsQaApproved: false, userPreferencesQaApproved: false, usersQaApproved: false,
   });
   for (const capability of DESIGN_SYSTEM_VISUAL_CAPABILITIES) {
+    if (capability === "users") continue;
     assert.deepEqual(getRunPlan(capability, {}, { readOnlyVisual: true }), {
       spec: "tests/e2e/design-system-read-only-visual-journey.spec.ts", project: "journey", mode: "read-only-visual",
     });
     assert.equal(getBatchPlan([capability], {}, { readOnlyVisual: true }).nonmutatingCapabilities[0], capability);
     assert.equal(parseInvocation(["--scope", capability, "--read-only-visual", capability]).capabilities[0], capability);
   }
+  assert.deepEqual(getRunPlan("users", {}, { readOnlyVisual: true }), {
+    spec: "tests/e2e/users-form-header-journey.spec.ts", project: "journey", mode: "read-only-visual",
+  });
+  assert.deepEqual(getBatchPlan(["users"], {}, { readOnlyVisual: true }), {
+    specs: ["tests/e2e/users-form-header-journey.spec.ts"], projects: ["journey"], nonmutatingCapabilities: ["users"],
+  });
+  assert.equal(parseInvocation(["--scope", "users", "--read-only-visual", "users"]).readOnlyVisual, true);
   assert.throws(() => parseInvocation(["--scope", "clients", "--read-only-visual", "clients", "--mutating-approved"]), /cannot include mutation approval/);
   assert.throws(() => parseInvocation(["--scope", "authentication", "--read-only-visual", "authentication"]), /explicitly supported capability/);
   assert.throws(() => parseInvocation(["--scope", "user-preferences", "--read-only-visual", "user-preferences", "--mutating-approved"]), /cannot include mutation approval/);
@@ -466,7 +477,7 @@ Object.assign(e2eEnvironment, applyCapabilityQaMutationApproval(e2eEnvironment, 
 Object.assign(e2eEnvironment, applyCapabilityQaMutationApproval(e2eEnvironment, capabilities[0], "user-preferences", localExecution, mutatingApproved, invocation.userPreferencesQaApproved, "E2E_USER_PREFERENCES_QA_MUTATION_APPROVAL"));
 Object.assign(e2eEnvironment, applyUsersQaMutationApproval(e2eEnvironment, capabilities[0], localExecution, mutatingApproved, invocation.usersQaApproved));
 const readOnlyHomologationStatusPath = invocation.readOnlyVisual
-  ? resolve(repoRoot, capabilities[0] === "clients" ? "test-results/client-address-read-only" : "test-results/design-system-read-only-visual", "homologation-status-" + Date.now() + "-" + process.pid + ".json")
+  ? resolve(repoRoot, capabilities[0] === "clients" ? "test-results/client-address-read-only" : capabilities[0] === "users" ? "test-results/users-form-header-read-only" : "test-results/design-system-read-only-visual", "homologation-status-" + Date.now() + "-" + process.pid + ".json")
   : null;
 if (invocation.readOnlyVisual) {
   e2eEnvironment.E2E_READ_ONLY_VISUAL = "true";

@@ -24,7 +24,7 @@ interface DashboardInsightsProps {
 export default function DashboardInsights({ labels }: DashboardInsightsProps) {
   return (
     <aside data-testid="dashboard-insights-root" className="gerit-animate-enter flex flex-col gap-4">
-      <section className="rounded-[28px] border border-border bg-card p-5 shadow-lg">
+      <section className="rounded-[28px] border border-border bg-card p-5 shadow-none">
         <p className="text-xs font-semibold uppercase tracking-gerit-overline text-info">
           {labels.insightsTitle}
         </p>
@@ -49,7 +49,7 @@ export default function DashboardInsights({ labels }: DashboardInsightsProps) {
         </div>
       </section>
 
-      <section className="rounded-[28px] border border-border bg-card p-5 shadow-lg">
+      <section className="rounded-[28px] border border-border bg-card p-5 shadow-none">
         <h3 className="text-sm font-semibold uppercase tracking-gerit-insight-heading text-muted-foreground">
           {labels.activityTitle}
         </h3>
@@ -65,7 +65,7 @@ export default function DashboardInsights({ labels }: DashboardInsightsProps) {
         </ul>
       </section>
 
-      <section className="rounded-[28px] border border-border bg-card p-5 shadow-lg">
+      <section className="rounded-[28px] border border-border bg-card p-5 shadow-none">
         <h3 className="text-sm font-semibold uppercase tracking-gerit-insight-heading text-muted-foreground">
           {labels.agendaTitle}
         </h3>

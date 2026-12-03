@@ -26,7 +26,7 @@ export function HubNav({
     <header
       data-testid="hub-nav-root"
       className={cn(
-        "flex h-14 items-center justify-between gap-2 border-b bg-card px-2 sm:px-4",
+        "flex h-14 items-center justify-between gap-2 border-b border-sidebar-border bg-sidebar px-2 text-sidebar-foreground sm:px-4",
         variant === "sticky" && "sticky top-0 z-50 backdrop-blur",
         className,
       )}

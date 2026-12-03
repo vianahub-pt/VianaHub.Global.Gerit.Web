@@ -129,7 +129,7 @@ export function EquipmentTypeFormPage({ equipmentTypeId }: EquipmentTypeFormPage
   const title = editing ? currentItem?.name ?? t("equipmentTypes.form.editTitle") : t("equipmentTypes.form.newTitle");
   return <div data-testid={editing ? "equipment-type-details-page-root" : "equipment-types-create-page-root"} className="flex min-h-0 flex-1 flex-col overflow-hidden">
     <div className="gerit-calendar-scrollbar flex min-h-0 flex-1 flex-col overflow-auto bg-background px-4 py-4 sm:px-6 dark:bg-background">
-      <header className="mb-6 flex flex-col gap-4 rounded-sm border border-border/80 bg-card px-6 py-5 shadow-lg dark:border-border dark:bg-card sm:flex-row sm:items-center sm:justify-between">
+      <header className="mb-6 flex flex-col gap-4 rounded-sm border border-border/80 bg-card px-6 py-5 shadow-none dark:border-border dark:bg-card sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex flex-wrap items-center gap-3"><h1 className="text-2xl font-semibold text-foreground dark:text-foreground sm:text-3xl">{title}</h1>{currentItem ? <span data-testid="equipment-type-persisted-status" className={clsx("inline-flex rounded-full px-3 py-1 text-xs font-semibold", currentItem.isActive ? "bg-success-soft text-success-soft-foreground" : "bg-destructive-soft text-destructive-soft-foreground")}>{t(currentItem.isActive ? "equipmentTypes.status.active" : "equipmentTypes.status.inactive")}</span> : null}</div><p className="mt-1 text-sm uppercase tracking-gerit-overline text-muted-foreground dark:text-muted-foreground">{t("equipmentTypes.form.subtitle")}</p>
         </div>
@@ -137,7 +137,7 @@ export function EquipmentTypeFormPage({ equipmentTypeId }: EquipmentTypeFormPage
       {detailLoading ? <div role="status" className="flex items-center justify-center py-20"><Loader2 className="h-8 w-8 animate-spin text-primary" /><span className="ml-3 text-sm text-muted-foreground">{t("equipmentTypes.loadingDetail")}</span></div> : null}
       {!detailLoading && loadError ? <section role="alert" className="rounded-sm border border-destructive/40 bg-card p-6 text-sm text-destructive">{loadError}</section> : null}
       {!detailLoading && (!editing || currentItem) ? <form onSubmit={(event) => void handleSubmit(event)} className="space-y-6">
-        <section data-testid="equipment-type-fields-section" className="rounded-sm border border-border/80 bg-surface p-6 shadow-lg dark:border-border dark:bg-surface">
+        <section data-testid="equipment-type-fields-section" className="rounded-sm border border-border/80 bg-surface p-6 shadow-none dark:border-border dark:bg-surface">
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-12">
             <label data-testid="equipment-type-name-field" className="block sm:col-span-8 md:col-span-10"><span className="mb-2 block text-xs font-semibold text-muted-foreground">{t("equipmentTypes.form.name")}</span><Input id="equipment-type-name" required maxLength={200} autoComplete="off" value={name} onChange={(event) => setName(event.target.value)} disabled={submitting || deleteSubmitting || (editing ? !canUpdate : !canCreate)} /></label>
             <div data-testid="equipment-type-status-field" className="sm:col-span-4 md:col-span-2"><HubSwitch id="equipment-type-is-active-switch" testId="equipment-type-is-active-switch" label={t("equipmentTypes.table.status")} checked={formIsActive} onCheckedChange={setFormIsActive} disabled={submitting || deleteSubmitting || (editing ? !canUpdate : !canCreate)} /></div>

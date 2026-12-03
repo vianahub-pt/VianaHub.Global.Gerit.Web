@@ -121,8 +121,8 @@ export function HubGrid<Item>({
   };
 
   return (
-    <section className="overflow-hidden rounded-sm border border-border/80 bg-background shadow-lg dark:border-border dark:bg-background dark:shadow-2xl">
-      <div className="border-b border-border/80 bg-muted px-6 py-4 dark:border-border dark:bg-muted">
+    <section className="overflow-hidden rounded-sm border border-border/80 bg-background shadow-none dark:border-border dark:bg-background dark:shadow-none">
+      <div className="border-b border-border/80 bg-muted px-6 pt-3 pb-2 dark:border-border dark:bg-muted">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-1 flex-wrap items-center gap-3 min-w-[20rem]">
             <HubSelect
@@ -157,7 +157,7 @@ export function HubGrid<Item>({
                   className={clsx(
                     "h-10 min-w-[3rem] rounded-sm border px-3 text-gerit-grid-control font-semibold uppercase tracking-gerit-grid-control transition-colors focus-visible:ring-2 focus-visible:ring-ring",
                     isActive
-                      ? "bg-foreground dark:bg-primary text-background dark:text-primary-foreground hover:border-ring hover:text-primary-foreground"
+                      ? "bg-foreground dark:bg-brand text-background dark:text-brand-foreground hover:border-ring hover:text-brand-foreground"
                       : "border-ring dark:border-ring bg-muted dark:bg-muted text-foreground hover:bg-background hover:text-foreground",
                   )}
                 >
@@ -167,19 +167,18 @@ export function HubGrid<Item>({
             })}
           </div>
         </div>
-        <div className="mt-4 flex min-h-4 flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs font-semibold text-foreground dark:text-foreground">
-          <p>{pageCaption}</p>
-          {loading && items.length > 0 ? (
+        {loading && items.length > 0 ? (
+          <div className="mt-4 flex flex-wrap items-center justify-end gap-x-3 gap-y-1 text-xs font-semibold text-foreground dark:text-foreground">
             <p role="status" className="inline-flex items-center gap-1.5 text-muted-foreground">
               <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
               {loadingText}
             </p>
-          ) : null}
-        </div>
+          </div>
+        ) : null}
       </div>
 
       <div className="px-6 py-4">
-        <div className="overflow-x-auto rounded-sm border border-border/70 bg-background shadow-inner dark:border-border dark:bg-card">
+        <div className="overflow-x-auto rounded-sm border border-border/70 bg-background dark:border-border dark:bg-card">
           <table className="w-full table-fixed border-collapse" style={{ minWidth: tableMinWidth }} aria-busy={loading}>
             <thead>
               <tr className="bg-muted text-center text-xs uppercase tracking-gerit-grid-label text-muted-foreground border-b border-border/70 dark:bg-muted dark:text-muted-foreground dark:border-border">
@@ -290,7 +289,7 @@ export function HubGrid<Item>({
                     className="px-4 py-12 text-center text-sm text-muted-foreground dark:text-muted-foreground"
                   >
                     <div className="flex flex-col items-center justify-center gap-2">
-                      <Inbox className="h-8 w-8 text-muted-foreground/50" aria-hidden="true" />
+                      <Inbox className="h-8 w-8 text-muted-foreground" aria-hidden="true" />
                       <span>{emptyText}</span>
                     </div>
                   </td>
@@ -390,7 +389,7 @@ export function HubGrid<Item>({
             type="button"
             disabled={page <= 1 || loading}
             onClick={handlePreviousPage}
-            className="flex h-9 items-center justify-center rounded-sm border border-border bg-foreground dark:bg-primary px-4 text-sm font-semibold text-background dark:text-primary-foreground disabled:cursor-not-allowed disabled:opacity-80 focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex h-9 items-center justify-center rounded-sm border border-border bg-foreground dark:bg-brand px-4 text-sm font-semibold text-background dark:text-brand-foreground disabled:cursor-not-allowed disabled:opacity-80 focus-visible:ring-2 focus-visible:ring-ring"
           >
             {paginationPreviousLabel}
           </button>
@@ -402,7 +401,7 @@ export function HubGrid<Item>({
               className={clsx(
                 "flex h-9 min-w-[2.75rem] items-center justify-center rounded-sm px-3 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-ring",
                 pageNumber === page
-                  ? "bg-primary text-primary-foreground"
+                  ? "bg-brand text-brand-foreground"
                   : "border border-ring dark:border-ring bg-muted dark:bg-muted text-foreground dark:text-foreground",
               )}
             >
@@ -413,7 +412,7 @@ export function HubGrid<Item>({
             type="button"
             disabled={page >= totalPages || loading}
             onClick={handleNextPage}
-            className="flex h-9 items-center justify-center rounded-sm border border-border bg-foreground dark:bg-primary px-4 text-sm font-semibold text-background dark:text-primary-foreground disabled:cursor-not-allowed disabled:opacity-80 focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex h-9 items-center justify-center rounded-sm border border-border bg-foreground dark:bg-brand px-4 text-sm font-semibold text-background dark:text-brand-foreground disabled:cursor-not-allowed disabled:opacity-80 focus-visible:ring-2 focus-visible:ring-ring"
           >
             {paginationNextLabel}
           </button>
@@ -433,6 +432,7 @@ export function HubGrid<Item>({
               triggerClassName="w-auto min-w-[4rem]"
             />
           </div>
+          <span className="text-sm text-foreground dark:text-foreground">{pageCaption}</span>
         </div>
       </footer>
     </section>

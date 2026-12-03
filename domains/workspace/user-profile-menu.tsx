@@ -50,6 +50,7 @@ export function UserProfileMenu({
 }: UserProfileMenuProps) {
   const router = useRouter();
   const menuRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const [isOpen, setIsOpen] = useState(false);
   const { session, signOutAndRedirect } = useAuth();
   const { toast } = useToast();
@@ -72,6 +73,7 @@ export function UserProfileMenu({
     const handleEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setIsOpen(false);
+        triggerRef.current?.focus({ preventScroll: true });
       }
     };
 
@@ -109,9 +111,10 @@ export function UserProfileMenu({
   return (
     <div data-testid="user-profile-menu-root" className="relative" ref={menuRef}>
       <button
+        ref={triggerRef}
         type="button"
         onClick={handleToggleMenu}
-        className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-sm font-bold text-primary-foreground ring-1 ring-border transition-transform hover:scale-[1.03]"
+        className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-sidebar text-sm font-bold text-sidebar-foreground ring-1 ring-sidebar-border transition-transform hover:scale-[1.03]"
         aria-expanded={isOpen}
         aria-label={openMenuLabel}
       >
@@ -121,19 +124,19 @@ export function UserProfileMenu({
       {isOpen ? (
         <div className="gerit-animate-enter absolute right-0 top-12 z-30 w-[19rem] overflow-hidden rounded-[1.75rem] border border-border bg-card shadow-xl dark:border-border dark:bg-card dark:shadow-2xl">
           <div className="flex justify-end px-4 pt-4">
-            <div className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-primary text-xs font-bold text-primary-foreground">
+            <div className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-brand text-xs font-bold text-brand-foreground">
               {initials}
             </div>
           </div>
 
           <div className="border-b border-border px-6 pb-6 pt-3 text-center dark:border-border">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-primary text-gerit-profile-avatar font-semibold text-primary-foreground">
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-brand text-gerit-profile-avatar font-semibold text-brand-foreground">
               {initials}
             </div>
-            <p className="mt-4 text-gerit-profile-name font-semibold leading-none text-foreground dark:text-foreground">
+            <p data-testid="user-profile-name" className="mt-4 text-gerit-profile-name font-semibold leading-none text-foreground dark:text-foreground">
               {displayName}
             </p>
-            <p className="mt-3 text-sm text-muted-foreground dark:text-muted-foreground">
+            <p data-testid="user-profile-email" className="mt-3 text-sm text-muted-foreground dark:text-muted-foreground">
               {displayEmail}
             </p>
           </div>
@@ -141,6 +144,7 @@ export function UserProfileMenu({
           <nav className="px-4 py-2" aria-label={openMenuLabel}>
             <button
               type="button"
+              data-profile-action="profile"
               onClick={handleProfileClick}
               className="flex w-full items-center gap-3 px-2 py-4 text-left text-gerit-profile-menu-item text-muted-foreground transition-colors hover:text-foreground dark:text-muted-foreground dark:hover:text-foreground"
             >
@@ -153,6 +157,7 @@ export function UserProfileMenu({
 
             <button
               type="button"
+              data-profile-action="preferences"
               onClick={handlePreferencesClick}
               className="flex w-full items-center gap-3 border-t border-border px-2 py-4 text-left text-gerit-profile-menu-item text-muted-foreground transition-colors hover:text-foreground dark:border-border dark:text-muted-foreground dark:hover:text-foreground"
             >
@@ -165,6 +170,7 @@ export function UserProfileMenu({
 
             <button
               type="button"
+              data-profile-action="signout"
               onClick={handleSignOutClick}
               className="flex w-full items-center gap-3 border-t border-border px-2 py-4 text-left text-gerit-profile-menu-item text-muted-foreground transition-colors hover:text-foreground dark:border-border dark:text-muted-foreground dark:hover:text-foreground"
             >

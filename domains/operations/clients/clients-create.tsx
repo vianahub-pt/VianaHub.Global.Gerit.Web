@@ -2515,7 +2515,7 @@ export function ClientsCreatePage() {
       <div data-testid="clients-create-page-root" className="flex min-h-0 flex-1 flex-col overflow-hidden">
         <div className="gerit-calendar-scrollbar flex min-h-0 flex-1 flex-col overflow-auto bg-background px-4 py-4 sm:px-6 dark:bg-background">
           {/* ---------- Header ---------- */}
-          <div className="mb-6 flex flex-col gap-4 rounded-sm border border-border/80 bg-card px-6 py-5 shadow-lg dark:border-border dark:bg-card sm:flex-row sm:items-center sm:justify-between">
+          <div className="mb-6 flex flex-col gap-4 rounded-sm border border-border/80 bg-card px-6 py-5 shadow-none dark:border-border dark:bg-card sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-4">
               <button
                 type="button"
@@ -2547,7 +2547,7 @@ export function ClientsCreatePage() {
                 panel: (
                   <form onSubmit={(e) => void handleSubmit(e)} className="space-y-6">
                     {/* Client type selector */}
-                    <div className="rounded-sm border border-border/80 bg-surface p-6 shadow-lg dark:border-border dark:bg-surface">
+                    <div className="rounded-sm border border-border/80 bg-surface p-6 shadow-none dark:border-border dark:bg-surface">
                       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                         <SelectField
                           label={t("clients.form.clientType")}

@@ -32,8 +32,8 @@ export function LoginVisualPanel() {
         <>
           <div className="absolute inset-0 bg-[linear-gradient(90deg,hsl(var(--background)/0.18)_0%,hsl(var(--background)/0.28)_45%,hsl(var(--background)/0.74)_88%,hsl(var(--background)/0.92)_100%)]" />
           <div className="absolute inset-y-0 right-0 w-24 bg-[linear-gradient(90deg,transparent_0%,hsl(var(--background)/0.92)_100%)]" />
-          <div className="absolute left-[12%] top-[18%] h-44 w-44 rounded-full bg-primary/18 blur-3xl" />
-          <div className="absolute bottom-[16%] left-[18%] h-52 w-52 rounded-full bg-primary/14 blur-3xl" />
+          <div className="absolute left-[12%] top-[18%] h-44 w-44 rounded-full bg-brand/18 blur-3xl" />
+          <div className="absolute bottom-[16%] left-[18%] h-52 w-52 rounded-full bg-brand/14 blur-3xl" />
         </>
       ) : (
         <div className="absolute inset-y-0 right-0 w-32 bg-gradient-to-l from-background via-background/80 to-transparent" />

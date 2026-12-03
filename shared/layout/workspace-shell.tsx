@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useTheme } from "next-themes";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { ChevronLeft, ChevronRight, Menu, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, useId } from "react";
@@ -21,13 +20,12 @@ import { useWorkspaceMenuConfig } from "@/domains/workspace/workspace-menu-confi
 function WorkspaceShellFrame({ children, headerControls }: { children: ReactNode; headerControls?: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
-  const { resolvedTheme } = useTheme();
   const { isAuthenticated, isHydrating, session } = useAuth();
   const { state, toggleSidebar } = useDashboardShell();
   const { t } = useTranslation();
-  const [mounted, setMounted] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [hoveredSection, setHoveredSection] = useState<string | null>(null);
+  const [pinnedSection, setPinnedSection] = useState<string | null>(null);
   const [sectionIconTop, setSectionIconTop] = useState<number>(0);
   const menuSections = useWorkspaceMenuConfig();
   const hamburgerRef = useRef<HTMLButtonElement>(null);
@@ -35,7 +33,6 @@ function WorkspaceShellFrame({ children, headerControls }: { children: ReactNode
   const mobileMenuPathnameRef = useRef(pathname);
   const generatedId = useId();
 
-  const isDark = mounted ? resolvedTheme === "dark" : false;
   const tenantName = session?.tenantName?.trim() ?? "";
   const copy = useMemo(
     () => ({
@@ -53,10 +50,6 @@ function WorkspaceShellFrame({ children, headerControls }: { children: ReactNode
     }),
     [t],
   );
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   useEffect(() => {
     if (!isHydrating && !isAuthenticated) {
@@ -90,14 +83,32 @@ function WorkspaceShellFrame({ children, headerControls }: { children: ReactNode
   useEffect(() => {
     if (!hoveredSection) return;
     const handleClickOutside = (event: MouseEvent) => {
-      const sidebar = document.querySelector(`#desktop-sidebar-${generatedId}`);
+      const sidebar = document.getElementById(`desktop-sidebar-${generatedId}`);
       if (sidebar && !sidebar.contains(event.target as Node)) {
         setHoveredSection(null);
+        setPinnedSection(null);
       }
     };
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [hoveredSection, generatedId]);
+
+  useEffect(() => {
+    if (!hoveredSection) return;
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setHoveredSection(null);
+      setPinnedSection(null);
+      const trigger = document.querySelector<HTMLButtonElement>(`[data-sidebar-section-trigger="${hoveredSection}"]`);
+      if (trigger) {
+        trigger.dataset.skipFlyoutFocus = "true";
+        trigger.focus({ preventScroll: true });
+        requestAnimationFrame(() => delete trigger.dataset.skipFlyoutFocus);
+      }
+    };
+    document.addEventListener("keydown", handleEscape);
+    return () => document.removeEventListener("keydown", handleEscape);
+  }, [hoveredSection]);
 
   if (isHydrating || !isAuthenticated) {
     return <div className="h-screen bg-background" aria-hidden="true" />;
@@ -111,6 +122,8 @@ function WorkspaceShellFrame({ children, headerControls }: { children: ReactNode
         data-testid="workspace-shell-root"
         className="gerit-shell flex h-[100dvh] w-full min-w-0 flex-col overflow-hidden bg-background text-foreground dark:bg-background dark:text-foreground"
         data-collapsed={state.sidebarCollapsed}
+        data-pinned-section={pinnedSection ?? undefined}
+        data-hovered-section={hoveredSection ?? undefined}
       >
         <HubNav
         left={
@@ -121,7 +134,7 @@ function WorkspaceShellFrame({ children, headerControls }: { children: ReactNode
                 id={`hamburger-menu-${generatedId}`}
                 type="button"
                 data-testid="hamburger-menu"
-                className="lg:hidden inline-flex h-10 w-10 items-center justify-center rounded-md text-muted-foreground hover:text-foreground"
+                className="lg:hidden inline-flex h-10 w-10 items-center justify-center rounded-md text-sidebar-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
                 aria-label="Abrir menu"
               >
                 <Menu className="h-5 w-5" />
@@ -129,12 +142,12 @@ function WorkspaceShellFrame({ children, headerControls }: { children: ReactNode
             </DialogPrimitive.Trigger>
             <Link
               href="/"
-              className="flex items-center justify-center rounded-lg transition-colors hover:bg-secondary px-2 py-1"
+              className="flex items-center justify-center rounded-lg px-2 py-1 transition-colors hover:bg-sidebar-accent"
               aria-label={copy.openDashboard}
             >
               <GeritLogo
                 variant="horizontal"
-                theme={mounted && isDark ? "dark" : "light"}
+                theme="dark"
                 alt={copy.brand}
                 width={142}
                 height={36}
@@ -146,8 +159,8 @@ function WorkspaceShellFrame({ children, headerControls }: { children: ReactNode
         }
         logo={tenantName ? (
           <>
-            <span className="mx-2 text-muted-foreground" aria-hidden="true">|</span>
-            <p className="truncate text-base font-bold text-foreground">
+            <span className="mx-2 text-sidebar-muted-foreground" aria-hidden="true">|</span>
+            <p className="truncate text-base font-bold text-sidebar-foreground">
               {tenantName}
             </p>
           </>
@@ -177,7 +190,7 @@ function WorkspaceShellFrame({ children, headerControls }: { children: ReactNode
         <DialogPrimitive.Content
           id="mobile-menu"
           data-testid="mobile-menu"
-          className="fixed inset-y-0 left-0 z-50 w-64 bg-card shadow-xl animate-slide-in-left lg:hidden"
+          className="fixed inset-y-0 left-0 z-50 w-64 bg-sidebar text-sidebar-foreground shadow-xl animate-slide-in-left lg:hidden"
           onOpenAutoFocus={(event) => {
             event.preventDefault();
             mobileMenuCloseRef.current?.focus({ preventScroll: true });
@@ -195,15 +208,15 @@ function WorkspaceShellFrame({ children, headerControls }: { children: ReactNode
           }}
         >
           <DialogPrimitive.Title className="sr-only">{copy.mobileMenuTitle}</DialogPrimitive.Title>
-          <div className="flex h-14 items-center justify-between border-b px-4">
-            <GeritLogo variant="horizontal" width={120} height={30} />
+          <div className="flex h-14 items-center justify-between border-b border-sidebar-border px-4">
+            <GeritLogo variant="horizontal" theme="dark" width={120} height={30} />
             <DialogPrimitive.Close asChild>
               <button
                 ref={mobileMenuCloseRef}
                 id={`close-mobile-menu-${generatedId}`}
                 type="button"
                 data-testid="close-mobile-menu"
-                className="inline-flex h-10 w-10 items-center justify-center rounded-md text-muted-foreground hover:text-foreground"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-md text-sidebar-foreground/80 hover:text-sidebar-foreground"
                 aria-label="Fechar menu"
               >
                 <X className="h-5 w-5" />
@@ -225,16 +238,25 @@ function WorkspaceShellFrame({ children, headerControls }: { children: ReactNode
         <aside
           id={`desktop-sidebar-${generatedId}`}
           data-testid="desktop-sidebar"
-          className="gerit-sidebar relative hidden h-full shrink-0 border-r border-border bg-card lg:flex flex-col overflow-visible"
+          className="gerit-sidebar relative hidden h-full shrink-0 border-r border-sidebar-border bg-sidebar text-sidebar-foreground lg:flex flex-col overflow-visible"
+          onMouseLeave={(event) => {
+            if (!pinnedSection && !event.currentTarget.querySelector(":focus-visible")) {
+              setHoveredSection(null);
+            }
+          }}
         >
           <HubMenu
             sections={menuSections}
             collapsed={state.sidebarCollapsed}
             onToggleCollapse={toggleSidebar}
             hoveredSection={hoveredSection ?? undefined}
-            onSectionHover={setHoveredSection}
+            onSectionHover={(key, top) => {
+              setHoveredSection(key);
+              if (top !== undefined) setSectionIconTop(top);
+            }}
             onSectionClick={(key, top) => {
               setHoveredSection(key);
+              setPinnedSection(key);
               if (top !== undefined) setSectionIconTop(top);
             }}
           />
@@ -243,8 +265,12 @@ function WorkspaceShellFrame({ children, headerControls }: { children: ReactNode
             id={`toggle-sidebar-${generatedId}`}
             type="button"
             data-testid="toggle-sidebar"
-            onClick={toggleSidebar}
-            className="absolute right-[-1.05rem] bottom-0 z-10 flex h-12 w-6 -translate-y-1/2 items-center justify-center rounded-r-md border border-l-0 border-border bg-card text-muted-foreground transition-colors hover:text-foreground"
+            onClick={() => {
+              setHoveredSection(null);
+              setPinnedSection(null);
+              toggleSidebar();
+            }}
+            className="absolute right-[-1.05rem] bottom-0 z-10 flex h-12 w-6 -translate-y-1/2 items-center justify-center rounded-r-md border border-l-0 border-sidebar-border bg-sidebar text-sidebar-foreground/80 transition-colors hover:text-sidebar-foreground"
             aria-label={copy.toggleSidebar}
             aria-expanded={!state.sidebarCollapsed}
           >
@@ -257,7 +283,9 @@ function WorkspaceShellFrame({ children, headerControls }: { children: ReactNode
 
           {state.sidebarCollapsed && hoveredSection && (
             <div
-              className="absolute left-full z-50 w-64 overflow-y-auto rounded-r-md border border-border bg-card shadow-xl"
+              id={`workspace-sidebar-panel-${hoveredSection}`}
+              data-testid="workspace-sidebar-flyout"
+              className="absolute left-full z-50 w-64 overflow-y-auto rounded-r-md border border-sidebar-border bg-sidebar-submenu text-sidebar-foreground shadow-xl"
               style={{ top: sectionIconTop }}
             >
               <HubMenu

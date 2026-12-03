@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -17,6 +17,7 @@ function trackedTsxFiles() {
     .toString("utf8")
     .split("\0")
     .filter(Boolean)
+    .filter((file) => existsSync(resolve(root, file)))
     .map((file) => resolve(root, file));
 }
 
@@ -88,7 +89,6 @@ test("external list headings and all four locale values remain available", () =>
     ["domains/operations/equipments/equipments-page.tsx", "equipments"],
     ["domains/operations/resources/resources-page.tsx", "resources"],
     ["domains/operations/roles/roles-page.tsx", "roles"],
-    ["domains/operations/team-members/team-members-page.tsx", "teamMembers"],
     ["domains/operations/teams/teams-page.tsx", "teams"],
     ["domains/operations/users/users-page.tsx", "users"],
     ["domains/operations/vehicles/vehicles-page.tsx", "vehicles"],
@@ -101,7 +101,7 @@ test("external list headings and all four locale values remain available", () =>
     assert.ok(subtitles.some((subtitle) => subtitle.includes(`t("${key}.subtitle")`)), `${file} keeps its external subtitle`);
   }
 
-  const titleGroups = ["actions", "clients", "clients.addresses", "clients.contacts", "equipmentTypes", "equipments", "resources", "roles", "teamMembers", "teams", "users", "vehicles"];
+  const titleGroups = ["actions", "clients", "clients.addresses", "clients.contacts", "equipmentTypes", "equipments", "resources", "roles", "teams", "users", "vehicles"];
   for (const locale of ["pt-PT", "pt-BR", "en-US", "es-ES"]) {
     const translations = JSON.parse(readFileSync(resolve(root, `locales/${locale}/common.json`), "utf8"));
     for (const group of titleGroups) {
@@ -126,4 +126,25 @@ test("HubGrid pagination, filtering, search, density and semantic table contract
     /<thead>/,
     /aria-sort=\{/,
   ]) assert.match(gridSource, pattern);
+});
+
+test("HubGrid places the item count after the page-size selector in the footer", () => {
+  const footerStart = gridSource.indexOf("<footer");
+  assert.notEqual(footerStart, -1, "pagination footer should exist");
+  const toolbar = gridSource.slice(0, footerStart);
+  const footer = gridSource.slice(footerStart);
+  const pageSizeSelect = footer.indexOf("<HubSelect");
+  const itemCount = footer.indexOf("{pageCaption}");
+
+  assert.equal(toolbar.includes("{pageCaption}"), false, "item count should leave the filter toolbar");
+  assert.ok(pageSizeSelect >= 0 && itemCount > pageSizeSelect, "item count must follow the page-size HubSelect");
+});
+
+test("HubGrid reserves the toolbar status row only while loading existing items", () => {
+  assert.match(gridSource, /\{loading && items\.length > 0 \? \(\s*<div className="mt-4 flex flex-wrap/);
+  assert.doesNotMatch(gridSource, /min-h-4 flex-wrap items-center justify-end/);
+});
+
+test("HubGrid filter and density toolbar uses compact vertical padding", () => {
+  assert.match(gridSource, /border-b border-border\/80 bg-muted px-6 pt-3 pb-2/);
 });

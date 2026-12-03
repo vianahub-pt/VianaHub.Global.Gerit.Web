@@ -147,11 +147,18 @@ test("read-only visual preflight selects the guarded real-QA journey for the sev
       ...withBranch("feature/design-system-seven-visual-readonly"),
       dirty: true,
       changedFiles: [
+        "app/globals.css",
+        "components/ui/button.tsx",
         "docs/design-system-visual-homologation-2026-12-02.md",
         "docs/design-system-final-certification.md",
         "docs/design-system.md",
         "shared/hub-grid/hub-grid.tsx",
+        "shared/layout/hub-nav.tsx",
+        "shared/layout/hub-menu.tsx",
+        "shared/layout/workspace-shell.tsx",
         "shared/ui/hub-image.tsx",
+        "shared/ui/button.tsx",
+        "shared/ui/alert-dialog.tsx",
         "scripts/e2e/preflight.mjs",
         "scripts/e2e/capabilities.mjs",
         "scripts/e2e/run-capability.mjs",
@@ -160,6 +167,17 @@ test("read-only visual preflight selects the guarded real-QA journey for the sev
         "tests/e2e/user-preferences-journey.spec.ts",
         "tests/e2e/preflight.test.mjs",
         "tests/shared/hub-grid-accessibility.test.mjs",
+        "tests/shared/design-system-css.test.mjs",
+        "tests/actions/roles-ui-contract.test.mjs",
+        "tests/preferences/user-preferences-layout.test.mjs",
+        "tests/shared/design-tokens.test.mjs",
+        "tests/shared/color-token-audit.test.mjs",
+        "domains/workspace/dashboard/gerit-dashboard-home.tsx",
+        "domains/workspace/user-profile-menu.tsx",
+        "domains/workspace/workspace-header-controls.tsx",
+        "platform/auth/login-visual-panel.tsx",
+        "shared/ui/hub-switch.tsx",
+        "tailwind.config.js",
         "domains/identity/preferences/user-preferences-page.tsx",
         "domains/identity/preferences/use-user-preferences.ts",
         "domains/identity/preferences/user-preferences-contract.ts",
@@ -169,6 +187,67 @@ test("read-only visual preflight selects the guarded real-QA journey for the sev
   });
   assert.equal(scopedVisualChanges.status, "PRECHECK_CONFIG_PASS", JSON.stringify(scopedVisualChanges.checks));
   assert.equal(scopedVisualChanges.checks.workingTreePreserved, true);
+
+  const scopedVaralNavigationAndPointerChanges = await evaluatePreflight({
+    ...shared,
+    capability: "design-system-completion",
+    readText: async () => designSystemReadOnlyVisualSpec,
+    git: {
+      ...withBranch("feature/design-system-varal-palette"),
+      dirty: true,
+      changedFiles: [
+        "app/(workspace)/teamMembers/page.tsx",
+        "domains/operations/index.ts",
+        "domains/operations/team-members/index.ts",
+        "domains/operations/team-members/team-members-page.tsx",
+        "domains/workspace/workspace-menu-config.ts",
+        "domains/identity/preferences/user-preferences-page.tsx",
+        "domains/operations/clients/clients-v1-addresses.tsx",
+        "domains/operations/clients/clients-v1-contacts.tsx",
+        "shared/layout/module-placeholder.tsx",
+        "tests/shared/design-system-css.test.mjs",
+        "shared/ui/input.tsx",
+        "shared/ui/toast.tsx",
+        "tests/e2e/helpers/visual-pointer.ts",
+        "playwright.config.ts",
+        "tests/e2e/teams-journey.spec.ts",
+        "tests/shared/hub-grid-contract.test.mjs",
+        "tests/shared/workspace-header.test.mjs",
+      ],
+    },
+  });
+  assert.equal(scopedVaralNavigationAndPointerChanges.status, "PRECHECK_CONFIG_PASS", JSON.stringify(scopedVaralNavigationAndPointerChanges.checks));
+  assert.equal(scopedVaralNavigationAndPointerChanges.checks.workingTreePreserved, true);
+  assert.equal(scopedVaralNavigationAndPointerChanges.checks.readOnlyMutationGuard, true);
+  assert.equal(scopedVaralNavigationAndPointerChanges.checks.cleanupPlan, true);
+
+  const protectedAgentsChange = await evaluatePreflight({
+    ...shared,
+    capability: "design-system-completion",
+    readText: async () => designSystemReadOnlyVisualSpec,
+    git: {
+      ...withBranch("feature/design-system-varal-palette"),
+      dirty: true,
+      changedFiles: ["tests/e2e/helpers/visual-pointer.ts", "AGENTS.md"],
+    },
+  });
+  assert.equal(protectedAgentsChange.status, "PREFLIGHT_BLOCKED");
+  assert.equal(protectedAgentsChange.checks.workingTreePreserved, false);
+  assert.equal(protectedAgentsChange.checks.readOnlyMutationGuard, true);
+
+  const unrelatedVaralScopeChange = await evaluatePreflight({
+    ...shared,
+    capability: "design-system-completion",
+    readText: async () => designSystemReadOnlyVisualSpec,
+    git: {
+      ...withBranch("feature/design-system-varal-palette"),
+      dirty: true,
+      changedFiles: ["tests/e2e/helpers/visual-pointer.ts", "app/api/unrelated-route/route.ts"],
+    },
+  });
+  assert.equal(unrelatedVaralScopeChange.status, "PREFLIGHT_BLOCKED");
+  assert.equal(unrelatedVaralScopeChange.checks.workingTreePreserved, false);
+  assert.equal(unrelatedVaralScopeChange.checks.readOnlyMutationGuard, true);
 
   const scopedNextConfigChange = await evaluatePreflight({
     ...shared,
@@ -214,11 +293,9 @@ test("read-only visual preflight selects the guarded real-QA journey for the sev
   assert.equal(unsupported.checks.readOnlyMutationGuard, false);
 });
 
-test("visual matrix keeps Team Members QA 404 explicitly partial and rejects other uncaptured combinations", () => {
-  assert.match(designSystemReadOnlyVisualSpec, /const knownExternalBlocker = !pendingSurfaceFilter/);
-  assert.match(designSystemReadOnlyVisualSpec, /read\.path === "\/api\/gerit\/v1\/team-members\/paged\/" && read\.status === 404/);
-  assert.match(designSystemReadOnlyVisualSpec, /: knownExternalBlocker \? "PARTIAL" : "FAIL"/);
-  assert.match(designSystemReadOnlyVisualSpec, /only the exact Team Members QA 404 blocker may produce a partial run/);
+test("visual matrix rejects uncaptured combinations instead of waiving unsupported surfaces", () => {
+  assert.match(designSystemReadOnlyVisualSpec, /uncaptured,\s*"all selected combinations must pass"/);
+  assert.doesNotMatch(designSystemReadOnlyVisualSpec, /team-members-list|knownExternalBlocker/);
 });
 
 test("visual captures dismiss the expected blocked-theme toast and sanitize the Clients detail heading", () => {
@@ -227,7 +304,6 @@ test("visual captures dismiss the expected blocked-theme toast and sanitize the 
   assert.match(designSystemReadOnlyVisualSpec, /toastClose\.evaluate\(\(button\) => \(button as HTMLButtonElement\)\.click\(\)\)/);
   assert.match(designSystemReadOnlyVisualSpec, /clientTitle\.textContent = "Cliente de teste"/);
   assert.match(designSystemReadOnlyVisualSpec, /client detail heading replaced with a synthetic label/);
-  assert.match(designSystemReadOnlyVisualSpec, /pending\.id === "team-members-list" && stage === "sidebar-navigation"/);
   assert.match(designSystemReadOnlyVisualSpec, /await expect\(toastCloses\)\.toHaveCount\(0\)/);
 });
 
@@ -270,8 +346,8 @@ test("visual navigation reuses the loaded route when consecutive surfaces share 
 test("visual capture preserves components while sanitizing sensitive values and using real theme controls", async () => {
   const spec = await readFile("tests/e2e/design-system-read-only-visual-journey.spec.ts", "utf8");
   assert.match(spec, /async function sanitizeCaptureData\(page: Page, activeCapability: ApplicationCapability, activeSurface: VisualSurface\)/);
-  assert.match(spec, /async function assertCaptureSafety\(page: Page, activeSurface: VisualSurface = surface\)/);
-  assert.match(spec, /await assertCaptureSafety\(page, activeSurface\)/);
+  assert.match(spec, /async function assertCaptureSafety\(page: Page, activeSurface: VisualSurface = surface, activeCapability: ApplicationCapability = capability\)/);
+  assert.match(spec, /await assertCaptureSafety\(page, activeSurface, activeCapability\)/);
   assert.match(spec, /profile\.textContent = "DV"/);
   assert.match(spec, /example\.test/);
   assert.match(spec, /Registo de teste/);
@@ -289,6 +365,26 @@ test("visual capture preserves components while sanitizing sensitive values and 
   assert.match(spec, /readiness: \{ surfaceVisible: true, fontsReady: true, imagesDecoded: true, themeApplied: actualTheme \}/);
   assert.match(spec, /protectedElements:/);
   assert.match(spec, /captureEvidence,/);
+});
+
+test("Varal navigation uses surface-specific tokens and opens collapsed sections without tooltips", async () => {
+  const menu = await readFile("shared/layout/hub-menu.tsx", "utf8");
+  const shell = await readFile("shared/layout/workspace-shell.tsx", "utf8");
+  const styles = await readFile("app/globals.css", "utf8");
+  const profile = await readFile("domains/workspace/user-profile-menu.tsx", "utf8");
+  assert.match(menu, /text-sidebar-muted-foreground[\s\S]*?onMouseEnter=/);
+  assert.match(menu, /onFocus=\{/);
+  assert.match(menu, /event\.key === "ArrowRight"/);
+  assert.match(menu, /tooltip=\{floating \? undefined : item\.label\}/);
+  assert.match(menu, /bg-sidebar-submenu/);
+  assert.match(shell, /onMouseLeave=\{/);
+  assert.match(shell, /event\.key !== "Escape"/);
+  assert.match(shell, /document\.getElementById\(`desktop-sidebar-/);
+  assert.match(shell, /hover:bg-sidebar-accent/);
+  assert.doesNotMatch(shell, /hover:bg-secondary/);
+  assert.doesNotMatch(styles, /\[data-testid="hub-nav-root"\] \.text-(?:muted-)?foreground/);
+  assert.match(profile, /data-testid="user-profile-name"/);
+  assert.match(profile, /data-testid="user-profile-email"/);
 });
 test("read-only visual report lists only screenshots successfully written by capture", () => {
   const captureStart = designSystemReadOnlyVisualSpec.indexOf("async function capture(");

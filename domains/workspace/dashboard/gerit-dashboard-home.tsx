@@ -701,7 +701,7 @@ function GeritDashboardHomeContent() {
                       className={clsx(
                         "flex w-full items-center px-4 py-3 text-left text-sm transition-colors",
                         shortcut.active
-                          ? "bg-primary text-primary-foreground"
+                          ? "bg-brand text-brand-foreground"
                           : "text-muted-foreground hover:bg-secondary dark:text-muted-foreground dark:hover:bg-secondary",
                       )}
                     >
@@ -756,6 +756,10 @@ function GeritDashboardHomeContent() {
                               cell.date < currentWeekEnd &&
                               cell.date.getDay() >= 2 &&
                               cell.date.getDay() <= 6;
+                            const hasBrandBackground =
+                              isWeekStart ||
+                              isWeekEnd ||
+                              (isSelectedDay && (isMonthView || isDayView));
 
                             return (
                               <button
@@ -767,20 +771,17 @@ function GeritDashboardHomeContent() {
                                 }}
                                 className={clsx(
                                   "flex h-9 items-center justify-center rounded text-sm transition-colors",
-                                  cell.isCurrentMonth
-                                    ? "text-foreground hover:bg-secondary dark:text-foreground dark:hover:bg-secondary"
-                                    : "text-muted-foreground hover:bg-secondary dark:text-muted-foreground dark:hover:bg-secondary",
-                                  (isWeekStart || isWeekEnd) &&
-                                    "bg-primary text-primary-foreground hover:bg-primary dark:bg-primary dark:text-primary-foreground dark:hover:bg-primary",
-                                  isWeekMiddle &&
-                                    "bg-primary/20 text-primary hover:bg-primary/20 dark:bg-primary dark:text-primary dark:hover:bg-primary",
+                                  hasBrandBackground
+                                    ? "bg-brand text-brand-foreground hover:bg-brand dark:bg-brand dark:text-brand-foreground dark:hover:bg-brand"
+                                    : isWeekMiddle
+                                      ? "bg-brand/20 text-brand hover:bg-brand/20 dark:bg-primary/20 dark:text-foreground dark:hover:bg-primary/20"
+                                      : cell.isCurrentMonth
+                                        ? "text-foreground hover:bg-secondary dark:text-foreground dark:hover:bg-secondary"
+                                        : "text-muted-foreground hover:bg-secondary dark:text-muted-foreground dark:hover:bg-secondary",
                                   isSelectedDay &&
                                     !isMonthView &&
                                     !isDayView &&
                                     "ring-2 ring-inset ring-primary",
-                                  isSelectedDay &&
-                                    (isMonthView || isDayView) &&
-                                    "bg-primary text-primary-foreground hover:bg-primary dark:bg-primary dark:text-primary-foreground dark:hover:bg-primary",
                                 )}
                               >
                                 {cell.dayNumber}
@@ -852,7 +853,7 @@ function GeritDashboardHomeContent() {
                     className={clsx(
                       "inline-flex h-8 w-8 items-center justify-center rounded-full text-sm font-semibold",
                       isSameDay(cell.date, referenceDate)
-                        ? "bg-primary text-primary-foreground"
+                        ? "bg-brand text-brand-foreground"
                         : cell.isCurrentMonth
                           ? "text-inherit"
                           : "text-inherit/90",
@@ -996,11 +997,11 @@ function GeritDashboardHomeContent() {
                           {day.isToday && containsCurrentTime ? (
                             <>
                               <span
-                                className="absolute left-2 h-2 w-2 -translate-y-1/2 rounded-full bg-primary shadow-[0_0_12px_hsl(var(--primary)/0.9)]"
+                                className="absolute left-2 h-2 w-2 -translate-y-1/2 rounded-full bg-brand shadow-[0_0_12px_hsl(var(--brand)/0.9)]"
                                 style={{ top: `${currentTimeOffset}%` }}
                               />
                               <span
-                                className="absolute left-3 h-[0.18rem] w-[82%] -translate-y-1/2 rounded-full bg-primary shadow-[0_0_18px_hsl(var(--primary)/0.7)]"
+                                className="absolute left-3 h-[0.18rem] w-[82%] -translate-y-1/2 rounded-full bg-brand shadow-[0_0_18px_hsl(var(--brand)/0.7)]"
                                 style={{ top: `${currentTimeOffset}%` }}
                               />
                             </>

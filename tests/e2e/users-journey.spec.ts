@@ -563,7 +563,11 @@ test("Users canonical CRUD, tenant-scoped auth, status filters, CSV, and determi
         return { record: "existing-user-read-only", imageUrlPresent: true, scheme: parsed.protocol, sameOrigin: parsed.origin === appOrigin, servedThroughSameOriginApiProxy: parsed.origin === appOrigin && parsed.pathname.startsWith("/api/gerit/"), httpStatus: requestOutcome.status, requestFailed: requestOutcome.failed, requestHadAuthorizationHeader: requestOutcome.authorizationHeader, browserImageLoaded: loadResult.loaded, naturalWidth: loadResult.naturalWidth };
       })()
       : { record: "existing-user-read-only", imageUrlPresent: Boolean(rawExistingImageUrl), urlValid: false, scheme: null, sameOrigin: null, servedThroughSameOriginApiProxy: null, httpStatus: null, requestFailed: false, requestHadAuthorizationHeader: false, browserImageLoaded: null, naturalWidth: null };
-    await testInfo.attach("users-existing-image-diagnostic", { body: `${JSON.stringify(sanitizedImageDiagnostic, null, 2)}\n`, contentType: "application/json" });
+    const imageDiagnosticArtifact = testInfo.outputPath("users-existing-image-diagnostic.json");
+    await mkdir(dirname(imageDiagnosticArtifact), { recursive: true });
+    const imageDiagnosticJson = `${JSON.stringify(sanitizedImageDiagnostic, null, 2)}\n`;
+    await writeFile(imageDiagnosticArtifact, imageDiagnosticJson, "utf8");
+    await testInfo.attach("users-existing-image-diagnostic.json", { path: imageDiagnosticArtifact, contentType: "application/json" });
     await page.getByTestId("user-details-page-root").getByRole("button", { name: backToUsersLabel }).click();
     await expect(page).toHaveURL(/\/users\/$/);
     await expect(page.getByTestId("users-page-root")).toBeVisible();

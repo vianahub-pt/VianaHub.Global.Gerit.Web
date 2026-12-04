@@ -9,6 +9,9 @@ export interface UserInventoryEntry {
   deleted: boolean;
   deleteStatus: number | null;
   getStatus: number | null;
+  roleAssignmentAttempted?: boolean;
+  roleId?: number | null;
+  roleCleanupVerified?: boolean;
 }
 
 export interface UserCleanupInventory {
@@ -27,6 +30,8 @@ export interface CleanupApi {
   list: (search: string, pageNumber: number, pageSize: number) => Promise<ApiPageResult>;
   delete: (id: number) => Promise<{ status: number }>;
   get: (id: number) => Promise<{ status: number }>;
+  getRoles?: (userId: number) => Promise<ApiPageResult>;
+  deleteRole?: (userId: number, roleId: number) => Promise<{ status: number }>;
 }
 
 const PAGE_SIZE = 100;
@@ -189,6 +194,36 @@ export async function cleanupUsersInventory(
 
     for (const entry of inventory.users) {
       if (entry.id === null || verifiedIds.has(entry.id)) continue;
+      if (entry.roleAssignmentAttempted && !entry.roleCleanupVerified) {
+        if (!safeId(entry.roleId) || !api.getRoles || !api.deleteRole) {
+          appendError(inventory, `Role cleanup is not safely configured for ${entry.key}; preserving the user.`);
+          continue;
+        }
+        try {
+          const roleResult = await api.getRoles(entry.id);
+          if (roleResult.status !== 200 || !Array.isArray(roleResult.body)) throw new Error("Role associations could not be verified.");
+          const associations = roleResult.body;
+          if (associations.some((item) => !object(item) || !safeId(item.userId) || item.userId !== entry.id || !safeId(item.roleId))) {
+            throw new Error("Role association response was invalid.");
+          }
+          if (associations.length > 1 || associations.some((item) => (item as Record<string, unknown>).roleId !== entry.roleId)) {
+            throw new Error("Role association state is ambiguous; preserving the user and associations.");
+          }
+          if (associations.length === 1) {
+            const deletion = await api.deleteRole(entry.id, entry.roleId);
+            if (![200, 404, 410].includes(deletion.status)) throw new Error(`Role association DELETE failed (HTTP ${deletion.status}).`);
+            const verification = await api.getRoles(entry.id);
+            if (verification.status !== 200 || !Array.isArray(verification.body) || verification.body.length !== 0) {
+              throw new Error("Role association DELETE could not be verified.");
+            }
+          }
+          entry.roleCleanupVerified = true;
+          await persistSafely();
+        } catch (error) {
+          appendError(inventory, error instanceof Error ? error.message : `Role cleanup failed for ${entry.key}; preserving the user.`);
+          continue;
+        }
+      }
       let deletion: { status: number } | null = null;
       try {
         deletion = await api.delete(entry.id);

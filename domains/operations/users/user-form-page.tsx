@@ -9,7 +9,8 @@ import { useTranslation } from "@/platform/i18n";
 import { useToast } from "@/shared/feedback";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 import { Input } from "@/shared/ui/input";
-import { HubImage, HubSwitch } from "@/shared/ui";
+import { HubImage, HubSwitch, HubTabs } from "@/shared/ui";
+import { UserPermissionsPanel } from "@/domains/operations/users/user-permissions-panel";
 import { useIdentityPreferences } from "@/domains/identity/preferences";
 import { formatLastAccess } from "@/domains/operations/users/users-format";
 import {
@@ -69,6 +70,7 @@ export function UserFormPage({ userId }: UserFormPageProps) {
 
   const canDelete = canDeleteUsers && hasPermission("Users", "Delete");
   const [user, setUser] = useState<UserDetail | null>(null);
+  const [activeTab, setActiveTab] = useState<"general" | "permissions">("general");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phoneNumber, setPhoneNumber] = useState("");
@@ -136,6 +138,10 @@ export function UserFormPage({ userId }: UserFormPageProps) {
   }, [editing, isAuthenticated, isHydrating, loadUser]);
 
   const currentUser = editing && user?.id === parsedId ? user : null;
+  const canManageRoleAssignments = normalizedRoles.some((role) => ["admin", "backoffice", "manager"].includes(role));
+  const canReadPermissionData = canManageRoleAssignments && hasPermission("UserRoles", "GetBy") && hasPermission("Roles", "GetAll") && hasPermission("RolePermissions", "GetBy");
+  const canAssignRole = canManageRoleAssignments && hasPermission("UserRoles", "Create");
+  const permissionsTabEnabled = editing && currentUser !== null && canReadPermissionData;
   const isOwnAccount = currentUser !== null && session?.userId === currentUser.id;
   const detailLoading = loading || (editing && (isHydrating || currentUser === null && loadError === null));
 
@@ -288,6 +294,26 @@ export function UserFormPage({ userId }: UserFormPageProps) {
         {detailLoading ? <div role="status" className="flex items-center justify-center py-20"><Loader2 className="h-8 w-8 animate-spin text-primary" /><span className="ml-3 text-sm text-muted-foreground">{t("users.loadingDetail")}</span></div> : null}
         {!detailLoading && loadError ? <section role="alert" className="rounded-sm border border-destructive/40 bg-card p-6 text-sm text-destructive">{loadError}</section> : null}
         {!detailLoading && (!editing || currentUser) ? (
+          <>
+            <HubTabs
+              id="user-form-tabs"
+              ariaLabel={t("users.tabs.label")}
+              tabs={[
+                { id: "general", label: t("users.tabs.general"), panel: null, panelId: "user-form-tab-panel" },
+                { id: "permissions", label: t("users.tabs.permissions"), panel: null, panelId: "user-form-tab-panel", disabled: !permissionsTabEnabled },
+              ]}
+              activeTab={permissionsTabEnabled ? activeTab : "general"}
+              onTabChange={setActiveTab}
+              renderPanel={false}
+              className="mb-4"
+            />
+            {!permissionsTabEnabled ? (
+              <p role="status" className="mb-4 text-sm text-muted-foreground">
+                {editing ? t("users.permissions.accessBlocked") : t("users.permissions.createBlocked")}
+              </p>
+            ) : null}
+            <div id="user-form-tab-panel" role="tabpanel" aria-labelledby={"user-form-tabs-tab-" + (activeTab === "permissions" && permissionsTabEnabled ? "permissions" : "general")} tabIndex={0}>
+              <div hidden={activeTab !== "general"}>
           <form onSubmit={(event) => void handleSubmit(event)} className="space-y-6">
             <section data-testid="user-fields-section" className="rounded-sm border border-border/80 bg-surface p-6 shadow-none dark:border-border dark:bg-surface">
               <div className="grid grid-cols-1 gap-6 md:grid-cols-6 lg:grid-cols-12">
@@ -313,6 +339,14 @@ export function UserFormPage({ userId }: UserFormPageProps) {
               <button type="submit" disabled={submitting || deleteSubmitting || Boolean(pendingImageFile) || (editing ? !canUpdate || currentUser === null : !canCreate)} className="inline-flex items-center gap-2 rounded-sm bg-primary px-6 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-50">{submitting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}{t("users.actions.save")}</button>
             </div>
           </form>
+              </div>
+              <div hidden={activeTab !== "permissions"}>
+                {permissionsTabEnabled && currentUser ? (
+                  <UserPermissionsPanel userId={currentUser.id} currentUserId={session?.userId ?? null} canAssign={canAssignRole} fetchWithAuth={fetchWithAuth} />
+                ) : null}
+              </div>
+            </div>
+          </>
         ) : null}
       </div>
 

@@ -168,12 +168,7 @@ export function HubGrid<Item>({
           </div>
         </div>
         {loading && items.length > 0 ? (
-          <div className="mt-4 flex flex-wrap items-center justify-end gap-x-3 gap-y-1 text-xs font-semibold text-foreground dark:text-foreground">
-            <p role="status" className="inline-flex items-center gap-1.5 text-muted-foreground">
-              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-              {loadingText}
-            </p>
-          </div>
+          <p role="status" aria-live="polite" className="sr-only">{loadingText}</p>
         ) : null}
       </div>
 

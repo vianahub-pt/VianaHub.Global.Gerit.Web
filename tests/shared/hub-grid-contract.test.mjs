@@ -140,9 +140,10 @@ test("HubGrid places the item count after the page-size selector in the footer",
   assert.ok(pageSizeSelect >= 0 && itemCount > pageSizeSelect, "item count must follow the page-size HubSelect");
 });
 
-test("HubGrid reserves the toolbar status row only while loading existing items", () => {
-  assert.match(gridSource, /\{loading && items\.length > 0 \? \(\s*<div className="mt-4 flex flex-wrap/);
-  assert.doesNotMatch(gridSource, /min-h-4 flex-wrap items-center justify-end/);
+test("HubGrid announces background loading without adding toolbar height", () => {
+  assert.match(gridSource, /\{loading && items\.length > 0 \? \(\s*<p role="status" aria-live="polite" className="sr-only">/);
+  assert.doesNotMatch(gridSource, /loading && items\.length > 0[\s\S]{0,300}mt-4/);
+  assert.match(gridSource, /aria-busy=\{loading\}/);
 });
 
 test("HubGrid filter and density toolbar uses compact vertical padding", () => {

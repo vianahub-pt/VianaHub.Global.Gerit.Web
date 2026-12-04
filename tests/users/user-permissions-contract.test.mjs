@@ -55,7 +55,12 @@ test("assignment rechecks persisted associations and blocks retries until state 
   assert.match(panel, /assignmentRequiresRefresh \|\| associations\?\.length !== 0/);
   assert.match(panel, /setAssignmentRequiresRefresh\(true\)/);
   assert.match(panel, /setAssignmentRequiresRefresh\(false\)/);
-  assert.match(panel, /disabled=\{!canAssign \|\| self \|\| saving \|\| assignmentRequiresRefresh/);
+  assert.match(panel, /disabled=\{!canRead \|\| saving \|\| assignmentRequiresRefresh/);
+  assert.match(panel, /disabled=\{!canAssign \|\| self \|\| !selectedRole/);
+  assert.match(panel, /requestId !== grantsRequest\.current/);
+  assert.match(panel, /associations\?\.length === 0 && selectedRole/);
+  assert.doesNotMatch(panel, /data-testid="user-role-persisted"/);
+  assert.doesNotMatch(panel, /replacementUnavailable/);
   assert.match(panel, /currentAssociations\.length > 0/);
   assert.match(panel, /body: JSON\.stringify\(\{ userId, roleId: selectedRole\.id \}\)/);
   assert.doesNotMatch(panel, /method:\s*"DELETE"/);
@@ -66,5 +71,6 @@ test("uncertain assignment and refresh actions are localized in every supported 
     assert.equal(typeof translations["users.permissions.assignmentStateUnknown"], "string", `${locale} uncertainty message`);
     assert.equal(typeof translations["users.permissions.refreshAssociation"], "string", `${locale} refresh action`);
     assert.equal(typeof translations["users.permissions.searchResourceOrAction"], "string", `${locale} search by resource/action`);
+    assert.equal(typeof translations["users.permissions.assignedRoleSelected"], "string", `${locale} assigned role and preview status`);
   }
 });

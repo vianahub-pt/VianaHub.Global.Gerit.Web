@@ -71,6 +71,62 @@ async function captureUsersFormMatrix(page: Page, testInfo: TestInfo, scenario: 
   return captured;
 }
 
+async function captureUsersCompleteFormMatrix(page: Page, testInfo: TestInfo): Promise<string[]> {
+  if (process.env.E2E_VISUAL !== "true") return [];
+  const captured: string[] = [];
+  const languageSelect = page.getByTestId("workspace-language-select");
+  const originalLocale = await page.locator("html").getAttribute("lang") ?? "pt-PT";
+  const originalTheme = await page.locator("html").evaluate((element) => element.classList.contains("dark") ? "dark" : "light");
+  const languages = [
+    { code: "PT", locale: "pt-PT", tab: "Utilizador" },
+    { code: "BR", locale: "pt-BR", tab: "Usuário" },
+    { code: "ES", locale: "es-ES", tab: "Usuario" },
+    { code: "EN", locale: "en-US", tab: "User" },
+  ];
+  const viewports = [
+    ["desktop", { width: 1440, height: 900 }],
+    ["tablet", { width: 768, height: 1024 }],
+    ["mobile", { width: 390, height: 844 }],
+  ] as const;
+
+  for (const language of languages) {
+    await languageSelect.click();
+    await page.getByRole("option", { name: language.code, exact: true }).click();
+    await expect(page.locator("html")).toHaveAttribute("lang", language.locale);
+    await expect(page.getByRole("tab", { name: language.tab, exact: true })).toBeVisible();
+    for (const theme of ["light", "dark"] as const) {
+      await applyUsersCaptureTheme(page, theme);
+      for (const [viewport, size] of viewports) {
+        await page.setViewportSize(size);
+        await expect(page.getByTestId("user-details-page-root")).toBeVisible();
+        await expect(page.getByTestId("user-form-header").getByRole("button", { name: /delete|eliminar|excluir/i })).toHaveCount(0);
+        const footer = page.getByTestId("user-form-actions");
+        const footerButtons = footer.getByRole("button");
+        await expect(footerButtons).toHaveCount(3);
+        await expect(footerButtons.nth(0)).toHaveAccessibleName(/back|voltar|regresar|volver/i);
+        await expect(footerButtons.nth(1)).toHaveAccessibleName(/delete|eliminar|excluir/i);
+        await expect(footerButtons.nth(2)).toHaveAttribute("data-testid", "user-save-button");
+        await page.mouse.move(26, 28);
+        await expect(page.locator("#gerit-e2e-pointer")).toHaveClass(/visible/);
+        const name = `user-form-${language.locale}-${theme}-${viewport}.png`;
+        const path = testInfo.outputPath("users-form-complete-visual", name);
+        await mkdir(dirname(path), { recursive: true });
+        await page.screenshot({ path, fullPage: true, animations: "disabled", maskColor: "#e9eef4", mask: [page.getByTestId("user-profile-menu-root")] });
+        await testInfo.attach(name, { path, contentType: "image/png" });
+        captured.push(name);
+      }
+    }
+  }
+
+  const originalCode = ({ "pt-PT": "PT", "pt-BR": "BR", "es-ES": "ES", "en-US": "EN" } as Record<string, string>)[originalLocale] ?? "PT";
+  await languageSelect.click();
+  await page.getByRole("option", { name: originalCode, exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", originalLocale);
+  await applyUsersCaptureTheme(page, originalTheme);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  return captured;
+}
+
 async function verifyUsersHubGridLoadingLayout(page: Page, testInfo: TestInfo): Promise<string[]> {
   const evidence: string[] = [];
   let delayNextDescendingSort = false;
@@ -180,8 +236,9 @@ async function captureUsersPermissionsMatrix(page: Page, testInfo: TestInfo): Pr
       for (const [viewport, size] of viewports) {
         await page.setViewportSize(size);
         await expect(page.getByTestId("user-permissions-panel")).toBeVisible();
-        await expect(page.getByTestId("user-role-persisted")).toBeVisible();
+        await expect(page.getByTestId("user-permissions-role")).toBeVisible();
         await expect(page.getByTestId("user-permissions-matrix")).toBeVisible();
+        await expect(page.getByTestId("user-permissions-save-button")).toBeDisabled();
         await page.mouse.move(26, 28);
         await expect(page.locator("#gerit-e2e-pointer")).toHaveClass(/visible/);
         const name = `user-permissions-${language.locale}-${theme}-${viewport}.png`;
@@ -268,9 +325,11 @@ test("Users canonical CRUD, tenant-scoped auth, status filters, CSV, and determi
   const tenantFields: string[] = [];
   const unsafeImageUrls: string[] = [];
   const authChecks: Promise<void>[] = [];
+  const imageRequestOutcomes = new Map<string, { status: number | null; failed: boolean; authorizationHeader: boolean }>();
   const formStatusPatchRequests: string[] = [];
   const hubGridStatusPatchRequests: string[] = [];
   const userRoleRequestsBeforePersistedUser: string[] = [];
+  const userRoleWriteRequests: string[] = [];
   let primaryUserId: number | null = null;
   let authenticated = false;
   const visualCaptureNames: string[] = [];
@@ -311,7 +370,10 @@ test("Users canonical CRUD, tenant-scoped auth, status filters, CSV, and determi
 
   page.on("request", (request) => {
     const url = new URL(request.url());
-    if (url.pathname.includes("/api/gerit/v1/user-roles")) userRoleRequestsBeforePersistedUser.push(`${request.method()} ${url.pathname}`);
+    if (url.pathname.includes("/api/gerit/v1/user-roles")) {
+      if (request.method() === "POST" || request.method() === "DELETE") userRoleWriteRequests.push(`${request.method()} ${url.pathname}`);
+      if (primaryUserId === null) userRoleRequestsBeforePersistedUser.push(`${request.method()} ${url.pathname}`);
+    }
     if (!url.pathname.includes("/api/gerit/v1/users")) return;
     const normalizedPath = url.pathname.replace(/\/+$/, "");
     if (request.method() === "PATCH" && primaryUserId !== null && normalizedPath === `/api/gerit/v1/users/${primaryUserId}`) formStatusPatchRequests.push(normalizedPath);
@@ -340,6 +402,26 @@ test("Users canonical CRUD, tenant-scoped auth, status filters, CSV, and determi
       const authorizationHeader = Object.entries(headers).find(([key]) => key.toLowerCase() === "authorization")?.[1];
       if (!authorizationHeader?.startsWith("Bearer ")) missingAuth.push(url.pathname);
     }));
+  });
+  page.on("request", (request) => {
+    if (request.resourceType() !== "image") return;
+    void request.allHeaders().then((headers) => {
+      const current = imageRequestOutcomes.get(request.url()) ?? { status: null, failed: false, authorizationHeader: false };
+      current.authorizationHeader = Object.keys(headers).some((key) => key.toLowerCase() === "authorization");
+      imageRequestOutcomes.set(request.url(), current);
+    });
+  });
+  page.on("response", (response) => {
+    if (response.request().resourceType() !== "image") return;
+    const current = imageRequestOutcomes.get(response.url()) ?? { status: null, failed: false, authorizationHeader: false };
+    current.status = response.status();
+    imageRequestOutcomes.set(response.url(), current);
+  });
+  page.on("requestfailed", (request) => {
+    if (request.resourceType() !== "image") return;
+    const current = imageRequestOutcomes.get(request.url()) ?? { status: null, failed: false, authorizationHeader: false };
+    current.failed = true;
+    imageRequestOutcomes.set(request.url(), current);
   });
 
   let cleanupResult: { ok: boolean; errors: string[] } = { ok: true, errors: [] };
@@ -454,9 +536,38 @@ test("Users canonical CRUD, tenant-scoped auth, status filters, CSV, and determi
     roleCandidates.sort((left, right) => left.grants.length - right.grants.length || left.name.localeCompare(right.name));
     const leastPrivilegeRole = roleCandidates[0];
     if (!leastPrivilegeRole) throw new Error("No active role with non-empty, verifiable inherited permissions is available; no QA user has been created.");
-    userRoleRequestsBeforePersistedUser.length = 0;
     const firstDataRow = page.getByRole("row").nth(1);
     await expect(firstDataRow.getByRole("button")).toHaveCount(3);
+    const existingUserDetailPromise = page.waitForResponse((response) => {
+      const url = new URL(response.url());
+      return response.request().method() === "GET" && /^\/api\/gerit\/v1\/users\/\d+$/.test(url.pathname.replace(/\/+$/, ""));
+    });
+    await firstDataRow.click();
+    const existingUserDetailResponse = await existingUserDetailPromise;
+    const existingUserDetail = await existingUserDetailResponse.json().catch(() => null) as { urlImage?: unknown } | null;
+    const rawExistingImageUrl = typeof existingUserDetail?.urlImage === "string" ? existingUserDetail.urlImage.trim() : "";
+    let existingImageUrl: string | null = null;
+    try { if (rawExistingImageUrl) existingImageUrl = new URL(rawExistingImageUrl, page.url()).toString(); } catch { /* Sanitized diagnostic records invalid URL without exposing it. */ }
+    const existingImage = existingImageUrl ? page.getByTestId("user-image-field").locator("img") : null;
+    if (existingImage) {
+      await expect(existingImage).toBeAttached();
+      await expect.poll(() => existingImage.evaluate((image) => (image as HTMLImageElement).complete), { timeout: 10_000 }).toBe(true);
+    }
+    const sanitizedImageDiagnostic = existingImageUrl
+      ? await (async () => {
+        const parsed = new URL(existingImageUrl);
+        const appOrigin = new URL(page.url()).origin;
+        const browserImage = existingImage!;
+        const loadResult = await browserImage.evaluate((image) => ({ loaded: (image as HTMLImageElement).naturalWidth > 0, naturalWidth: (image as HTMLImageElement).naturalWidth }));
+        const requestOutcome = imageRequestOutcomes.get(existingImageUrl) ?? { status: null, failed: false, authorizationHeader: false };
+        return { record: "existing-user-read-only", imageUrlPresent: true, scheme: parsed.protocol, sameOrigin: parsed.origin === appOrigin, servedThroughSameOriginApiProxy: parsed.origin === appOrigin && parsed.pathname.startsWith("/api/gerit/"), httpStatus: requestOutcome.status, requestFailed: requestOutcome.failed, requestHadAuthorizationHeader: requestOutcome.authorizationHeader, browserImageLoaded: loadResult.loaded, naturalWidth: loadResult.naturalWidth };
+      })()
+      : { record: "existing-user-read-only", imageUrlPresent: Boolean(rawExistingImageUrl), urlValid: false, scheme: null, sameOrigin: null, servedThroughSameOriginApiProxy: null, httpStatus: null, requestFailed: false, requestHadAuthorizationHeader: false, browserImageLoaded: null, naturalWidth: null };
+    await testInfo.attach("users-existing-image-diagnostic", { body: `${JSON.stringify(sanitizedImageDiagnostic, null, 2)}\n`, contentType: "application/json" });
+    await page.getByTestId("user-details-page-root").getByRole("button", { name: backToUsersLabel }).click();
+    await expect(page).toHaveURL(/\/users\/$/);
+    await expect(page.getByTestId("users-page-root")).toBeVisible();
+    userRoleRequestsBeforePersistedUser.length = 0;
     await page.getByRole("button", { name: /add|adicionar|agregar/i }).click();
     await expect(page).toHaveURL(/\/users\/new\/$/);
     await expect(page.getByTestId("users-create-page-root")).toBeVisible();
@@ -465,6 +576,11 @@ test("Users canonical CRUD, tenant-scoped auth, status filters, CSV, and determi
     await expect(permissionsTab).toBeDisabled();
     await expect(page.getByRole("status").filter({ hasText: /save the user first|guarde primeiro|guarde primero/i })).toBeVisible();
     expect(userRoleRequestsBeforePersistedUser).toEqual([]);
+    const newUserFooter = page.getByTestId("user-form-actions");
+    const newUserFooterButtons = newUserFooter.getByRole("button");
+    await expect(newUserFooterButtons).toHaveCount(2);
+    await expect(newUserFooterButtons.nth(0)).toHaveAccessibleName(/back|voltar|regresar|volver/i);
+    await expect(newUserFooterButtons.nth(1)).toHaveAttribute("data-testid", "user-save-button");
     visualCaptureNames.push(...await captureUsersFormMatrix(page, testInfo, "new-user", "users-create-page-root"));
     const saveButton = page.getByRole("button", { name: saveLabel });
     const imageSection = page.locator('[data-testid="user-fields-section"] section').filter({ has: page.locator('input[type="file"]') });
@@ -513,7 +629,15 @@ test("Users canonical CRUD, tenant-scoped auth, status filters, CSV, and determi
     primaryUserId = userId;
     await expect(page).toHaveURL(new RegExp(`/users/${userId}/$`));
     await expect(page.getByTestId("user-details-page-root")).toBeVisible();
+    await expect(page.getByTestId("user-form-header").getByRole("button", { name: /delete|eliminar|excluir/i })).toHaveCount(0);
+    const editFooterButtons = page.getByTestId("user-form-actions").getByRole("button");
+    await expect(editFooterButtons).toHaveCount(3);
+    await expect(editFooterButtons.nth(0)).toHaveAccessibleName(/back|voltar|regresar|volver/i);
+    await expect(editFooterButtons.nth(1)).toHaveAccessibleName(/delete|eliminar|excluir/i);
+    await expect(editFooterButtons.nth(2)).toHaveAttribute("data-testid", "user-save-button");
     visualCaptureNames.push(...await captureUsersFormMatrix(page, testInfo, "other-user", "user-details-page-root"));
+    const completeFormVisualEvidence = await captureUsersCompleteFormMatrix(page, testInfo);
+    expect(completeFormVisualEvidence).toHaveLength(process.env.E2E_VISUAL === "true" ? 24 : 0);
     const permissionsTabAfterCreate = page.getByRole("tab", { name: /permissions|permissões|permisos/i });
     await expect(permissionsTabAfterCreate).toBeEnabled();
     await permissionsTabAfterCreate.click();
@@ -526,17 +650,25 @@ test("Users canonical CRUD, tenant-scoped auth, status filters, CSV, and determi
     await expect(roleSelect).toContainText(leastPrivilegeRole.name);
     await expect(page.getByTestId("user-role-pending")).toBeVisible();
     await expect(page.getByTestId("user-role-permissions")).toBeVisible();
+    await expect(page.getByTestId("user-permissions-save-button")).toBeEnabled();
     inventory.users[0].roleAssignmentAttempted = true;
     inventory.users[0].roleId = leastPrivilegeRole.id;
     await persistInventory();
     const roleAssignmentResponsePromise = page.waitForResponse((response) => response.request().method() === "POST" && new URL(response.url()).pathname.replace(/\/+$/, "") === "/api/gerit/v1/user-roles");
-    await page.getByRole("button", { name: /assign profile|atribuir perfil|asignar perfil/i }).click();
+    await page.getByTestId("user-permissions-save-button").click();
     const roleAssignmentResponse = await roleAssignmentResponsePromise;
     expect(roleAssignmentResponse.status()).toBe(201);
     const assignedRoles = await api(page, "GET", `/api/gerit/v1/user-roles/user/${userId}`);
     expect(assignedRoles).toMatchObject({ status: 200, body: [{ userId, roleId: leastPrivilegeRole.id }] });
-    await expect(page.getByTestId("user-role-persisted")).toContainText(leastPrivilegeRole.name);
+    await expect(roleSelect).toContainText(leastPrivilegeRole.name);
+    await expect(page.getByTestId("user-role-assigned-status")).toContainText(leastPrivilegeRole.name);
     await expect(page.getByTestId("user-role-pending")).toHaveCount(0);
+    await expect(page.getByTestId("user-permissions-save-button")).toBeDisabled();
+    await expect(page.getByTestId("user-role-persisted")).toHaveCount(0);
+    await expect(page.getByText(/profile and permissions|perfil e permissões|perfil y permisos/i)).toHaveCount(0);
+    await expect(page.getByText(/inherited permissions|permissões herdadas|permisos heredados/i)).toHaveCount(0);
+    await expect(page.getByText(/atomic operation|operação atómica|operación atómica/i)).toHaveCount(0);
+    await expect(page.getByText(/permissions from the persisted role|permissões do perfil persistido|permisos del perfil persistido/i)).toHaveCount(0);
     const permissionsVisualEvidence = process.env.E2E_VISUAL === "true" ? await captureUsersPermissionsMatrix(page, testInfo) : [];
     expect(permissionsVisualEvidence).toHaveLength(process.env.E2E_VISUAL === "true" ? 24 : 0);
     const permissionGrid = page.getByTestId("user-permissions-matrix");
@@ -550,7 +682,7 @@ test("Users canonical CRUD, tenant-scoped auth, status filters, CSV, and determi
       groupedGrants.set(resourceId, resource);
     }
     const expectedResourceCount = groupedGrants.size;
-    expect(await permissionTable.getByRole("columnheader").count()).toBe(2);
+    await expect(permissionTable.getByRole("columnheader")).toHaveCount(2);
     await expect(permissionTable.getByRole("columnheader", { name: /resource|recurso|recurso/i })).toBeVisible();
     await expect(permissionTable.getByRole("columnheader", { name: /action|ações|acciones/i })).toBeVisible();
     await expect(permissionTable.getByRole("columnheader", { name: /status|estado/i })).toHaveCount(0);
@@ -599,7 +731,71 @@ test("Users canonical CRUD, tenant-scoped auth, status filters, CSV, and determi
       await expect(densityButton).toHaveAttribute("aria-pressed", "true");
     }
     expect(actualPermissionRows).toBe(Math.min(20, expectedResourceCount));
-    await page.getByRole("tab", { name: /general|dados gerais|datos generales/i }).click();
+    const alternateRole = roleCandidates.find((candidate) => candidate.id !== leastPrivilegeRole.id);
+    expect(alternateRole, "A second verifiable role is required to exercise read-only permission preview").toBeTruthy();
+    const mutationCountBeforePreview = userRoleWriteRequests.length;
+    const previewResponsePromise = page.waitForResponse((response) => response.status() === 200 && response.request().method() === "GET" && new URL(response.url()).pathname.replace(/\/+$/, "") === `/api/gerit/v1/role-permissions/role/${alternateRole!.id}`);
+    await roleSelect.click();
+    await page.getByRole("option", { name: alternateRole!.name, exact: true }).click();
+    const previewResponse = await previewResponsePromise;
+    expect(previewResponse.status()).toBe(200);
+    await expect(page.getByTestId("user-role-preview-only")).toBeVisible();
+    await expect(page.getByTestId("user-permissions-save-button")).toBeDisabled();
+    expect(userRoleWriteRequests).toHaveLength(mutationCountBeforePreview);
+    const selectedRoleWithStaleGuard = page.getByTestId("user-role-permissions");
+    await expect(selectedRoleWithStaleGuard).toHaveAttribute("data-role-id", String(alternateRole!.id));
+    let delayedRoleResponseRelease: () => void = () => undefined;
+    let delayedRoleResponseFetched!: () => void;
+    const delayedRoleFetched = new Promise<void>((resolve) => { delayedRoleResponseFetched = resolve; });
+    let delayedRoleHandled = false;
+    await page.route(`**/api/gerit/v1/role-permissions/role/${leastPrivilegeRole.id}`, async (route) => {
+      if (delayedRoleHandled) { await route.continue(); return; }
+      delayedRoleHandled = true;
+      const response = await route.fetch();
+      delayedRoleResponseFetched();
+      await new Promise<void>((resolve) => { delayedRoleResponseRelease = resolve; });
+      await route.fulfill({ response });
+    });
+    const delayedResponsePromise = page.waitForResponse((response) => response.status() === 200 && response.request().method() === "GET" && new URL(response.url()).pathname.replace(/\/+$/, "") === `/api/gerit/v1/role-permissions/role/${leastPrivilegeRole.id}`);
+    await roleSelect.click();
+    await page.getByRole("option", { name: leastPrivilegeRole.name, exact: true }).click();
+    await delayedRoleFetched;
+    const newerResponsePromise = page.waitForResponse((response) => response.status() === 200 && response.request().method() === "GET" && new URL(response.url()).pathname.replace(/\/+$/, "") === `/api/gerit/v1/role-permissions/role/${alternateRole!.id}`);
+    await roleSelect.click();
+    await page.getByRole("option", { name: alternateRole!.name, exact: true }).click();
+    expect((await newerResponsePromise).status()).toBe(200);
+    await expect.poll(() => selectedRoleWithStaleGuard.getAttribute("data-role-id")).toBe(String(alternateRole!.id));
+    delayedRoleResponseRelease();
+    expect((await delayedResponsePromise).status()).toBe(200);
+    await page.unroute(`**/api/gerit/v1/role-permissions/role/${leastPrivilegeRole.id}`);
+    await expect.poll(() => selectedRoleWithStaleGuard.getAttribute("data-role-id")).toBe(String(alternateRole!.id));
+    const restoreAssignedRoleResponse = page.waitForResponse((response) => response.status() === 200 && response.request().method() === "GET" && new URL(response.url()).pathname.replace(/\/+$/, "") === `/api/gerit/v1/role-permissions/role/${leastPrivilegeRole.id}`);
+    await roleSelect.click();
+    await page.getByRole("option", { name: leastPrivilegeRole.name, exact: true }).click();
+    expect((await restoreAssignedRoleResponse).status()).toBe(200);
+    await expect.poll(() => selectedRoleWithStaleGuard.getAttribute("data-role-id")).toBe(String(leastPrivilegeRole.id));
+    expect(userRoleWriteRequests).toHaveLength(mutationCountBeforePreview);
+    const associationRoute = `**/api/gerit/v1/user-roles/user/${userId}`;
+    await page.route(associationRoute, async (route) => {
+      if (route.request().method() !== "GET") { await route.continue(); return; }
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([
+        { userId, roleId: leastPrivilegeRole.id, roleName: leastPrivilegeRole.name },
+        { userId, roleId: alternateRole!.id, roleName: alternateRole!.name },
+      ]) });
+    });
+    await page.reload();
+    await expect(page.getByTestId("user-details-page-root")).toBeVisible();
+    await page.getByRole("tab", { name: /permissions|permissões|permisos/i }).click();
+    await expect(page.getByTestId("user-role-inconsistent")).toBeVisible();
+    await expect(page.getByTestId("user-permissions-role")).toHaveCount(0);
+    await expect(page.getByTestId("user-permissions-save-button")).toBeDisabled();
+    expect(userRoleWriteRequests).toHaveLength(mutationCountBeforePreview);
+    await page.unroute(associationRoute);
+    await page.reload();
+    await expect(page.getByTestId("user-details-page-root")).toBeVisible();
+    await page.getByRole("tab", { name: /permissions|permissões|permisos/i }).click();
+    await expect(page.getByTestId("user-permissions-role")).toContainText(leastPrivilegeRole.name);
+    await page.getByRole("tab", { name: /user|utilizador|usuário|usuario/i }).click();
     expect(await api(page, "GET", `/api/gerit/v1/users/${userId}`)).toMatchObject({ status: 200, body: { isActive: true } });
     const formStatusSwitch = page.getByRole("switch", { name: /status|estado/i });
     await expect(formStatusSwitch).toBeChecked();

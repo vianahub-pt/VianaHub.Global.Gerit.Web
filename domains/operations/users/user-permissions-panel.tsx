@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Loader2, ShieldCheck } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ArrowLeft, Loader2, ShieldCheck } from "lucide-react";
 import { useTranslation } from "@/platform/i18n";
+import { useRouter } from "next/navigation";
 import { HubSelect } from "@/shared/ui";
 import { HubGrid, type HubGridColumn, type RowDensity } from "@/shared/hub-grid";
 
@@ -16,10 +17,11 @@ function errorText(value: unknown, fallback: string) {
   for (const candidate of [value.message, value.error, value.title]) if (typeof candidate === "string" && candidate.trim()) return candidate;
   return fallback;
 }
-export function UserPermissionsPanel({ userId, currentUserId, canAssign, fetchWithAuth }: {
-  userId: number; currentUserId: number | null; canAssign: boolean; fetchWithAuth: FetchWithAuth;
+export function UserPermissionsPanel({ userId, currentUserId, canRead, canAssign, fetchWithAuth }: {
+  userId: number; currentUserId: number | null; canRead: boolean; canAssign: boolean; fetchWithAuth: FetchWithAuth;
 }) {
   const { t } = useTranslation();
+  const router = useRouter();
   const [roles, setRoles] = useState<Role[]>([]);
   const [associations, setAssociations] = useState<Association[] | null>(null);
   const [selectedRoleId, setSelectedRoleId] = useState<number | null>(null);
@@ -37,11 +39,13 @@ export function UserPermissionsPanel({ userId, currentUserId, canAssign, fetchWi
   const [assignmentRequiresRefresh, setAssignmentRequiresRefresh] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [grantsError, setGrantsError] = useState<string | null>(null);
+  const grantsRequest = useRef(0);
   const assigned = associations?.length === 1 ? associations[0] : null;
   const inconsistent = (associations?.length ?? 0) > 1;
   const self = currentUserId === userId;
 
   const loadGrants = useCallback(async (roleId: number) => {
+    const requestId = ++grantsRequest.current;
     setPage(1);
     setGrantsLoading(true); setGrantsError(null); setGrants([]); setGrantsRoleId(null);
     try {
@@ -51,12 +55,14 @@ export function UserPermissionsPanel({ userId, currentUserId, canAssign, fetchWi
       if (!response.ok) throw new Error(errorText(body, response.status === 401 ? t("users.permissions.errors.unauthorized") : response.status === 403 ? t("users.permissions.errors.forbidden") : t("users.permissions.errors.loadPermissions")));
       const normalized = normalizeInheritedPermissions(body);
       if (!normalized || normalized.some((grant) => grant.roleId !== roleId)) throw new Error(t("users.permissions.errors.invalidPermissions"));
+      if (requestId !== grantsRequest.current) return;
       setGrants(normalized); setGrantsRoleId(roleId);
-    } catch (reason) { setGrantsError(reason instanceof Error ? reason.message : t("users.permissions.errors.loadPermissions")); }
-    finally { setGrantsLoading(false); }
+    } catch (reason) { if (requestId === grantsRequest.current) setGrantsError(reason instanceof Error ? reason.message : t("users.permissions.errors.loadPermissions")); }
+    finally { if (requestId === grantsRequest.current) setGrantsLoading(false); }
   }, [fetchWithAuth, t]);
 
   const load = useCallback(async () => {
+    grantsRequest.current += 1;
     setLoading(true); setError(null); setAssociations(null); setSelectedRoleId(null); setGrants([]); setGrantsRoleId(null);
     try {
       const [associationResponse, roleResponse] = await Promise.all([
@@ -76,9 +82,24 @@ export function UserPermissionsPanel({ userId, currentUserId, canAssign, fetchWi
     finally { setLoading(false); }
   }, [fetchWithAuth, loadGrants, t, userId]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    void load();
+    return () => { grantsRequest.current += 1; };
+  }, [load]);
   const activeRoles = useMemo(() => roles.filter((role) => role.isActive), [roles]);
   const selectedRole = roles.find((role) => role.id === selectedRoleId) ?? null;
+  const unavailableAssignedRole = assigned && !roles.some((role) => role.id === assigned.roleId)
+    ? { id: assigned.roleId, name: assigned.roleName || t("users.permissions.roleUnavailable", { id: assigned.roleId }), isActive: false }
+    : null;
+  const roleOptions = useMemo(() => {
+    const available = activeRoles.map((role) => ({ value: String(role.id), label: role.name, searchText: role.name, sortLabel: role.name }));
+    const assignedOption = assigned && !roles.some((role) => role.id === assigned.roleId)
+      ? [{ value: String(assigned.roleId), label: assigned.roleName || t("users.permissions.roleUnavailable", { id: assigned.roleId }), searchText: assigned.roleName || String(assigned.roleId), sortLabel: assigned.roleName || String(assigned.roleId), disabled: true }]
+      : assigned && roles.some((role) => role.id === assigned.roleId && !role.isActive)
+        ? [{ value: String(assigned.roleId), label: roles.find((role) => role.id === assigned.roleId)!.name + " — " + t("users.status.inactive"), searchText: roles.find((role) => role.id === assigned.roleId)!.name, sortLabel: roles.find((role) => role.id === assigned.roleId)!.name, disabled: true }]
+        : [];
+    return [...assignedOption, ...available];
+  }, [activeRoles, assigned, roles, t]);
   const grouped = useMemo(() => groupInheritedPermissions(grants), [grants]);
   const filtered = useMemo(() => {
     const needle = query.trim().toLocaleLowerCase();
@@ -145,43 +166,30 @@ export function UserPermissionsPanel({ userId, currentUserId, canAssign, fetchWi
   if (loading) return <section data-testid="user-permissions-panel" role="status" className="rounded-sm border border-border bg-surface p-8 text-center text-sm text-muted-foreground"><Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin text-primary" />{t("users.permissions.loading")}</section>;
 
   return <section data-testid="user-permissions-panel" className="space-y-5 rounded-sm border border-border bg-surface p-5 sm:p-6">
-    <div className="flex items-center gap-2"><ShieldCheck className="h-5 w-5 text-primary" aria-hidden="true" /><h2 className="text-lg font-semibold text-foreground">{t("users.permissions.title")}</h2></div>
     {error && <p role="alert" className="rounded-sm border border-destructive/40 bg-card p-4 text-sm text-destructive">{error}</p>}
     {!error && associations?.length === 0 && <p data-testid="user-role-empty" className="text-sm text-muted-foreground">{t("users.permissions.noRole")}</p>}
     {inconsistent && <p data-testid="user-role-inconsistent" role="alert" className="rounded-sm border border-destructive/40 bg-card p-4 text-sm text-destructive">{t("users.permissions.multipleRoles")}</p>}
     {assignmentRequiresRefresh && <div className="rounded-sm border border-destructive/40 bg-card p-4 text-sm text-destructive"><p role="alert">{t("users.permissions.assignmentStateUnknown")}</p><button type="button" className="mt-3 underline" onClick={() => void load()} disabled={loading}>{t("users.permissions.refreshAssociation")}</button></div>}
-    {assigned && <div data-testid="user-role-persisted" className="rounded-sm border border-border bg-card p-4">
-      <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("users.permissions.assignedRole")}</span>
-      <p className="mt-1 font-medium text-foreground">{assigned.roleName || t("users.permissions.roleUnavailable", { id: assigned.roleId })}</p>
-      <p className="mt-1 text-sm text-muted-foreground">{t("users.permissions.replacementUnavailable")}</p>
-    </div>}
-    {associations?.length === 0 && !inconsistent && <div className="space-y-3">
+    {!inconsistent && <div className="space-y-3">
       {self && <p role="alert" className="rounded-sm border border-destructive/40 bg-card p-4 text-sm text-destructive">{t("users.permissions.selfAssignmentBlocked")}</p>}
       <HubSelect id="user-permissions-role" testId="user-permissions-role" label={t("users.permissions.roleLabel")} placeholder={t("users.permissions.selectRole")}
-        options={activeRoles.map((role) => ({ value: String(role.id), label: role.name, searchText: role.name, sortLabel: role.name }))}
+        options={roleOptions}
         value={selectedRoleId === null ? undefined : String(selectedRoleId)}
         onValueChange={(value) => {
-          if (!canAssign || self || associations?.length !== 0) return;
+          if (!canRead || saving || assignmentRequiresRefresh) return;
           const id = Number(value);
           if (!Number.isInteger(id) || !activeRoles.some((role) => role.id === id)) return;
           setSelectedRoleId(id); void loadGrants(id);
         }}
-        disabled={!canAssign || self || saving || assignmentRequiresRefresh || activeRoles.length === 0} searchable />
-      {selectedRole && <p data-testid="user-role-pending" role="status" className="text-sm text-muted-foreground">{t("users.permissions.pendingRole", { role: selectedRole.name })}</p>}
-      {canAssign && <button type="button" onClick={() => void assign()} disabled={!selectedRole || saving || assignmentRequiresRefresh || grantsRoleId !== selectedRoleId || grantsLoading || self}
-        className="inline-flex items-center gap-2 rounded-sm bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50">
-        {saving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}{t("users.permissions.assign")}
-      </button>}
+        disabled={!canRead || saving || assignmentRequiresRefresh || activeRoles.length === 0} searchable />
+      {associations?.length === 0 && selectedRole && <p data-testid="user-role-pending" role="status" className="text-sm text-muted-foreground">{t("users.permissions.pendingRole", { role: selectedRole.name })}</p>}
+      {assigned && selectedRoleId === assigned.roleId && <p data-testid="user-role-assigned-status" role="status" className="text-sm text-muted-foreground">{t("users.permissions.assignedRoleSelected", { role: selectedRole?.name ?? unavailableAssignedRole?.name ?? String(assigned.roleId) })}</p>}
+      {assigned && selectedRoleId !== assigned.roleId && <p data-testid="user-role-preview-only" role="status" className="text-sm text-muted-foreground">{t("users.permissions.previewOnly", { role: selectedRole?.name ?? unavailableAssignedRole?.name ?? "" })}</p>}
       {activeRoles.length === 0 && <p className="text-sm text-muted-foreground">{t("users.permissions.noAssignableRoles")}</p>}
     </div>}
     {grantsLoading && <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />{t("users.permissions.loadingPermissions")}</p>}
     {grantsError && <p role="alert" className="rounded-sm border border-destructive/40 bg-card p-4 text-sm text-destructive">{grantsError}</p>}
-    {!grantsLoading && !grantsError && grantsRoleId !== null && <div data-testid="user-role-permissions" className="space-y-3">
-      <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
-        <div><h3 className="font-semibold text-foreground">{t("users.permissions.inheritedTitle")}</h3>
-          <p className="text-sm text-muted-foreground">{assigned ? t("users.permissions.persistedSource", { role: assigned.roleName || String(assigned.roleId) }) : t("users.permissions.previewOnly", { role: selectedRole?.name ?? "" })}</p>
-        </div>
-      </div>
+    {!grantsLoading && !grantsError && grantsRoleId !== null && <div data-testid="user-role-permissions" data-role-id={grantsRoleId} className="space-y-3">
       <div data-testid="user-permissions-matrix">
         <HubGrid columns={columns} items={visibleResources}
           renderRowCells={(resource) => [resource.resourceName, resource.actionNames.join(", ")]}
@@ -207,5 +215,11 @@ export function UserPermissionsPanel({ userId, currentUserId, canAssign, fetchWi
           getRowKey={(resource) => resource.resourceId} />
       </div>
     </div>}
+    <div data-testid="user-permissions-actions" className="flex flex-wrap justify-start gap-3">
+      <button type="button" onClick={() => router.push("/users/")} disabled={saving} className="inline-flex items-center gap-2 rounded-sm border border-input bg-card px-6 py-2.5 text-sm font-semibold text-foreground transition-colors hover:border-ring hover:text-primary disabled:opacity-50"><ArrowLeft className="h-4 w-4" aria-hidden="true" />{t("users.actions.back")}</button>
+      <button data-testid="user-permissions-save-button" type="button" onClick={() => void assign()} disabled={!canAssign || self || !selectedRole || associations?.length !== 0 || saving || assignmentRequiresRefresh || grantsRoleId !== selectedRoleId || grantsLoading || Boolean(grantsError)} className="inline-flex items-center gap-2 rounded-sm bg-primary px-6 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50">
+        {saving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <ShieldCheck className="h-4 w-4" aria-hidden="true" />}{t("users.actions.save")}
+      </button>
+    </div>
   </section>;
 }

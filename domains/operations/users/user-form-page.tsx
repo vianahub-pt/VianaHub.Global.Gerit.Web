@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { ArrowLeft, KeyRound, Loader2, Trash2 } from "lucide-react";
+import { ArrowLeft, KeyRound, Loader2, Save, Trash2 } from "lucide-react";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/platform/auth";
@@ -284,11 +284,6 @@ export function UserFormPage({ userId }: UserFormPageProps) {
             </div>
             <p className="mt-1 text-sm uppercase tracking-gerit-overline text-muted-foreground dark:text-muted-foreground">{t("users.form.subtitle")}</p>
           </div>
-          {currentUser && canDelete ? (
-            <div className="flex flex-wrap items-center gap-2 self-start sm:self-center">
-              <button type="button" onClick={() => setDeleteOpen(true)} disabled={deleteSubmitting || submitting} className="inline-flex items-center gap-2 rounded-sm border border-destructive/40 bg-card px-4 py-2 text-sm font-semibold text-destructive transition-colors hover:border-destructive disabled:opacity-50"><Trash2 className="h-4 w-4" aria-hidden="true" /><span>{t("users.actions.delete")}</span></button>
-            </div>
-          ) : null}
         </header>
 
         {detailLoading ? <div role="status" className="flex items-center justify-center py-20"><Loader2 className="h-8 w-8 animate-spin text-primary" /><span className="ml-3 text-sm text-muted-foreground">{t("users.loadingDetail")}</span></div> : null}
@@ -334,15 +329,16 @@ export function UserFormPage({ userId }: UserFormPageProps) {
                 </>}
               </div>
             </section>
-            <div className="flex justify-start gap-3">
+            <div data-testid="user-form-actions" className="flex flex-wrap justify-start gap-3">
               <button type="button" onClick={() => router.push("/users/")} disabled={submitting || deleteSubmitting} className="inline-flex items-center gap-2 rounded-sm border border-input bg-card px-6 py-2.5 text-sm font-semibold text-foreground transition-colors hover:border-ring hover:text-primary disabled:opacity-50"><ArrowLeft className="h-4 w-4" aria-hidden="true" />{t("users.actions.back")}</button>
-              <button type="submit" disabled={submitting || deleteSubmitting || Boolean(pendingImageFile) || (editing ? !canUpdate || currentUser === null : !canCreate)} className="inline-flex items-center gap-2 rounded-sm bg-primary px-6 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-50">{submitting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}{t("users.actions.save")}</button>
+              {editing && currentUser && canDelete ? <button data-testid="user-delete-button" type="button" onClick={() => setDeleteOpen(true)} disabled={deleteSubmitting || submitting} className="inline-flex items-center gap-2 rounded-sm border border-destructive/40 bg-card px-6 py-2.5 text-sm font-semibold text-destructive transition-colors hover:border-destructive disabled:opacity-50"><Trash2 className="h-4 w-4" aria-hidden="true" />{t("users.actions.delete")}</button> : null}
+              <button data-testid="user-save-button" type="submit" disabled={submitting || deleteSubmitting || Boolean(pendingImageFile) || (editing ? !canUpdate || currentUser === null : !canCreate)} className="inline-flex items-center gap-2 rounded-sm bg-primary px-6 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-50">{submitting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Save className="h-4 w-4" aria-hidden="true" />}{t("users.actions.save")}</button>
             </div>
           </form>
               </div>
               <div hidden={activeTab !== "permissions"}>
                 {permissionsTabEnabled && currentUser ? (
-                  <UserPermissionsPanel userId={currentUser.id} currentUserId={session?.userId ?? null} canAssign={canAssignRole} fetchWithAuth={fetchWithAuth} />
+                  <UserPermissionsPanel userId={currentUser.id} currentUserId={session?.userId ?? null} canRead={canReadPermissionData} canAssign={canAssignRole} fetchWithAuth={fetchWithAuth} />
                 ) : null}
               </div>
             </div>

@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
   classifyUserRoleAssociations,
+  groupInheritedPermissions,
   normalizeInheritedPermissions,
   normalizePermissionRoles,
   normalizeUserRoleAssociations,
@@ -31,6 +32,20 @@ test("accepts only real inherited permission names from the API contract", () =>
     id: 7, roleId: 2, resourceId: 4, actionId: 3, resourceName: "Users", actionName: "GetBy",
   }]), [{ id: 7, roleId: 2, resourceId: 4, actionId: 3, resourceName: "Users", actionName: "GetBy" }]);
   assert.equal(normalizeInheritedPermissions([{ id: 7, roleId: 2, resourceName: "", actionName: "GetBy" }]), null);
+  assert.equal(normalizeInheritedPermissions([{ id: 7, roleId: 2, resourceName: "Users", actionName: "GetBy" }]), null);
+});
+test("groups API permissions by resource ID and deduplicates/sorts actions without combining resources by name", () => {
+  const grants = normalizeInheritedPermissions([
+    { id: 1, roleId: 2, resourceId: 4, actionId: 3, resourceName: "Users", actionName: "GetBy" },
+    { id: 2, roleId: 2, resourceId: 4, actionId: 1, resourceName: "Users", actionName: "Create" },
+    { id: 3, roleId: 2, resourceId: 4, actionId: 1, resourceName: "Users", actionName: "Create" },
+    { id: 4, roleId: 2, resourceId: 5, actionId: 3, resourceName: "Users", actionName: "GetBy" },
+  ]);
+  assert.ok(grants);
+  assert.deepEqual(groupInheritedPermissions(grants), [
+    { resourceId: 4, resourceName: "Users", actionNames: ["Create", "GetBy"] },
+    { resourceId: 5, resourceName: "Users", actionNames: ["GetBy"] },
+  ]);
 });
 test("assignment rechecks persisted associations and blocks retries until state is refreshed", () => {
   const panel = readFileSync(new URL("../../domains/operations/users/user-permissions-panel.tsx", import.meta.url), "utf8");
@@ -50,5 +65,6 @@ test("uncertain assignment and refresh actions are localized in every supported 
     const translations = JSON.parse(readFileSync(new URL(`../../locales/${locale}/common.json`, import.meta.url), "utf8"));
     assert.equal(typeof translations["users.permissions.assignmentStateUnknown"], "string", `${locale} uncertainty message`);
     assert.equal(typeof translations["users.permissions.refreshAssociation"], "string", `${locale} refresh action`);
+    assert.equal(typeof translations["users.permissions.searchResourceOrAction"], "string", `${locale} search by resource/action`);
   }
 });

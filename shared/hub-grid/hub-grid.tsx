@@ -34,6 +34,7 @@ export interface HubGridProps<Item> {
   statusFilterOptions: { value: string; label: string }[];
   onStatusFilterChange: (value: string) => void;
   statusFilterLabel: string;
+  statusFilterDisabled?: boolean;
   searchValue: string;
   onSearchChange: (value: string) => void;
   searchPlaceholder: string;
@@ -75,6 +76,7 @@ export function HubGrid<Item>({
   statusFilterOptions,
   onStatusFilterChange,
   statusFilterLabel,
+  statusFilterDisabled = false,
   searchValue,
   onSearchChange,
   searchPlaceholder,
@@ -131,6 +133,7 @@ export function HubGrid<Item>({
               onValueChange={onStatusFilterChange}
               options={statusFilterOptions}
               preserveOptionOrder
+              disabled={statusFilterDisabled}
               triggerClassName="max-w-[12rem] flex-1"
             />
             <label className="relative flex-1 min-w-[12rem] max-w-[24rem]">

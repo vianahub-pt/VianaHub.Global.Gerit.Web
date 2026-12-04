@@ -149,3 +149,9 @@ test("HubGrid announces background loading without adding toolbar height", () =>
 test("HubGrid filter and density toolbar uses compact vertical padding", () => {
   assert.match(gridSource, /border-b border-border\/80 bg-muted px-6 pt-3 pb-2/);
 });
+
+test("HubGrid can disable its status selector without changing its default behavior", () => {
+  assert.match(gridSource, /statusFilterDisabled\?: boolean/);
+  assert.match(gridSource, /statusFilterDisabled = false/);
+  assert.match(gridSource, /disabled=\{statusFilterDisabled\}/);
+});

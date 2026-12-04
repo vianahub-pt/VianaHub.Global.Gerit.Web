@@ -1258,6 +1258,7 @@
   "users.permissions.persistedSource": "Permissions from the persisted role.",
   "users.permissions.previewOnly": "Preview of the selected role permissions; not assigned yet.",
   "users.permissions.searchResources": "Search resources",
+  "users.permissions.searchResourceOrAction": "Search by resource or action",
   "users.permissions.noSearchResults": "No resources match this search.",
   "users.permissions.noPermissions": "This role has no configured permissions.",
   "users.permissions.resource": "Resource",

@@ -1248,6 +1248,7 @@
   "users.permissions.persistedSource": "Permissões do perfil persistido.",
   "users.permissions.previewOnly": "Pré-visualização das permissões do perfil selecionado; ainda não atribuídas.",
   "users.permissions.searchResources": "Pesquisar recursos",
+  "users.permissions.searchResourceOrAction": "Pesquisar por recurso ou ação",
   "users.permissions.noSearchResults": "Nenhum recurso corresponde à pesquisa.",
   "users.permissions.noPermissions": "Este perfil não tem permissões configuradas.",
   "users.permissions.resource": "Recurso",

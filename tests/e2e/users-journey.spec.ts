@@ -539,8 +539,66 @@ test("Users canonical CRUD, tenant-scoped auth, status filters, CSV, and determi
     await expect(page.getByTestId("user-role-pending")).toHaveCount(0);
     const permissionsVisualEvidence = process.env.E2E_VISUAL === "true" ? await captureUsersPermissionsMatrix(page, testInfo) : [];
     expect(permissionsVisualEvidence).toHaveLength(process.env.E2E_VISUAL === "true" ? 24 : 0);
-    const actualPermissionRows = await page.getByTestId("user-permissions-matrix").locator("tbody tr").count().catch(() => 0);
-    expect(actualPermissionRows).toBe(leastPrivilegeRole.grants.length === 0 ? 0 : new Set(leastPrivilegeRole.grants.map((grant) => grant.resourceName)).size);
+    const permissionGrid = page.getByTestId("user-permissions-matrix");
+    const permissionTable = permissionGrid.getByRole("table");
+    const groupedGrants = new Map<number, { resourceName: string; actions: Map<number, string> }>();
+    for (const grant of leastPrivilegeRole.grants) {
+      const resourceId = Number(grant.resourceId);
+      const actionId = Number(grant.actionId);
+      const resource = groupedGrants.get(resourceId) ?? { resourceName: String(grant.resourceName), actions: new Map<number, string>() };
+      resource.actions.set(actionId, String(grant.actionName));
+      groupedGrants.set(resourceId, resource);
+    }
+    const expectedResourceCount = groupedGrants.size;
+    expect(await permissionTable.getByRole("columnheader").count()).toBe(2);
+    await expect(permissionTable.getByRole("columnheader", { name: /resource|recurso|recurso/i })).toBeVisible();
+    await expect(permissionTable.getByRole("columnheader", { name: /action|ações|acciones/i })).toBeVisible();
+    await expect(permissionTable.getByRole("columnheader", { name: /status|estado/i })).toHaveCount(0);
+    await expect(permissionTable.getByRole("columnheader", { name: /actions|ações|acciones/i })).toHaveCount(1);
+    await expect(permissionTable.locator("tbody button")).toHaveCount(0);
+    const showAllFilter = permissionGrid.getByRole("combobox", { name: /status|estado/i });
+    await expect(showAllFilter).toBeDisabled();
+    await expect(showAllFilter).toContainText(/mostrar todos|show all|mostrar todo/i);
+    const permissionsSearch = permissionGrid.getByPlaceholder(/recurso ou ação|resource or action|recurso o acción/i);
+    const searchGrant = leastPrivilegeRole.grants.find((grant) => typeof grant.actionName === "string" && String(grant.actionName).trim());
+    expect(searchGrant).toBeTruthy();
+    await permissionsSearch.fill(String(searchGrant!.actionName));
+    const matchingRows = permissionTable.locator("tbody tr");
+    const expectedMatchingResources = [...groupedGrants.entries()]
+      .filter(([, resource]) => [...resource.actions.values()].some((action) => action.toLocaleLowerCase().includes(String(searchGrant!.actionName).toLocaleLowerCase())))
+      .sort(([leftId, left], [rightId, right]) => left.resourceName.localeCompare(right.resourceName) || leftId - rightId);
+    await expect(matchingRows).toHaveCount(Math.min(10, expectedMatchingResources.length));
+    await expect(permissionGrid).toContainText(new RegExp(`(?:Itens|Ítems|Items):\\s*${expectedMatchingResources.length}`));
+    const [firstMatchingResourceId, firstMatchingResource] = expectedMatchingResources[0] ?? [];
+    if (firstMatchingResource && typeof firstMatchingResourceId === "number") {
+      const targetRow = matchingRows.filter({ hasText: firstMatchingResource.resourceName }).first();
+      await expect(targetRow).toBeVisible();
+      const expectedActions = [...groupedGrants.get(firstMatchingResourceId)!.actions.values()].sort((left, right) => left.localeCompare(right));
+      await expect(targetRow.getByRole("cell").nth(1)).toHaveText(expectedActions.join(", "));
+    }
+    await permissionsSearch.clear();
+    const pageSize = permissionGrid.getByRole("combobox", { name: /por página|per page/i });
+    await pageSize.click();
+    await page.getByRole("option", { name: "20", exact: true }).click();
+    const actualPermissionRows = await permissionTable.locator("tbody tr").count();
+    expect(actualPermissionRows).toBe(Math.min(20, expectedResourceCount));
+    await expect(permissionGrid).toContainText(new RegExp(`(?:Itens|Ítems|Items):\\s*${expectedResourceCount}`));
+    if (expectedResourceCount > 20) {
+      await permissionGrid.getByRole("button", { name: /seguinte|próximo|next/i }).click();
+      await expect(permissionTable.locator("tbody tr")).toHaveCount(expectedResourceCount - 20);
+      await permissionGrid.getByRole("button", { name: /anterior|previous/i }).click();
+      await expect(permissionTable.locator("tbody tr")).toHaveCount(20);
+    }
+    for (const density of [
+      /compacto|compacta|compact/i,
+      /padrão|standard|estándar/i,
+      /expandido|expandida|expanded/i,
+    ]) {
+      const densityButton = permissionGrid.getByRole("button", { name: density });
+      await densityButton.click();
+      await expect(densityButton).toHaveAttribute("aria-pressed", "true");
+    }
+    expect(actualPermissionRows).toBe(Math.min(20, expectedResourceCount));
     await page.getByRole("tab", { name: /general|dados gerais|datos generales/i }).click();
     expect(await api(page, "GET", `/api/gerit/v1/users/${userId}`)).toMatchObject({ status: 200, body: { isActive: true } });
     const formStatusSwitch = page.getByRole("switch", { name: /status|estado/i });

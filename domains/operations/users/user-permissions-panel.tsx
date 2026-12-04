@@ -1,12 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Loader2, Search, ShieldCheck } from "lucide-react";
+import { Loader2, ShieldCheck } from "lucide-react";
 import { useTranslation } from "@/platform/i18n";
-import { HubSelect, Input } from "@/shared/ui";
+import { HubSelect } from "@/shared/ui";
+import { HubGrid, type HubGridColumn, type RowDensity } from "@/shared/hub-grid";
 
-import type { UserPermissionsRole as Role, UserRoleAssociation as Association, InheritedPermission as Grant } from "@/domains/operations/users/user-permissions-contract";
-import { normalizePermissionRoles, normalizeUserRoleAssociations, normalizeInheritedPermissions } from "@/domains/operations/users/user-permissions-contract";
+import type { UserPermissionsRole as Role, UserRoleAssociation as Association, InheritedPermission as Grant, InheritedPermissionResource } from "@/domains/operations/users/user-permissions-contract";
+import { groupInheritedPermissions, normalizePermissionRoles, normalizeUserRoleAssociations, normalizeInheritedPermissions } from "@/domains/operations/users/user-permissions-contract";
 type FetchWithAuth = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response | null>;
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 async function payload(response: Response) { return response.json().catch(() => null) as Promise<unknown>; }
@@ -25,6 +26,11 @@ export function UserPermissionsPanel({ userId, currentUserId, canAssign, fetchWi
   const [grants, setGrants] = useState<Grant[]>([]);
   const [grantsRoleId, setGrantsRoleId] = useState<number | null>(null);
   const [query, setQuery] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [sortBy, setSortBy] = useState("resource");
+  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
+  const [rowDensity, setRowDensity] = useState<RowDensity>("medium");
   const [loading, setLoading] = useState(true);
   const [grantsLoading, setGrantsLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -36,6 +42,7 @@ export function UserPermissionsPanel({ userId, currentUserId, canAssign, fetchWi
   const self = currentUserId === userId;
 
   const loadGrants = useCallback(async (roleId: number) => {
+    setPage(1);
     setGrantsLoading(true); setGrantsError(null); setGrants([]); setGrantsRoleId(null);
     try {
       const response = await fetchWithAuth("/api/gerit/v1/role-permissions/role/" + roleId, { method: "GET", cache: "no-store" });
@@ -72,12 +79,32 @@ export function UserPermissionsPanel({ userId, currentUserId, canAssign, fetchWi
   useEffect(() => { void load(); }, [load]);
   const activeRoles = useMemo(() => roles.filter((role) => role.isActive), [roles]);
   const selectedRole = roles.find((role) => role.id === selectedRoleId) ?? null;
-  const filtered = useMemo(() => grants.filter((grant) => grant.resourceName.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())), [grants, query]);
-  const grouped = useMemo(() => {
-    const result = new Map<string, Grant[]>();
-    for (const grant of filtered) result.set(grant.resourceName, [...(result.get(grant.resourceName) ?? []), grant]);
-    return [...result.entries()].sort(([a], [b]) => a.localeCompare(b));
-  }, [filtered]);
+  const grouped = useMemo(() => groupInheritedPermissions(grants), [grants]);
+  const filtered = useMemo(() => {
+    const needle = query.trim().toLocaleLowerCase();
+    return grouped.filter((resource) => resource.resourceName.toLocaleLowerCase().includes(needle) ||
+      resource.actionNames.some((action) => action.toLocaleLowerCase().includes(needle)));
+  }, [grouped, query]);
+  const sorted = useMemo(() => [...filtered].sort((left, right) => {
+    const a = sortBy === "actions" ? left.actionNames.join(", ") : left.resourceName;
+    const b = sortBy === "actions" ? right.actionNames.join(", ") : right.resourceName;
+    return a.localeCompare(b) * (sortDirection === "asc" ? 1 : -1) || left.resourceId - right.resourceId;
+  }), [filtered, sortBy, sortDirection]);
+  const totalPages = Math.max(1, Math.ceil(sorted.length / pageSize));
+  const pageButtons = useMemo(() => {
+    const start = Math.max(1, Math.min(page - 2, totalPages - 4));
+    return Array.from({ length: Math.min(5, totalPages) }, (_, index) => start + index);
+  }, [page, totalPages]);
+  const visibleResources = useMemo(() => sorted.slice((page - 1) * pageSize, page * pageSize), [page, pageSize, sorted]);
+  const columns = useMemo<HubGridColumn<InheritedPermissionResource>[]>(() => [
+    { key: "resource", label: t("users.permissions.resource"), headerClassName: "w-[30%]", cellClassName: "break-words text-left align-top" },
+    { key: "actions", label: t("users.permissions.actions"), headerClassName: "w-[70%]", cellClassName: "whitespace-normal break-words text-left align-top" },
+  ], [t]);
+  const densityOptions = useMemo(() => [
+    { key: "compact" as RowDensity, label: t("users.grid.density.slow") },
+    { key: "medium" as RowDensity, label: t("users.grid.density.medium") },
+    { key: "expanded" as RowDensity, label: t("users.grid.density.expanded") },
+  ], [t]);
 
   const assign = async () => {
     if (!canAssign || self || saving || assignmentRequiresRefresh || associations?.length !== 0 || !selectedRole || grantsRoleId !== selectedRole.id) return;
@@ -154,17 +181,31 @@ export function UserPermissionsPanel({ userId, currentUserId, canAssign, fetchWi
         <div><h3 className="font-semibold text-foreground">{t("users.permissions.inheritedTitle")}</h3>
           <p className="text-sm text-muted-foreground">{assigned ? t("users.permissions.persistedSource", { role: assigned.roleName || String(assigned.roleId) }) : t("users.permissions.previewOnly", { role: selectedRole?.name ?? "" })}</p>
         </div>
-        <label className="relative w-full sm:max-w-xs"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-          <Input value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("users.permissions.searchResources")} placeholder={t("users.permissions.searchResources")} className="pl-10" />
-        </label>
       </div>
-      {grouped.length === 0 ? <p className="rounded-sm border border-border bg-card p-4 text-sm text-muted-foreground">{t(query ? "users.permissions.noSearchResults" : "users.permissions.noPermissions")}</p> :
-        <div className="overflow-x-auto rounded-sm border border-border"><table className="w-full border-collapse text-sm" data-testid="user-permissions-matrix">
-          <thead><tr className="bg-muted text-left text-xs uppercase tracking-wide text-muted-foreground"><th scope="col" className="px-4 py-3">{t("users.permissions.resource")}</th><th scope="col" className="px-4 py-3">{t("users.permissions.actions")}</th></tr></thead>
-          <tbody>{grouped.map(([resource, items]) => <tr key={resource} className="border-t border-border/70">
-            <th scope="row" className="px-4 py-3 text-left font-medium text-foreground">{resource}</th><td className="px-4 py-3 text-foreground">{items.map((item) => item.actionName).join(", ")}</td>
-          </tr>)}</tbody>
-        </table></div>}
+      <div data-testid="user-permissions-matrix">
+        <HubGrid columns={columns} items={visibleResources}
+          renderRowCells={(resource) => [resource.resourceName, resource.actionNames.join(", ")]}
+          rowDensity={rowDensity} densityOptions={densityOptions} onDensityChange={setRowDensity}
+          sortBy={sortBy} sortDirection={sortDirection}
+          onSort={(key) => {
+            if (key !== "resource" && key !== "actions") return;
+            setSortDirection((current) => sortBy === key ? current === "asc" ? "desc" : "asc" : "asc");
+            setSortBy(key);
+            setPage(1);
+          }}
+          statusFilter="all" statusFilterOptions={[{ value: "all", label: t("users.filters.all") }]}
+          onStatusFilterChange={() => undefined} statusFilterLabel={t("users.filters.statusLabel")} statusFilterDisabled
+          searchValue={query} onSearchChange={(value) => { setQuery(value); setPage(1); }}
+          searchPlaceholder={t("users.permissions.searchResourceOrAction")}
+          loading={false} loadingText={t("users.permissions.loadingPermissions")}
+          emptyText={t(query.trim() ? "users.permissions.noSearchResults" : "users.permissions.noPermissions")}
+          pageCaption={t("hubgrid.itemsLabel", { count: sorted.length })} page={page} totalPages={totalPages}
+          pageButtons={pageButtons} onPageChange={setPage} pageSize={pageSize} pageSizeOptions={[10, 20, 50, 100, 500, 1000]}
+          onPageSizeChange={(value) => { setPageSize(value); setPage(1); }}
+          paginationPreviousLabel={t("users.pagination.previous")} paginationNextLabel={t("users.pagination.next")}
+          paginationPageLabel={t("users.pagination.page")} paginationPerPageLabel={t("users.pagination.perPage")}
+          getRowKey={(resource) => resource.resourceId} />
+      </div>
     </div>}
   </section>;
 }

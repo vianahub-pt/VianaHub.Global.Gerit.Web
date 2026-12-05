@@ -96,6 +96,11 @@ test("assignment rechecks persisted associations and blocks retries until state 
   assert.doesNotMatch(panel, /replacementUnavailable/);
   assert.match(panel, /currentAssociations\.length !== 0/);
   assert.match(panel, /JSON\.stringify\(replacing \? \{ roleId: selectedRole\.id \} : \{ userId, roleId: selectedRole\.id \}\)/);
+  assert.match(panel, /import \{ useToast \} from "@\/shared\/feedback"/);
+  assert.match(panel, /toast\(\{ title: t\("users\.toasts\.successTitle"\)/);
+  assert.match(panel, /variant: "destructive"/);
+  assert.doesNotMatch(panel, /data-testid="user-role-save-success"/);
+  assert.doesNotMatch(panel, /successMessage/);
   assert.doesNotMatch(panel, /method:\s*"DELETE"/);
   assert.doesNotMatch(panel, /410[\s\S]{0,200}method: "POST"/);
 });
@@ -108,6 +113,8 @@ test("uncertain assignment and refresh actions are localized in every supported 
     assert.equal(typeof translations["users.permissions.assignedRoleSelected"], "string", `${locale} assigned role and preview status`);
     assert.equal(typeof translations["users.permissions.replacementPending"], "string", `${locale} pending replacement`);
     assert.equal(typeof translations["users.permissions.roleAssigned"], "string", `${locale} assignment success`);
+    assert.equal(typeof translations["users.toasts.successTitle"], "string", `${locale} toast success title`);
+    assert.equal(typeof translations["users.toasts.errorTitle"], "string", `${locale} toast error title`);
     assert.equal(typeof translations["users.permissions.roleUpdated"], "string", `${locale} update success`);
     for (const status of ["unauthorized", "forbidden", "badRequest", "notFound", "associationGone", "conflict", "update", "network"]) {
       assert.equal(typeof translations[`users.permissions.errors.${status}`], "string", `${locale} HTTP ${status} message`);

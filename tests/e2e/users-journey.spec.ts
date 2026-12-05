@@ -22,6 +22,49 @@ const emailLabel = /^(email|e-mail|correo)$/i;
 const passwordLabel = /^(password|senha|palavra-passe|contraseña)$/i;
 const confirmPasswordLabel = /^(confirm password|confirmar senha|confirmar palavra-passe|confirmar contraseña)$/i;
 const phoneLabel = /^(phone number|telefone|número de teléfono|número de telefone)$/i;
+async function capturePermissionToastEvidence(page: Page, testInfo: TestInfo, action: string, theme: string, role: "status" | "alert"): Promise<void> {
+  const toast = page.locator(`[role="region"][aria-label^="Notifications"] [role="${role}"]`).first();
+  const originalViewport = page.viewportSize();
+  const viewports = [["desktop", { width: 1440, height: 900 }], ["tablet", { width: 834, height: 1112 }], ["mobile", { width: 390, height: 844 }]] as const;
+  const measurements: Array<Record<string, unknown>> = [];
+  for (const [name, size] of viewports) {
+    await page.setViewportSize(size);
+    await expect(toast).toBeVisible();
+    const measurement = await toast.evaluate((element) => {
+      const node = element as HTMLElement;
+      const viewport = node.closest<HTMLElement>("[role=\"region\"][aria-label^=\"Notifications\"]")?.querySelector<HTMLElement>("ol");
+      const content = node.firstElementChild as HTMLElement | null;
+      const title = content?.firstElementChild as HTMLElement | null;
+      const description = content?.children[1] as HTMLElement | undefined;
+      const parse = (color: string) => (color.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
+      const composite = (foreground: number[], background: number[], alpha: number) => foreground.map((channel, index) => channel * alpha + background[index] * (1 - alpha));
+      const luminance = (rgb: number[]) => rgb.map((channel) => { const value = channel / 255; return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4; }).reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index], 0);
+      const ratio = (foreground: number[], background: number[]) => { const values = [luminance(foreground), luminance(background)].sort((a, b) => b - a); return (values[0] + 0.05) / (values[1] + 0.05); };
+      const rootStyle = getComputedStyle(node);
+      const background = parse(rootStyle.backgroundColor);
+      const titleColor = title ? parse(getComputedStyle(title).color) : parse(rootStyle.color);
+      const descriptionStyle = description ? getComputedStyle(description) : null;
+      const descriptionColor = descriptionStyle ? composite(parse(descriptionStyle.color), background, Number(descriptionStyle.opacity)) : titleColor;
+      const rootRect = node.getBoundingClientRect();
+      const viewportRect = viewport?.getBoundingClientRect();
+      return { background: rootStyle.backgroundColor, titleColor: title ? getComputedStyle(title).color : rootStyle.color, descriptionColor: descriptionStyle?.color ?? null, descriptionOpacity: descriptionStyle?.opacity ?? null, titleContrast: ratio(titleColor, background), descriptionContrast: ratio(descriptionColor, background), toastRect: { x: rootRect.x, y: rootRect.y, width: rootRect.width, height: rootRect.height }, viewportRect: viewportRect ? { x: viewportRect.x, y: viewportRect.y, width: viewportRect.width, height: viewportRect.height } : null, viewportPosition: viewport ? { left: getComputedStyle(viewport).left, right: getComputedStyle(viewport).right, bottom: getComputedStyle(viewport).bottom } : null };
+    });
+    expect(measurement.titleContrast).toBeGreaterThanOrEqual(4.5);
+    expect(measurement.descriptionContrast).toBeGreaterThanOrEqual(4.5);
+    measurements.push({ action, theme, viewport: name, ...measurement });
+    const filename = `users-permissions-toast-${action}-${theme}-${name}.png`;
+    const path = testInfo.outputPath("users-permissions-toast", filename);
+    await mkdir(dirname(path), { recursive: true });
+    await page.screenshot({ path, fullPage: true, animations: "disabled", maskColor: "#e9eef4", mask: [page.getByTestId("user-profile-menu-root")] });
+    await testInfo.attach(filename, { path, contentType: "image/png" });
+  }
+  const measurementFilename = `users-permissions-toast-${action}-${theme}-measurements.json`;
+  const measurementPath = testInfo.outputPath("users-permissions-toast", measurementFilename);
+  await mkdir(dirname(measurementPath), { recursive: true });
+  await writeFile(measurementPath, JSON.stringify(measurements, null, 2), "utf8");
+  await testInfo.attach(measurementFilename, { path: measurementPath, contentType: "application/json" });
+  if (originalViewport) await page.setViewportSize(originalViewport);
+}
 const administrationLabel = /^(administration|administração|administración)$/i;
 const usersLabel = /^(users|utilizadores|usuários|usuarios)$/i;
 const searchPlaceholder = /^(search by name or email|pesquisar por nome ou e-mail|buscar por nombre o correo)$/i;
@@ -699,6 +742,8 @@ test("Users canonical CRUD, tenant-scoped auth, status filters, CSV, and determi
     inventory.users[0].roleId = leastPrivilegeRole.id;
     inventory.users[0].roleIds = [leastPrivilegeRole.id];
     await persistInventory();
+    if (process.env.E2E_VISUAL === "true") await applyUsersCaptureTheme(page, "light");
+    if (process.env.E2E_VISUAL === "true") await page.clock.pauseAt(new Date());
     const roleAssignmentResponsePromise = page.waitForResponse((response) => response.request().method() === "POST" && new URL(response.url()).pathname.replace(/\/+$/, "") === "/api/gerit/v1/user-roles");
     await page.getByTestId("user-permissions-save-button").click();
     const roleAssignmentResponse = await roleAssignmentResponsePromise;
@@ -707,6 +752,14 @@ test("Users canonical CRUD, tenant-scoped auth, status filters, CSV, and determi
     expect(assignedRoles).toMatchObject({ status: 200, body: [{ userId, roleId: leastPrivilegeRole.id }] });
     const assignedAssociation = (assignedRoles.body as Array<{ id?: unknown; userId: number; roleId: number }>)[0];
     expect(Number.isInteger(assignedAssociation?.id) && Number(assignedAssociation?.id) > 0).toBe(true);
+    const assignmentToast = page.locator('[role="region"][aria-label^="Notifications"] [role="status"]').filter({ hasText: leastPrivilegeRole.name });
+    await expect(assignmentToast).toHaveCount(1);
+    await expect(assignmentToast).toBeVisible();
+    if (process.env.E2E_VISUAL === "true") {
+      try { await capturePermissionToastEvidence(page, testInfo, "assignment-success", "light", "status"); }
+      finally { await page.clock.resume(); }
+    }
+    await expect(page.getByTestId("user-role-save-success")).toHaveCount(0);
     await expect(roleSelect).toContainText(leastPrivilegeRole.name);
     await expect(page.getByTestId("user-role-assigned-status")).toContainText(leastPrivilegeRole.name);
     await expect(page.getByTestId("user-role-pending")).toHaveCount(0);
@@ -863,6 +916,7 @@ test("Users canonical CRUD, tenant-scoped auth, status filters, CSV, and determi
     }
     inventory.users[0].roleIds = [leastPrivilegeRole.id, replacementRole.id];
     await persistInventory();
+    if (process.env.E2E_VISUAL === "true") { await applyUsersCaptureTheme(page, "dark"); await page.clock.pauseAt(new Date()); }
     const replacementResponsePromise = page.waitForResponse((response) => response.status() === 200 && response.request().method() === "PUT" && new URL(response.url()).pathname === `/api/gerit/v1/user-roles/user/${userId}/`);
     await page.getByTestId("user-permissions-save-button").click();
     const replacementResponse = await replacementResponsePromise;
@@ -876,7 +930,14 @@ test("Users canonical CRUD, tenant-scoped auth, status filters, CSV, and determi
     inventory.users[0].roleId = replacementRole.id;
     inventory.users[0].roleIds = [leastPrivilegeRole.id, replacementRole.id];
     await persistInventory();
-    await expect(page.getByTestId("user-role-save-success")).toBeVisible();
+    const replacementToast = page.locator('[role="region"][aria-label^="Notifications"] [role="status"]').filter({ hasText: replacementRole.name });
+    await expect(replacementToast).toHaveCount(1);
+    await expect(replacementToast).toBeVisible();
+    if (process.env.E2E_VISUAL === "true") {
+      try { await capturePermissionToastEvidence(page, testInfo, "replacement-success", "dark", "status"); }
+      finally { await page.clock.resume(); }
+    }
+    await expect(page.getByTestId("user-role-save-success")).toHaveCount(0);
     await expect(page.getByTestId("user-role-permissions")).toHaveAttribute("data-role-id", String(replacementRole.id));
     await expect(page.getByTestId("user-permissions-save-button")).toBeDisabled();
     await page.reload();
@@ -884,6 +945,7 @@ test("Users canonical CRUD, tenant-scoped auth, status filters, CSV, and determi
     await page.getByRole("tab", { name: /permissions|permissões|permisos/i }).click();
     await expect(page.getByTestId("user-permissions-role")).toContainText(replacementRole.name);
     await expect(page.getByTestId("user-role-permissions")).toHaveAttribute("data-role-id", String(replacementRole.id));
+    if (process.env.E2E_VISUAL === "true") await applyUsersCaptureTheme(page, "light");
     const simulatedErrors = [
       { status: 403, message: /authorized|autorização|autorizado/i },
       { status: 404, message: /available|disponível|disponible/i },
@@ -902,11 +964,20 @@ test("Users canonical CRUD, tenant-scoped auth, status filters, CSV, and determi
           await route.fulfill({ status: simulated.status, contentType: "application/json", body: JSON.stringify({ title: "Synthetic error response" }) });
         } else await route.continue();
       });
+      const errorTheme = simulated.status === 403 ? "light" : "dark";
+      if (process.env.E2E_VISUAL === "true") { if (simulated.status === 404) await applyUsersCaptureTheme(page, "dark"); await page.clock.pauseAt(new Date()); }
       const errorResponsePromise = page.waitForResponse((response) => response.status() === simulated.status && response.request().method() === "PUT" && new URL(response.url()).pathname === `/api/gerit/v1/user-roles/user/${userId}/`);
       await page.getByTestId("user-permissions-save-button").click();
       const errorResponse = await errorResponsePromise;
       expect(errorResponse.status()).toBe(simulated.status);
-      await expect(page.getByRole("alert").first()).toContainText(simulated.message);
+      const errorToast = page.locator('[role="region"][aria-label^="Notifications"] [role="alert"]').filter({ hasText: simulated.message }).last();
+      await expect(errorToast).toHaveCount(1);
+      await expect(errorToast).toBeVisible();
+      await expect(page.locator('[role="region"][aria-label^="Notifications"] [role="status"]').filter({ hasText: leastPrivilegeRole.name })).toHaveCount(0);
+      if (process.env.E2E_VISUAL === "true" && (simulated.status === 403 || simulated.status === 404)) {
+        try { await capturePermissionToastEvidence(page, testInfo, `error-${simulated.status}`, errorTheme, "alert"); }
+        finally { await page.clock.resume(); }
+      }
       await expect(page.getByTestId("user-role-state-unknown")).toBeVisible();
       expect(userRoleWriteRequests.slice(requestStart).map(({ method }) => method)).toEqual(["PUT"]);
       expect(userRoleWriteRequests.slice(requestStart).every(({ body }) => JSON.stringify(body) === JSON.stringify({ roleId: leastPrivilegeRole.id }))).toBe(true);
@@ -934,7 +1005,10 @@ test("Users canonical CRUD, tenant-scoped auth, status filters, CSV, and determi
     });
     await page.getByTestId("user-permissions-save-button").click();
     await failedNetworkRequestPromise;
-    await expect(page.getByRole("alert").first()).toContainText(/connection failure|falha de liga|error de conexión/i);
+    const networkErrorToast = page.locator('[role="region"][aria-label^="Notifications"] [role="alert"]').filter({ hasText: /connection failure|falha de liga|error de conexión/i }).last();
+    await expect(networkErrorToast).toHaveCount(1);
+    await expect(networkErrorToast).toBeVisible();
+    await expect(page.locator('[role="region"][aria-label^="Notifications"] [role="status"]').filter({ hasText: leastPrivilegeRole.name })).toHaveCount(0);
     await expect(page.getByTestId("user-role-state-unknown")).toBeVisible();
     expect(userRoleWriteRequests.slice(networkRequestStart).map(({ method }) => method)).toEqual(["PUT"]);
     await page.unroute(replacementRoute);

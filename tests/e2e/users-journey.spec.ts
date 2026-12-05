@@ -502,6 +502,16 @@ test("Users canonical CRUD, tenant-scoped auth, status filters, CSV, and determi
     await page.goto(`/users/${ownUserId}/`);
     await expect(page.getByTestId("user-details-page-root")).toBeVisible();
     await expect(page.getByRole("button", { name: /change password|alterar senha|alterar palavra-passe/i })).toBeEnabled();
+    const selfRoleRequestStart = userRoleRequestsBeforePersistedUser.length;
+    const ownPermissionsTab = page.getByRole("tab", { name: /permissions|permissões|permisos/i });
+    await expect(ownPermissionsTab).toBeEnabled();
+    await ownPermissionsTab.click();
+    const ownPermissionsPanel = page.getByTestId("user-permissions-panel");
+    await expect(ownPermissionsPanel).toBeVisible();
+    await expect(ownPermissionsPanel.getByRole("alert").filter({ hasText: /own account|própria conta|propia cuenta/i })).toBeVisible();
+    await expect(ownPermissionsPanel.getByTestId("user-permissions-save-button")).toBeDisabled();
+    expect(userRoleRequestsBeforePersistedUser.slice(selfRoleRequestStart).every((request) => request.startsWith("GET "))).toBe(true);
+    await page.getByRole("tab", { name: /user|utilizador|usuario/i }).click();
     visualCaptureNames.push(...await captureUsersFormMatrix(page, testInfo, "own-user", "user-details-page-root"));
     const desktopFields = await Promise.all(["user-name-field", "user-status-field", "user-image-field", "user-email-field", "user-phone-field", "user-password-field", "user-last-access-field"].map((id) => page.getByTestId(id).boundingBox()));
     expect(desktopFields.every(Boolean)).toBe(true);

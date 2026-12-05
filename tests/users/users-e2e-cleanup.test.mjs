@@ -135,3 +135,44 @@ test("cleanup passes only after every attempted record is reconciled and GET con
   }, async () => {});
   assert.equal(result.ok, true);
 });
+
+test("cleanup removes only the exact attempted role association before soft deleting its owned user", async () => {
+  const user = entry("primary", "E2E Users primary");
+  user.id = 61;
+  user.roleAssignmentAttempted = true;
+  user.roleId = 10;
+  user.roleIds = [9, 10];
+  let associations = [{ userId: 61, roleId: 10, roleName: "Operator" }];
+  let userActive = true;
+  const operations = [];
+  const result = await cleanupUsersInventory(inventory([user]), {
+    list: async () => page(userActive ? [record(61, "E2E Users primary")] : []),
+    getRoles: async () => ({ status: 200, body: associations }),
+    deleteRole: async (userId, roleId) => { operations.push(`role:${userId}:${roleId}`); associations = []; return { status: 200 }; },
+    delete: async (id) => { assert.deepEqual(associations, []); operations.push(`user:${id}`); userActive = false; return { status: 200 }; },
+    get: async () => ({ status: 410 }),
+  }, async () => {});
+  assert.equal(result.ok, true);
+  assert.deepEqual(operations, ["role:61:10", "user:61"]);
+  assert.equal(user.roleCleanupVerified, true);
+});
+
+test("ambiguous role associations preserve the user and fail cleanup closed", async () => {
+  const user = entry("primary", "E2E Users primary");
+  user.id = 62;
+  user.roleAssignmentAttempted = true;
+  user.roleId = 9;
+  let userDeleteCalls = 0;
+  let roleDeleteCalls = 0;
+  const result = await cleanupUsersInventory(inventory([user]), {
+    list: async () => page([record(62, "E2E Users primary")]),
+    getRoles: async () => ({ status: 200, body: [{ userId: 62, roleId: 9 }, { userId: 62, roleId: 10 }] }),
+    deleteRole: async () => { roleDeleteCalls += 1; return { status: 200 }; },
+    delete: async () => { userDeleteCalls += 1; return { status: 200 }; },
+    get: async () => ({ status: 200 }),
+  }, async () => {});
+  assert.equal(result.ok, false);
+  assert.equal(roleDeleteCalls, 0);
+  assert.equal(userDeleteCalls, 0);
+  assert.ok(result.errors.some((message) => message.includes("ambiguous")));
+});

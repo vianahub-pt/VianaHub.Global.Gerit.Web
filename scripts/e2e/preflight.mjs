@@ -188,6 +188,17 @@ const MUTATING_AUTHORIZATION_WORKING_FILES = new Set([
   "tests/users/users-e2e-authorization.ts",
 ]);
 const USERS_MUTATING_WORKING_FILES = new Set([
+  "domains/operations/users/user-permissions-contract.ts",
+  "domains/operations/users/user-permissions-panel.tsx",
+  "locales/en-US/common.json",
+  "locales/es-ES/common.json",
+  "locales/pt-BR/common.json",
+  "locales/pt-PT/common.json",
+  "shared/hub-grid/hub-grid.tsx",
+  "tests/shared/hub-grid-contract.test.mjs",
+  "tests/users/user-permissions-contract.test.mjs",
+  "tests/users/users-e2e-cleanup.test.mjs",
+  "tests/users/users-e2e-cleanup.ts",
   "domains/operations/users/user-form-page.tsx",
   "domains/operations/users/users-contract.ts",
   "domains/operations/users/users-format.ts",

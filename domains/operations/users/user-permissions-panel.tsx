@@ -5,6 +5,7 @@ import { ArrowLeft, Loader2, ShieldCheck } from "lucide-react";
 import { useTranslation } from "@/platform/i18n";
 import { useRouter } from "next/navigation";
 import { HubSelect } from "@/shared/ui";
+import { useToast } from "@/shared/feedback";
 import { HubGrid, type HubGridColumn, type RowDensity } from "@/shared/hub-grid";
 
 import type { UserPermissionsRole as Role, UserRoleAssociation as Association, InheritedPermission as Grant, InheritedPermissionResource } from "@/domains/operations/users/user-permissions-contract";
@@ -33,6 +34,7 @@ export function UserPermissionsPanel({ userId, currentUserId, actorProfiles, can
 }) {
   const { t } = useTranslation();
   const router = useRouter();
+  const { toast } = useToast();
   const [roles, setRoles] = useState<Role[]>([]);
   const [associations, setAssociations] = useState<Association[] | null>(null);
   const [selectedRoleId, setSelectedRoleId] = useState<number | null>(null);
@@ -48,7 +50,7 @@ export function UserPermissionsPanel({ userId, currentUserId, actorProfiles, can
   const [grantsLoading, setGrantsLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [assignmentRequiresRefresh, setAssignmentRequiresRefresh] = useState(false);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+
   const [error, setError] = useState<string | null>(null);
   const [grantsError, setGrantsError] = useState<string | null>(null);
   const grantsRequest = useRef(0);
@@ -91,7 +93,7 @@ export function UserPermissionsPanel({ userId, currentUserId, actorProfiles, can
 
   const load = useCallback(async () => {
     grantsRequest.current += 1;
-    setLoading(true); setError(null); setSuccessMessage(null); setAssociations(null); setSelectedRoleId(null); setGrants([]); setGrantsRoleId(null);
+    setLoading(true); setError(null); setAssociations(null); setSelectedRoleId(null); setGrants([]); setGrantsRoleId(null);
     try {
       const [associationResponse, roleResponse] = await Promise.all([
         fetchWithAuth("/api/gerit/v1/user-roles/user/" + userId, { method: "GET", cache: "no-store" }),
@@ -158,7 +160,6 @@ export function UserPermissionsPanel({ userId, currentUserId, actorProfiles, can
     if (!canSaveSelection || saveInFlight.current || !selectedRole) return;
     saveInFlight.current = true;
     setSaving(true); setError(null);
-    setSuccessMessage(null);
     try {
       setAssignmentRequiresRefresh(true);
       const currentResponse = await fetchWithAuth("/api/gerit/v1/user-roles/user/" + userId, { method: "GET", cache: "no-store" });
@@ -209,11 +210,12 @@ export function UserPermissionsPanel({ userId, currentUserId, actorProfiles, can
           replacing && verified[0].id !== assigned?.id || replacing && updatedId !== verified[0].id) throw new Error(t("users.permissions.errors.verify"));
       setAssociations(verified); setAssignmentRequiresRefresh(false);
       if (!await loadGrants(verified[0].roleId)) throw new Error(t("users.permissions.errors.loadPermissions"));
-      setSuccessMessage(t(replacing ? "users.permissions.roleUpdated" : "users.permissions.roleAssigned", { role: selectedRole.name }));
+      toast({ title: t("users.toasts.successTitle"), description: t(replacing ? "users.permissions.roleUpdated" : "users.permissions.roleAssigned", { role: selectedRole.name }) });
     } catch (reason) {
-      setError(reason instanceof TypeError
+      const message = reason instanceof TypeError
         ? t("users.permissions.errors.network")
-        : reason instanceof Error ? reason.message : t(assigned ? "users.permissions.errors.update" : "users.permissions.errors.assign"));
+        : reason instanceof Error ? reason.message : t(assigned ? "users.permissions.errors.update" : "users.permissions.errors.assign");
+      toast({ title: t("users.toasts.errorTitle"), description: message, variant: "destructive" });
     }
     finally { saveInFlight.current = false; setSaving(false); }
   };
@@ -221,7 +223,7 @@ export function UserPermissionsPanel({ userId, currentUserId, actorProfiles, can
 
   return <section data-testid="user-permissions-panel" className="space-y-5 rounded-sm border border-border bg-surface p-5 sm:p-6">
     {error && <p role="alert" className="rounded-sm border border-destructive/40 bg-card p-4 text-sm text-destructive">{error}</p>}
-    {successMessage && <p data-testid="user-role-save-success" role="status" className="rounded-sm border border-success/30 bg-success/10 p-4 text-sm text-success-foreground">{successMessage}</p>}
+
     {!error && associations?.length === 0 && <p data-testid="user-role-empty" className="text-sm text-muted-foreground">{t("users.permissions.noRole")}</p>}
     {inconsistent && <p data-testid="user-role-inconsistent" role="alert" className="rounded-sm border border-destructive/40 bg-card p-4 text-sm text-destructive">{t("users.permissions.multipleRoles")}</p>}
     {assignmentRequiresRefresh && <div data-testid="user-role-state-unknown" className="rounded-sm border border-destructive/40 bg-card p-4 text-sm text-destructive"><p role="alert">{t("users.permissions.assignmentStateUnknown")}</p><button type="button" className="mt-3 underline" onClick={() => void load()} disabled={loading}>{t("users.permissions.refreshAssociation")}</button></div>}
@@ -234,7 +236,7 @@ export function UserPermissionsPanel({ userId, currentUserId, actorProfiles, can
           if (!canRead || saving || assignmentRequiresRefresh) return;
           const id = Number(value);
           if (!Number.isInteger(id) || !activeRoles.some((role) => role.id === id)) return;
-          setSuccessMessage(null); setError(null);
+          setError(null);
           setSelectedRoleId(id); void loadGrants(id);
         }}
         disabled={!canRead || saving || assignmentRequiresRefresh || activeRoles.length === 0} searchable />

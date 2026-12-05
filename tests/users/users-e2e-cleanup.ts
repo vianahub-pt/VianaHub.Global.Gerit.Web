@@ -11,6 +11,7 @@ export interface UserInventoryEntry {
   getStatus: number | null;
   roleAssignmentAttempted?: boolean;
   roleId?: number | null;
+  roleIds?: number[];
   roleCleanupVerified?: boolean;
 }
 
@@ -195,7 +196,8 @@ export async function cleanupUsersInventory(
     for (const entry of inventory.users) {
       if (entry.id === null || verifiedIds.has(entry.id)) continue;
       if (entry.roleAssignmentAttempted && !entry.roleCleanupVerified) {
-        if (!safeId(entry.roleId) || !api.getRoles || !api.deleteRole) {
+        const allowedRoleIds = entry.roleIds?.length ? entry.roleIds : safeId(entry.roleId) ? [entry.roleId] : [];
+        if (allowedRoleIds.length === 0 || !allowedRoleIds.every(safeId) || !api.getRoles || !api.deleteRole) {
           appendError(inventory, `Role cleanup is not safely configured for ${entry.key}; preserving the user.`);
           continue;
         }
@@ -206,11 +208,12 @@ export async function cleanupUsersInventory(
           if (associations.some((item) => !object(item) || !safeId(item.userId) || item.userId !== entry.id || !safeId(item.roleId))) {
             throw new Error("Role association response was invalid.");
           }
-          if (associations.length > 1 || associations.some((item) => (item as Record<string, unknown>).roleId !== entry.roleId)) {
+          if (associations.length > 1 || associations.some((item) => !allowedRoleIds.includes((item as Record<string, unknown>).roleId as number))) {
             throw new Error("Role association state is ambiguous; preserving the user and associations.");
           }
           if (associations.length === 1) {
-            const deletion = await api.deleteRole(entry.id, entry.roleId);
+            const persistedRoleId = (associations[0] as Record<string, unknown>).roleId as number;
+            const deletion = await api.deleteRole(entry.id, persistedRoleId);
             if (![200, 404, 410].includes(deletion.status)) throw new Error(`Role association DELETE failed (HTTP ${deletion.status}).`);
             const verification = await api.getRoles(entry.id);
             if (verification.status !== 200 || !Array.isArray(verification.body) || verification.body.length !== 0) {

@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
+  canAssignGeritProfile,
+  canManageGeritProfile,
   classifyUserRoleAssociations,
   groupInheritedPermissions,
   normalizeInheritedPermissions,
@@ -27,6 +29,26 @@ test("classifies empty, single and multiple persisted user-role associations", (
   assert.equal(normalizeUserRoleAssociations([{ userId: 10, roleId: 2, roleName: 4 }]), null);
 });
 
+test("enforces the canonical role assignment matrix and strict target hierarchy", () => {
+  const matrix = {
+    Admin: ["Admin", "BackOffice", "Manager", "Operator"],
+    BackOffice: ["Manager", "Operator"],
+    Manager: ["Operator"],
+    Operator: [],
+  };
+  for (const [actor, targets] of Object.entries(matrix)) {
+    for (const target of ["Admin", "BackOffice", "Manager", "Operator"]) {
+      assert.equal(canAssignGeritProfile([actor], target), targets.includes(target), `${actor} -> ${target}`);
+    }
+  }
+  assert.equal(canAssignGeritProfile(["Unknown"], "Operator"), false);
+  assert.equal(canManageGeritProfile(["BackOffice"], "Manager"), true);
+  assert.equal(canManageGeritProfile(["Manager"], "Manager"), false);
+  assert.equal(canManageGeritProfile(["Manager"], "Admin"), false);
+  assert.equal(canManageGeritProfile(["Admin"], "Unknown"), false);
+  assert.equal(canManageGeritProfile(["Unknown"], "Operator"), false);
+});
+
 test("accepts only real inherited permission names from the API contract", () => {
   assert.deepEqual(normalizeInheritedPermissions([{
     id: 7, roleId: 2, resourceId: 4, actionId: 3, resourceName: "Users", actionName: "GetBy",
@@ -50,20 +72,32 @@ test("groups API permissions by resource ID and deduplicates/sorts actions witho
 test("assignment rechecks persisted associations and blocks retries until state is refreshed", () => {
   const panel = readFileSync(new URL("../../domains/operations/users/user-permissions-panel.tsx", import.meta.url), "utf8");
   const currentRead = panel.indexOf('const currentResponse = await fetchWithAuth("/api/gerit/v1/user-roles/user/" + userId');
-  const assignmentPost = panel.indexOf('const response = await fetchWithAuth("/api/gerit/v1/user-roles/"');
-  assert.ok(currentRead >= 0 && assignmentPost > currentRead, "fresh association read must precede the POST");
-  assert.match(panel, /assignmentRequiresRefresh \|\| associations\?\.length !== 0/);
+  const assignmentWrite = panel.indexOf("const response = await fetchWithAuth(", currentRead);
+  assert.ok(currentRead >= 0 && assignmentWrite > currentRead, "fresh association read must precede the POST or PUT");
+  assert.match(panel, /assignmentRequiresRefresh \|\|/);
   assert.match(panel, /setAssignmentRequiresRefresh\(true\)/);
   assert.match(panel, /setAssignmentRequiresRefresh\(false\)/);
   assert.match(panel, /disabled=\{!canRead \|\| saving \|\| assignmentRequiresRefresh/);
-  assert.match(panel, /disabled=\{!canAssign \|\| self \|\| !selectedRole/);
+  assert.match(panel, /method: replacing \? "PUT" : "POST"/);
+  assert.match(panel, /replacing \? "\/api\/gerit\/v1\/user-roles\/user\/" \+ userId \+ "\/"/);
+  assert.match(panel, /JSON\.stringify\(replacing \? \{ roleId: selectedRole\.id \} : \{ userId, roleId: selectedRole\.id \}\)/);
+  assert.match(panel, /400: "users\.permissions\.errors\.badRequest"/);
+  assert.match(panel, /403: "users\.permissions\.errors\.forbidden"/);
+  assert.match(panel, /404: "users\.permissions\.errors\.notFound"/);
+  assert.match(panel, /409: "users\.permissions\.errors\.conflict"/);
+  assert.match(panel, /410: "users\.permissions\.errors\.associationGone"/);
+  assert.match(panel, /verified\[0\]\.id !== assigned\?\.id/);
+  assert.match(panel, /disabled=\{!canSaveSelection\}/);
   assert.match(panel, /requestId !== grantsRequest\.current/);
-  assert.match(panel, /associations\?\.length === 0 && selectedRole/);
+  assert.match(panel, /associations\?\.length === 0 && canAssign && maySaveSelectedProfile/);
+  assert.match(panel, /canUpdate && mayManageAssignedProfile && maySaveSelectedProfile/);
+  assert.match(panel, /saveInFlight\.current/);
   assert.doesNotMatch(panel, /data-testid="user-role-persisted"/);
   assert.doesNotMatch(panel, /replacementUnavailable/);
-  assert.match(panel, /currentAssociations\.length > 0/);
-  assert.match(panel, /body: JSON\.stringify\(\{ userId, roleId: selectedRole\.id \}\)/);
+  assert.match(panel, /currentAssociations\.length !== 0/);
+  assert.match(panel, /JSON\.stringify\(replacing \? \{ roleId: selectedRole\.id \} : \{ userId, roleId: selectedRole\.id \}\)/);
   assert.doesNotMatch(panel, /method:\s*"DELETE"/);
+  assert.doesNotMatch(panel, /410[\s\S]{0,200}method: "POST"/);
 });
 test("uncertain assignment and refresh actions are localized in every supported locale", () => {
   for (const locale of ["pt-PT", "pt-BR", "en-US", "es-ES"]) {
@@ -72,5 +106,11 @@ test("uncertain assignment and refresh actions are localized in every supported 
     assert.equal(typeof translations["users.permissions.refreshAssociation"], "string", `${locale} refresh action`);
     assert.equal(typeof translations["users.permissions.searchResourceOrAction"], "string", `${locale} search by resource/action`);
     assert.equal(typeof translations["users.permissions.assignedRoleSelected"], "string", `${locale} assigned role and preview status`);
+    assert.equal(typeof translations["users.permissions.replacementPending"], "string", `${locale} pending replacement`);
+    assert.equal(typeof translations["users.permissions.roleAssigned"], "string", `${locale} assignment success`);
+    assert.equal(typeof translations["users.permissions.roleUpdated"], "string", `${locale} update success`);
+    for (const status of ["unauthorized", "forbidden", "badRequest", "notFound", "associationGone", "conflict", "update", "network"]) {
+      assert.equal(typeof translations[`users.permissions.errors.${status}`], "string", `${locale} HTTP ${status} message`);
+    }
   }
 });

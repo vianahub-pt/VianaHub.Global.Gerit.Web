@@ -140,8 +140,9 @@ test("cleanup removes only the exact attempted role association before soft dele
   const user = entry("primary", "E2E Users primary");
   user.id = 61;
   user.roleAssignmentAttempted = true;
-  user.roleId = 9;
-  let associations = [{ userId: 61, roleId: 9, roleName: "Least privilege" }];
+  user.roleId = 10;
+  user.roleIds = [9, 10];
+  let associations = [{ userId: 61, roleId: 10, roleName: "Operator" }];
   let userActive = true;
   const operations = [];
   const result = await cleanupUsersInventory(inventory([user]), {
@@ -152,7 +153,7 @@ test("cleanup removes only the exact attempted role association before soft dele
     get: async () => ({ status: 410 }),
   }, async () => {});
   assert.equal(result.ok, true);
-  assert.deepEqual(operations, ["role:61:9", "user:61"]);
+  assert.deepEqual(operations, ["role:61:10", "user:61"]);
   assert.equal(user.roleCleanupVerified, true);
 });
 

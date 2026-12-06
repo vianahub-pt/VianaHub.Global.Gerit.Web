@@ -1,4 +1,3 @@
 export const identityPermissionsModule = {
-  route: "/settings/permissions",
+  route: "/permissions",
 } as const;
-

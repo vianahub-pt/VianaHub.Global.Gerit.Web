@@ -548,20 +548,22 @@ test("journey guards block dirty files outside selected scope while generic prov
 });
 
 test("mutating capability contracts authorize only explicit per-capability QA opt-ins", async () => {
-  assert.deepEqual(new Set(MUTATING_QA_CAPABILITIES), new Set(["actions", "clients", "equipment-types", "resources", "roles", "teams", "user-preferences", "users"]));
+  assert.deepEqual(new Set(MUTATING_QA_CAPABILITIES), new Set(["actions", "clients", "equipment-types", "permissions", "resources", "roles", "teams", "user-preferences", "users"]));
   const specs = {
     teams: await readFile("tests/e2e/teams-journey.spec.ts", "utf8"),
     "user-preferences": await readFile("tests/e2e/user-preferences-journey.spec.ts", "utf8"),
     users: await readFile("tests/e2e/users-journey.spec.ts", "utf8"),
+    permissions: await readFile("tests/e2e/permissions-journey.spec.ts", "utf8"),
   };
   const usersAuthorization = await readFile("tests/users/users-e2e-authorization.ts", "utf8");
-  const approvals = { teamsMutationApproved: false, userPreferencesMutationApproved: false, usersMutationApproved: false };
+  const approvals = { teamsMutationApproved: false, userPreferencesMutationApproved: false, usersMutationApproved: false, permissionsMutationApproved: false };
   const options = {
     teams: { teamsMutationApproved: true },
     "user-preferences": { userPreferencesMutationApproved: true },
     users: { usersMutationApproved: true, config: { ...config, E2E_USERS_QA_MUTATION_APPROVAL: "11111111-1111-4111-8111-111111111111" } },
+    permissions: { permissionsMutationApproved: true },
   };
-  for (const capability of ["teams", "user-preferences", "users"]) {
+  for (const capability of ["teams", "user-preferences", "users", "permissions"]) {
     const common = {
       ...valid, capability, mutatingApproved: true, stage: "prepare",
       config: { ...config, E2E_USERS_QA_MUTATION_APPROVAL: "11111111-1111-4111-8111-111111111111" },
@@ -578,6 +580,38 @@ test("mutating capability contracts authorize only explicit per-capability QA op
     assert.equal(approved.authorization, "MUTATING_AUTHORIZATION_CONFIRMED", capability);
     assert.equal(approved.checks.cleanupPlan, true, capability);
   }
+  const permissionsDirtyWithVisualSpec = await evaluatePreflight({
+    ...valid,
+    capability: "permissions",
+    mode: "mutating",
+    mutatingApproved: true,
+    permissionsMutationApproved: true,
+    git: { ...git, dirty: true, changedFiles: ["tests/e2e/design-system-read-only-visual-journey.spec.ts"] },
+    readText: async () => specs.permissions,
+  });
+  assert.equal(permissionsDirtyWithVisualSpec.checks.workingTreePreserved, true);
+  assert.equal(permissionsDirtyWithVisualSpec.checks.cleanupPlan, true);
+  const permissionsDirtyWithUnrelatedFile = await evaluatePreflight({
+    ...valid,
+    capability: "permissions",
+    mode: "mutating",
+    mutatingApproved: true,
+    permissionsMutationApproved: true,
+    git: { ...git, dirty: true, changedFiles: ["app/api/unrelated/route.ts"] },
+    readText: async () => specs.permissions,
+  });
+  assert.equal(permissionsDirtyWithUnrelatedFile.checks.workingTreePreserved, false);
+  const permissionsWithoutFinallyRestore = await evaluatePreflight({
+    ...valid,
+    capability: "permissions",
+    mode: "mutating",
+    mutatingApproved: true,
+    permissionsMutationApproved: true,
+    stage: "prepare",
+    readText: async () => specs.permissions.replace('api(page, "DELETE", grantPath)', 'throw new Error("cleanup restoration removed")'),
+  });
+  assert.equal(permissionsWithoutFinallyRestore.checks.cleanupPlan, false);
+  assert.equal(permissionsWithoutFinallyRestore.authorization, "MUTATING_AUTHORIZATION_PENDING");
   const visualCaptureFiles = [
     "tests/e2e/design-system-read-only-visual-journey.spec.ts",
     "scripts/e2e/preflight.mjs",
@@ -643,7 +677,7 @@ test("mutating capability contracts authorize only explicit per-capability QA op
     mutatingApproved: true,
     usersMutationApproved: true,
     config: { ...config, E2E_USERS_QA_MUTATION_APPROVAL: "11111111-1111-4111-8111-111111111111" },
-    git: { ...git, dirty: true, changedFiles: [...usersImplementationFiles, "package.json"] },
+    git: { ...git, dirty: true, changedFiles: [...usersImplementationFiles, "app/api/unrelated/route.ts"] },
     readText: async (path) => String(path).endsWith("users-e2e-authorization.ts") ? usersAuthorization : specs.users,
   });
   assert.equal(usersUnrelatedDirtyTree.checks.workingTreePreserved, false);

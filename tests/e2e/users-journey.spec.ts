@@ -359,7 +359,7 @@ async function authenticatedActorProfiles(page: Page): Promise<string[]> {
   });
 }
 
-test("Users canonical CRUD, tenant-scoped auth, status filters, CSV, and deterministic cleanup", async ({ page }, testInfo) => {
+test("Users canonical CRUD, tenant-scoped auth, status filters, CSV, and deterministic cleanup", async ({ page, browser }, testInfo) => {
   test.setTimeout(240_000);
   if (process.env.CI === "true" || process.env.E2E_MUTATING_APPROVED !== "true") {
     throw new Error("Users mutations require the local per-run runner opt-in.");
@@ -619,6 +619,8 @@ test("Users canonical CRUD, tenant-scoped auth, status filters, CSV, and determi
     }
     const leastPrivilegeRole = rolePair.initial;
     const replacementRole = rolePair.replacement;
+    const authorizationTestRole = roleCandidates.find((role) => canonicalGeritProfile(role.name) === "operator");
+    if (!authorizationTestRole) throw new Error("No published Operator role is available for the real API authorization check. No QA user has been created.");
     const firstDataRow = page.getByRole("row").nth(1);
     await expect(firstDataRow.getByRole("button")).toHaveCount(3);
     const existingUserDetailPromise = page.waitForResponse((response) => {
@@ -740,7 +742,7 @@ test("Users canonical CRUD, tenant-scoped auth, status filters, CSV, and determi
     await expect(page.getByTestId("user-permissions-save-button")).toBeEnabled();
     inventory.users[0].roleAssignmentAttempted = true;
     inventory.users[0].roleId = leastPrivilegeRole.id;
-    inventory.users[0].roleIds = [leastPrivilegeRole.id];
+    inventory.users[0].roleIds = [...new Set([leastPrivilegeRole.id, replacementRole.id, authorizationTestRole.id])];
     await persistInventory();
     if (process.env.E2E_VISUAL === "true") await applyUsersCaptureTheme(page, "light");
     if (process.env.E2E_VISUAL === "true") await page.clock.pauseAt(new Date());
@@ -764,6 +766,49 @@ test("Users canonical CRUD, tenant-scoped auth, status filters, CSV, and determi
     await expect(page.getByTestId("user-role-assigned-status")).toContainText(leastPrivilegeRole.name);
     await expect(page.getByTestId("user-role-pending")).toHaveCount(0);
     await expect(page.getByTestId("user-permissions-save-button")).toBeDisabled();
+    if (authorizationTestRole.id !== leastPrivilegeRole.id) {
+      await roleSelect.click();
+      await page.getByRole("option", { name: authorizationTestRole.name, exact: true }).click();
+      await expect(page.getByTestId("user-role-replacement-pending")).toBeVisible();
+      const temporaryRoleResponsePromise = page.waitForResponse((response) => response.request().method() === "PUT" && new URL(response.url()).pathname === `/api/gerit/v1/user-roles/user/${userId}/`);
+      await page.getByTestId("user-permissions-save-button").click();
+      expect((await temporaryRoleResponsePromise).status()).toBe(200);
+      const temporaryAssociation = await api(page, "GET", `/api/gerit/v1/user-roles/user/${userId}`);
+      expect(temporaryAssociation).toMatchObject({ status: 200, body: [{ userId, roleId: authorizationTestRole.id }] });
+      inventory.users[0].roleId = authorizationTestRole.id;
+      await persistInventory();
+    }
+    const authorizationContext = await browser.newContext({ baseURL: process.env.E2E_BASE_URL || "http://127.0.0.1:3100" });
+    try {
+      const authorizationPage = await authorizationContext.newPage();
+      await authorizationPage.goto("/login/", { waitUntil: "domcontentloaded" });
+      await expect(authorizationPage.getByTestId("login-screen-root")).toHaveAttribute("data-hydrated", "true");
+      await authorizationPage.locator('input[type="email"]').fill(primaryEmail);
+      await authorizationPage.locator('input[type="password"]').fill(primaryPassword);
+      const testIdentityLogin = authorizationPage.waitForResponse((response) => response.request().method() === "POST" && new URL(response.url()).pathname.replace(/\/$/, "") === "/api/auth/login" && !(response.status() >= 300 && response.status() < 400));
+      await authorizationPage.getByRole("button", { name: /authenticate|autenticar|sign in|log in|entrar|iniciar sesión|iniciar sess[aã]o/i }).click();
+      expect((await testIdentityLogin).status()).toBe(200);
+      await expect(authorizationPage).toHaveURL((url) => url.pathname === "/");
+      const deniedRolePermissionsRead = await api(authorizationPage, "GET", `/api/gerit/v1/role-permissions/role/${leastPrivilegeRole.id}`);
+      expect(deniedRolePermissionsRead.status, "A real authenticated Operator QA identity must be denied by the API").toBe(403);
+      await testInfo.attach("users-low-privilege-authorization.json", {
+        body: JSON.stringify({ identity: "synthetic QA user", loginHttp: 200, roleName: authorizationTestRole.name, request: "GET /api/gerit/v1/role-permissions/role/{roleId}", expectedHttp: 403, actualHttp: deniedRolePermissionsRead.status }, null, 2),
+        contentType: "application/json",
+      });
+    } finally {
+      await authorizationContext.close();
+    }
+    if (authorizationTestRole.id !== leastPrivilegeRole.id) {
+      await roleSelect.click();
+      await page.getByRole("option", { name: leastPrivilegeRole.name, exact: true }).click();
+      await expect(page.getByTestId("user-role-replacement-pending")).toBeVisible();
+      const restoreRoleResponsePromise = page.waitForResponse((response) => response.request().method() === "PUT" && new URL(response.url()).pathname === `/api/gerit/v1/user-roles/user/${userId}/`);
+      await page.getByTestId("user-permissions-save-button").click();
+      expect((await restoreRoleResponsePromise).status()).toBe(200);
+      expect(await api(page, "GET", `/api/gerit/v1/user-roles/user/${userId}`)).toMatchObject({ status: 200, body: [{ userId, roleId: leastPrivilegeRole.id }] });
+      inventory.users[0].roleId = leastPrivilegeRole.id;
+      await persistInventory();
+    }
     await expect(page.getByTestId("user-role-persisted")).toHaveCount(0);
     await expect(page.getByText(/profile and permissions|perfil e permissões|perfil y permisos/i)).toHaveCount(0);
     await expect(page.getByText(/inherited permissions|permissões herdadas|permisos heredados/i)).toHaveCount(0);
@@ -1194,12 +1239,42 @@ test("Users canonical CRUD, tenant-scoped auth, status filters, CSV, and determi
     await expect.poll(() => queryUrls.at(-1)?.searchParams.get("PageNumber")).toBe("1");
     await search.fill(editedEmail);
     const deleteRow = page.getByRole("row").filter({ hasText: editedEmail });
-    const roleCleanupResponse = await api(page, "DELETE", `/api/gerit/v1/user-roles/users/${userId}/roles/${inventory.users[0].roleId}`);
-    expect([200, 404, 410]).toContain(roleCleanupResponse.status);
+    await page.goto(`/users/${userId}/`);
+    await expect(page.getByTestId("user-details-page-root")).toBeVisible();
+    const removalTab = page.getByRole("tab", { name: /permissions|permissões|permisos/i });
+    await removalTab.click();
+    const removalPanel = page.getByTestId("user-permissions-panel");
+    await expect(removalPanel.getByTestId("user-role-assigned-status")).toBeVisible();
+    const removeRoleButton = removalPanel.getByTestId("user-permissions-remove-button");
+    await expect(removeRoleButton).toBeEnabled();
+    const beforeCancelWrites = userRoleWriteRequests.length;
+    await removeRoleButton.click();
+    const removeDialog = page.getByRole("alertdialog");
+    await expect(removeDialog).toBeVisible();
+    await removeDialog.getByRole("button", { name: /cancel|cancelar/i }).click();
+    await expect(removeDialog).toBeHidden();
+    expect(userRoleWriteRequests).toHaveLength(beforeCancelWrites);
+    expect(await api(page, "GET", `/api/gerit/v1/user-roles/user/${userId}`)).toMatchObject({ status: 200, body: [{ userId, roleId: inventory.users[0].roleId }] });
+    await removeRoleButton.click();
+    const removeConfirmDialog = page.getByRole("alertdialog");
+    await expect(removeConfirmDialog).toBeVisible();
+    const roleRemoveResponsePromise = page.waitForResponse((response) => response.status() === 200 && response.request().method() === "DELETE" && new URL(response.url()).pathname.replace(/\/+$/, "") === `/api/gerit/v1/user-roles/users/${userId}/roles/${inventory.users[0].roleId}`);
+    await removeConfirmDialog.getByRole("button", { name: /remove role|remover perfil|eliminar perfil/i }).click();
+    const roleRemoveResponse = await roleRemoveResponsePromise;
+    expect(roleRemoveResponse.status()).toBe(200);
+    await expect(removalPanel.getByTestId("user-role-empty")).toBeVisible();
+    await expect(removalPanel.getByTestId("user-role-permissions")).toHaveCount(0);
     const roleCleanupVerification = await api(page, "GET", `/api/gerit/v1/user-roles/user/${userId}`);
     expect(roleCleanupVerification).toMatchObject({ status: 200, body: [] });
+    await page.reload();
+    await expect(page.getByTestId("user-details-page-root")).toBeVisible();
+    await removalTab.click();
+    await expect(page.getByTestId("user-role-empty")).toBeVisible();
+    expect(await api(page, "GET", `/api/gerit/v1/user-roles/user/${userId}`)).toMatchObject({ status: 200, body: [] });
     inventory.users[0].roleCleanupVerified = true;
     await persistInventory();
+    await page.goto("/users/");
+    await expect(page.getByTestId("users-page-root")).toBeVisible();
     await deleteRow.getByRole("button", { name: deleteLabel }).click();
     const confirmDialog = page.getByRole("alertdialog").or(page.getByRole("dialog"));
     await expect(confirmDialog).toBeVisible();

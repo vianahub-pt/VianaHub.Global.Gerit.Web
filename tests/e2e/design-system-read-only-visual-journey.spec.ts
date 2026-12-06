@@ -16,6 +16,7 @@ const surfaces = {
   teams: { href: "/teams/", root: "teams-page-root", apiPath: "/api/gerit/v1/teams/paged", createHref: "/teams/new/", createRoot: "teams-create-page-root" },
   "user-preferences": { href: "/preferences/", root: "user-preferences-page-root", apiPath: "/api/gerit/v1/user-preferences/user/", createHref: null, createRoot: null },
   users: { href: "/users/", root: "users-page-root", apiPath: "/api/gerit/v1/users/paged", createHref: "/users/new/", createRoot: "users-create-page-root" },
+  permissions: { href: "/permissions/", root: "role-permissions-page", apiPath: "/api/gerit/v1/roles/paged", createHref: null, createRoot: null },
 } as const;
 
 type VisualCapability = keyof typeof surfaces;
@@ -30,7 +31,7 @@ type SafeRequest = { method: string; path: string; status?: number };
 type BlockedRequest = { method: string; path: string };
 
 const requestedCapability = process.env.E2E_READ_ONLY_VISUAL_CAPABILITY;
-const completionMode = requestedCapability === "design-system-completion";
+const completionMode = requestedCapability === "design-system-completion" || requestedCapability === "permissions";
 if (!requestedCapability || (!completionMode && !Object.hasOwn(surfaces, requestedCapability))) {
   throw new Error("The read-only visual runner must provide one explicitly supported capability.");
 }
@@ -49,6 +50,7 @@ const pendingOperationalSurfaces: PendingSurface[] = [
   { id: "clients-list", capability: "clients", kind: "list", navHref: "/clients/", navRoot: "clients-page-root", listApiPath: "/api/gerit/v1/clients/paged", root: "clients-page-root", exerciseListInteractions: true },
   { id: "clients-create", capability: "clients", kind: "create", navHref: "/clients/", navRoot: "clients-page-root", listApiPath: "/api/gerit/v1/clients/paged", root: "client-create-page", targetHref: "/clients/new/" },
   { id: "users-list", capability: "users", kind: "list", navHref: "/users/", navRoot: "users-page-root", listApiPath: "/api/gerit/v1/users/paged", root: "users-page-root", exerciseListInteractions: true },
+  { id: "permissions-grid", capability: "permissions", kind: "list", navHref: "/permissions/", navRoot: "role-permissions-page", listApiPath: "/api/gerit/v1/roles/paged", root: "role-permissions-page" },
   { id: "user-preferences", capability: "user-preferences", kind: "preferences", navHref: "/preferences/", navRoot: "user-preferences-page-root", listApiPath: "/api/gerit/v1/user-preferences/user/", root: "user-preferences-page-root" },
   { id: "clients-detail", capability: "clients", kind: "detail", navHref: "/clients/", navRoot: "clients-page-root", listApiPath: "/api/gerit/v1/clients/paged", root: "client-detail-page", detailApiPattern: "^/api/gerit/v1/clients/\\d+/?$" },
   { id: "equipments-list", capability: "equipments", kind: "list", navHref: "/equipments/", navRoot: "equipments-page-root", listApiPath: "/api/gerit/v1/equipments/paged", root: "equipments-page-root", exerciseListInteractions: true },
@@ -352,7 +354,7 @@ async function capture(
     surface: capturedSurface,
     route: safePath(pathname),
     theme: actualTheme,
-    viewport: viewport.width === 390 ? "mobile" : "desktop",
+    viewport: viewport.width === 390 ? "mobile" : viewport.width === 834 ? "tablet" : "desktop",
     viewportCss: viewport,
     resolution: { width: pngWidth, height: pngHeight },
     sha256: createHash("sha256").update(image).digest("hex"),
@@ -821,7 +823,31 @@ async function runPendingOperationalMatrix(page: Page) {
       stage = "sidebar-navigation";
       const listRoot = await navigateThroughSidebar(page, reads, surface, capability);
       stage = "list-interactions";
-      if (pending.exerciseListInteractions) interaction = await exerciseListSearchAndFilter(page, listRoot, surface);
+      if (pending.id === "permissions-grid") {
+        const roleSelect = page.getByTestId("permissions-role-select");
+        await expect(roleSelect).toBeVisible();
+        await roleSelect.click();
+        const availableRoles = page.getByRole("option");
+        await expect(availableRoles.first()).toBeVisible();
+        const selectedRole = (await availableRoles.first().innerText()).trim();
+        await availableRoles.first().click();
+        await expect(page.getByTestId("permissions-matrix")).toBeVisible();
+        const search = page.getByTestId("permissions-matrix").locator("input[placeholder]").first();
+        await expect(search).toBeVisible();
+        const originalSearch = await search.inputValue();
+        await search.fill("GERIT-PERMISSIONS-VISUAL-NO-MATCH");
+        await expect(page.getByTestId("permissions-matrix").locator('[data-testid^="permission-"]')).toHaveCount(0);
+        await search.fill(originalSearch);
+        await expect(search).toHaveValue(originalSearch);
+        await expect(page.getByTestId("permissions-matrix").getByRole("table")).toBeVisible();
+        const densityButtons = page.getByTestId("permissions-matrix").locator("button[aria-pressed]");
+        await expect(densityButtons).toHaveCount(3);
+        const selectedDensity = await densityButtons.evaluateAll((buttons) => buttons.findIndex((button) => button.getAttribute("aria-pressed") === "true"));
+        const targetDensity = (selectedDensity + 1) % 3;
+        await densityButtons.nth(targetDensity).click();
+        await expect(densityButtons.nth(targetDensity)).toHaveAttribute("aria-pressed", "true");
+        interaction = { roleSelection: "PASS", selectedRoleRedacted: Boolean(selectedRole), search: "PASS", density: "PASS", filter: "NOT_APPLICABLE_READ_ONLY" };
+      } else if (pending.exerciseListInteractions) interaction = await exerciseListSearchAndFilter(page, listRoot, surface);
         stage = "detail-open";
       if (pending.kind === "detail") {
         const firstRow = listRoot.locator("tbody tr").first();
@@ -858,10 +884,33 @@ async function runPendingOperationalMatrix(page: Page) {
         ignoredAriaHiddenControls: Array<{ tag: string; type: string | null; testId: string | null }>;
         accessibilitySamples: Array<{ testId: string | null; role: string | null; tag: string; type: string | null; hiddenFromAccessibilityTree: boolean; computedAccessibleName: string | null }>;
       } = { visibleControls: 0, unnamedControls: 0, focusReached: false, focusVisible: false, outlineStyle: "none", unnamedControlDetails: [], ignoredAriaHiddenControls: [], accessibilitySamples: [] };
+      const localeMatrix = pending.id === "permissions-grid"
+        ? [{ code: "pt-PT", label: "PT" }, { code: "pt-BR", label: "BR" }, { code: "es-ES", label: "ES" }, { code: "en-US", label: "EN" }]
+        : [null];
+      for (const locale of localeMatrix) {
+      if (locale) {
+        const languageSelect = page.getByTestId("workspace-language-select");
+        const currentLanguage = await page.locator("html").getAttribute("lang");
+        if (currentLanguage !== locale.code) {
+          const blockedBeforeLanguage = blockedRequests.filter((request) => request.path.includes("/user-preferences/") && !["GET", "HEAD"].includes(request.method)).length;
+          await languageSelect.click();
+          await page.getByRole("option", { name: locale.label, exact: true }).click();
+          await expect(page.locator("html")).toHaveAttribute("lang", locale.code);
+          await expect.poll(() => blockedRequests.filter((request) => request.path.includes("/user-preferences/") && !["GET", "HEAD"].includes(request.method)).length).toBeGreaterThan(blockedBeforeLanguage);
+          const languageFailure = page.getByRole("alert").filter({ hasText: /não foi possível guardar|não foi possível salvar|unable to save|no se pudieron guardar/i });
+          if (await languageFailure.count()) {
+            for (const closeButton of await languageFailure.locator("[toast-close]").all()) await closeButton.evaluate((button) => (button as HTMLButtonElement).click());
+          }
+          await expect(languageFailure).toHaveCount(0);
+        }
+      }
       for (const theme of ["light", "dark"] as const) {
       if (pending.kind === "preferences") visualPreferenceTheme = theme;
       await applyCaptureTheme(page, theme, pending.capability, blockedRequests);
-        for (const viewport of [{ name: "desktop" as const, width: 1440, height: 900 }, { name: "mobile" as const, width: 390, height: 844 }]) {
+        const viewportMatrix = pending.id === "permissions-grid"
+          ? [{ name: "desktop" as const, width: 1440, height: 900 }, { name: "tablet" as const, width: 834, height: 1112 }, { name: "mobile" as const, width: 390, height: 844 }]
+          : [{ name: "desktop" as const, width: 1440, height: 900 }, { name: "mobile" as const, width: 390, height: 844 }];
+        for (const viewport of viewportMatrix) {
           await page.setViewportSize({ width: viewport.width, height: viewport.height });
           const root = page.getByTestId(surface.root);
           await expect(root).toBeVisible();
@@ -885,19 +934,20 @@ async function runPendingOperationalMatrix(page: Page) {
           await applyCaptureTheme(page, theme, pending.capability, blockedRequests);
           const capturedAt = new Date().toISOString();
           const before = captureEvidence.length;
-          await capture(page, directory, pending.id + "-" + theme + "-" + viewport.name, capturedScreenshots, surface, pending.capability, {
-            matrixId: pending.id, sourceCommit, sourceFingerprint, capturedAt, expectedViewport: viewport.name, expectedTheme: theme, deterministicChecks: { noHorizontalOverflow: true, contrast },
+          await capture(page, directory, pending.id + (locale ? "-" + locale.code : "") + "-" + theme + "-" + viewport.name, capturedScreenshots, surface, pending.capability, {
+            matrixId: pending.id, locale: locale?.code ?? null, sourceCommit, sourceFingerprint, capturedAt, expectedViewport: viewport.name, expectedTheme: theme, deterministicChecks: { noHorizontalOverflow: true, contrast },
           });
           const evidence = captureEvidence[before];
           const resolution = evidence.resolution as { width: number; height: number };
           expect(resolution.width).toBe(viewport.width);
           expect(resolution.height).toBe(viewport.height);
-          matrix.push({ matrixId: pending.id, capability: pending.capability, surface: pending.kind, route: evidence.route, theme, viewport: viewport.name, expectedResolution: { width: viewport.width, height: viewport.height }, observedResolution: resolution, overflow: false, contrast, screenshot: evidence.path, sha256: evidence.sha256, result: "PASS" });
-          accessibility.push({ matrixId: pending.id, theme, viewport: viewport.name, ...accessibilityDetails });
+          matrix.push({ matrixId: pending.id, capability: pending.capability, surface: pending.kind, route: evidence.route, locale: locale?.code ?? null, theme, viewport: viewport.name, expectedResolution: { width: viewport.width, height: viewport.height }, observedResolution: resolution, overflow: false, contrast, screenshot: evidence.path, sha256: evidence.sha256, result: "PASS" });
+          accessibility.push({ matrixId: pending.id, locale: locale?.code ?? null, theme, viewport: viewport.name, ...accessibilityDetails });
           if (viewport.name === "desktop" && theme === "light") {
             Object.assign(keyboard, await inspectKeyboardAndNames(page));
           }
         }
+      }
       }
       if (pending.kind === "preferences") {
         const blockedBeforeFeedback = blockedRequests.filter((request) => request.path.includes("/user-preferences/") && !["GET", "HEAD"].includes(request.method)).length;
@@ -923,7 +973,8 @@ async function runPendingOperationalMatrix(page: Page) {
       const alertKinds = alertText.map((text) => /failed to fetch/i.test(text) ? "network-failure" : /não foi possível guardar|não foi possível salvar|unable to save|no se pudieron guardar/i.test(text) ? "blocked-save-feedback" : "other-alert");
       const alertDetails = await page.getByRole("alert").evaluateAll((elements) => elements.map((element) => ({ tag: element.tagName.toLowerCase(), testId: element.getAttribute("data-testid"), className: typeof element.className === "string" ? element.className.split(/\s+/).slice(0, 4) : [], textLength: element.textContent?.trim().length ?? 0 }))).catch(() => [] as Array<Record<string, unknown>>);
       failures.push({ matrixId: pending.id, stage, result, errorType: error instanceof Error ? error.name : "UnknownError", errorSummary, errorLocation, expected: safeMatcherValue(matcherResult?.expected), actual: safeMatcherValue(matcherResult?.actual), observedReads: reads.slice(-5), alertKinds, alertDetails });
-      for (const theme of ["light", "dark"] as const) for (const viewport of ["desktop", "mobile"] as const) {
+      const failedViewports = pending.id === "permissions-grid" ? ["desktop", "tablet", "mobile"] as const : ["desktop", "mobile"] as const;
+      for (const theme of ["light", "dark"] as const) for (const viewport of failedViewports) {
         if (!matrix.some((item) => item.matrixId === pending.id && item.theme === theme && item.viewport === viewport)) matrix.push({ matrixId: pending.id, capability: pending.capability, surface: pending.kind, theme, viewport, result, reason: "execution did not produce the screenshot and structural assertions" });
       }
     }
@@ -940,7 +991,7 @@ async function runPendingOperationalMatrix(page: Page) {
   }
   const integrityFailures = integrity.filter((item) => !item.sha256Matches || !item.resolutionMatches);
   const contactSheets = await createContactSheets(page.context(), directory);
-  const expectedCombinationCount = selectedPendingOperationalSurfaces.length * 4;
+  const expectedCombinationCount = selectedPendingOperationalSurfaces.reduce((count, item) => count + (item.id === "permissions-grid" ? 24 : 4), 0);
   const a11yRecords = accessibility.filter((item) => Object.hasOwn(item, "ariaSnapshot"));
   const unnamedControlCount = a11yRecords.reduce((sum, item) => sum + (Array.isArray(item.unnamedControls) ? item.unnamedControls.length : 0), 0);
   const contrastViolationCount = matrix.reduce((sum, item) => sum + Number((item.contrast as { belowInternalAaThreshold: number } | undefined)?.belowInternalAaThreshold ?? 0), 0);
@@ -953,7 +1004,8 @@ async function runPendingOperationalMatrix(page: Page) {
   const cellRowsPass = a11yRecords.flatMap((item) => Array.isArray(item.tables) ? item.tables : []).every((table) => table.allCellsUnderRows === true);
   const keyboardFocusPass = a11yRecords.length === expectedCombinationCount && a11yRecords.every((item) => (item.focus as { focusVisible?: boolean }).focusVisible === true);
   const desktopFocusRecords = a11yRecords.filter((item) => item.viewport === "desktop");
-  const keyboardOrderPass = desktopFocusRecords.length === selectedPendingOperationalSurfaces.length * 2 && desktopFocusRecords.every((item) => { const focus = item.focus as { focusableCountVisited?: number; focusOrderComplete?: boolean }; return focus.focusOrderComplete === true && Number(focus.focusableCountVisited) > 0; });
+  const expectedDesktopFocusRecords = selectedPendingOperationalSurfaces.reduce((count, item) => count + (item.id === "permissions-grid" ? 8 : 2), 0);
+  const keyboardOrderPass = desktopFocusRecords.length === expectedDesktopFocusRecords && desktopFocusRecords.every((item) => { const focus = item.focus as { focusableCountVisited?: number; focusOrderComplete?: boolean }; return focus.focusOrderComplete === true && Number(focus.focusableCountVisited) > 0; });
   const accessibilityChecksPassed = a11yRecords.length === expectedCombinationCount && unnamedControlCount === 0 && contrastViolationCount === 0 && invalidHeaderReferenceCount === 0 && userGridSnapshotPass && userGridHeadersPass && cellRowsPass && keyboardFocusPass && keyboardOrderPass;
   const allSelectedCombinationsPassed = matrix.length === expectedCombinationCount && matrix.every((item) => item.result === "PASS") && failures.length === 0 && integrityFailures.length === 0 && accessibilityChecksPassed;
   const uncaptured = matrix.filter((item) => item.result !== "PASS");

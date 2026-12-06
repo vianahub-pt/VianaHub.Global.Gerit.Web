@@ -141,6 +141,7 @@ export function UserFormPage({ userId }: UserFormPageProps) {
   const canReadPermissionData = hasPermission("UserRoles", "GetBy") && hasPermission("Roles", "GetAll") && hasPermission("RolePermissions", "GetBy");
   const canAssignRole = hasPermission("UserRoles", "Create");
   const canUpdateRole = hasPermission("UserRoles", "Update");
+  const canDeleteRole = hasPermission("UserRoles", "Delete");
   const permissionsTabEnabled = editing && currentUser !== null && canReadPermissionData;
   const isOwnAccount = currentUser !== null && session?.userId === currentUser.id;
   const detailLoading = loading || (editing && (isHydrating || currentUser === null && loadError === null));
@@ -338,7 +339,7 @@ export function UserFormPage({ userId }: UserFormPageProps) {
               </div>
               <div hidden={activeTab !== "permissions"}>
                 {permissionsTabEnabled && currentUser ? (
-                  <UserPermissionsPanel userId={currentUser.id} currentUserId={session?.userId ?? null} actorProfiles={normalizedRoles} canRead={canReadPermissionData} canAssign={canAssignRole} canUpdate={canUpdateRole} fetchWithAuth={fetchWithAuth} />
+                  <UserPermissionsPanel userId={currentUser.id} currentUserId={session?.userId ?? null} actorProfiles={normalizedRoles} canRead={canReadPermissionData} canAssign={canAssignRole} canUpdate={canUpdateRole} canDelete={canDeleteRole} fetchWithAuth={fetchWithAuth} />
                 ) : null}
               </div>
             </div>

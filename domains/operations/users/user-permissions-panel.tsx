@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Loader2, ShieldCheck } from "lucide-react";
 import { useTranslation } from "@/platform/i18n";
 import { useRouter } from "next/navigation";
-import { HubSelect } from "@/shared/ui";
+import { HubConfirmDialog, HubSelect } from "@/shared/ui";
 import { useToast } from "@/shared/feedback";
 import { HubGrid, type HubGridColumn, type RowDensity } from "@/shared/hub-grid";
 
@@ -29,8 +29,8 @@ function responseError(response: Response, body: unknown, fallback: string, t: (
   };
   return statusKey[response.status] ? t(statusKey[response.status]) : errorText(body, fallback);
 }
-export function UserPermissionsPanel({ userId, currentUserId, actorProfiles, canRead, canAssign, canUpdate, fetchWithAuth }: {
-  userId: number; currentUserId: number | null; actorProfiles: string[]; canRead: boolean; canAssign: boolean; canUpdate: boolean; fetchWithAuth: FetchWithAuth;
+export function UserPermissionsPanel({ userId, currentUserId, actorProfiles, canRead, canAssign, canUpdate, canDelete, fetchWithAuth }: {
+  userId: number; currentUserId: number | null; actorProfiles: string[]; canRead: boolean; canAssign: boolean; canUpdate: boolean; canDelete: boolean; fetchWithAuth: FetchWithAuth;
 }) {
   const { t } = useTranslation();
   const router = useRouter();
@@ -50,6 +50,7 @@ export function UserPermissionsPanel({ userId, currentUserId, actorProfiles, can
   const [grantsLoading, setGrantsLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [assignmentRequiresRefresh, setAssignmentRequiresRefresh] = useState(false);
+  const [removeOpen, setRemoveOpen] = useState(false);
 
   const [error, setError] = useState<string | null>(null);
   const [grantsError, setGrantsError] = useState<string | null>(null);
@@ -156,6 +157,49 @@ export function UserPermissionsPanel({ userId, currentUserId, actorProfiles, can
     { key: "expanded" as RowDensity, label: t("users.grid.density.expanded") },
   ], [t]);
 
+  const removeRole = async () => {
+    if (!assigned || !canDelete || self || inconsistent || saving || saveInFlight.current) return;
+    const association = assigned;
+    saveInFlight.current = true; setSaving(true); setAssignmentRequiresRefresh(true);
+    try {
+      const current = await fetchWithAuth("/api/gerit/v1/user-roles/user/" + userId, { method: "GET", cache: "no-store" });
+      if (!current) throw new Error(t("users.permissions.errors.session"));
+      const currentBody = await payload(current);
+      if (!current.ok) throw new Error(responseError(current, currentBody, t("users.permissions.errors.loadAssociation"), t));
+      const persisted = normalizeUserRoleAssociations(currentBody);
+      if (!persisted || persisted.length !== 1 || persisted[0].id !== association.id || persisted[0].roleId !== association.roleId || persisted[0].userId !== userId) {
+        setAssociations(persisted ?? []);
+        if (persisted?.length === 1) { setSelectedRoleId(persisted[0].roleId); await loadGrants(persisted[0].roleId); }
+        throw new Error(t("users.permissions.errors.conflict"));
+      }
+      const deleted = await fetchWithAuth(`/api/gerit/v1/user-roles/users/${userId}/roles/${association.roleId}`, { method: "DELETE" });
+      if (!deleted) throw new Error(t("users.permissions.errors.removeUnknown"));
+      const body = await payload(deleted);
+      if (![200, 204, 410].includes(deleted.status)) throw new Error(responseError(deleted, body, t("users.permissions.errors.remove"), t));
+      const verify = await fetchWithAuth("/api/gerit/v1/user-roles/user/" + userId, { method: "GET", cache: "no-store" });
+      if (!verify?.ok) throw new Error(t("users.permissions.errors.verifyRemove"));
+      const remaining = normalizeUserRoleAssociations(await payload(verify));
+      if (!remaining || remaining.length !== 0) {
+        if (remaining) setAssociations(remaining);
+        throw new Error(t("users.permissions.errors.verifyRemove"));
+      }
+      grantsRequest.current += 1;
+      setAssociations([]); setSelectedRoleId(null); setGrants([]); setGrantsRoleId(null); setAssignmentRequiresRefresh(false); setRemoveOpen(false);
+      toast({ title: t("users.toasts.successTitle"), description: t("users.permissions.roleRemoved", { role: association.roleName ?? assignedProfileName ?? "" }) });
+    } catch (reason) {
+      try {
+        const refresh = await fetchWithAuth("/api/gerit/v1/user-roles/user/" + userId, { method: "GET", cache: "no-store" });
+        const fresh = refresh?.ok ? normalizeUserRoleAssociations(await payload(refresh)) : null;
+        if (fresh) {
+          setAssociations(fresh); setAssignmentRequiresRefresh(false);
+          if (fresh.length === 1) { setSelectedRoleId(fresh[0].roleId); await loadGrants(fresh[0].roleId); }
+          else { setSelectedRoleId(null); setGrants([]); setGrantsRoleId(null); }
+        }
+      } catch { /* State remains locked until the user explicitly reloads. */ }
+      toast({ title: t("users.toasts.errorTitle"), description: reason instanceof Error ? reason.message : t("users.permissions.errors.remove"), variant: "destructive" });
+      setRemoveOpen(false);
+    } finally { saveInFlight.current = false; setSaving(false); }
+  };
   const saveRole = async () => {
     if (!canSaveSelection || saveInFlight.current || !selectedRole) return;
     saveInFlight.current = true;
@@ -279,9 +323,11 @@ export function UserPermissionsPanel({ userId, currentUserId, actorProfiles, can
     </div>}
     <div data-testid="user-permissions-actions" className="flex flex-wrap justify-start gap-3">
       <button type="button" onClick={() => router.push("/users/")} disabled={saving} className="inline-flex items-center gap-2 rounded-sm border border-input bg-card px-6 py-2.5 text-sm font-semibold text-foreground transition-colors hover:border-ring hover:text-primary disabled:opacity-50"><ArrowLeft className="h-4 w-4" aria-hidden="true" />{t("users.actions.back")}</button>
+      <button data-testid="user-permissions-remove-button" type="button" onClick={() => setRemoveOpen(true)} disabled={!assigned || !canDelete || self || inconsistent || saving || assignmentRequiresRefresh || !mayManageAssignedProfile} className="inline-flex items-center gap-2 rounded-sm border border-destructive/50 bg-card px-6 py-2.5 text-sm font-semibold text-destructive transition-colors hover:bg-destructive/10 disabled:cursor-not-allowed disabled:opacity-50">{t("users.permissions.removeRole")}</button>
       <button data-testid="user-permissions-save-button" type="button" onClick={() => void saveRole()} disabled={!canSaveSelection} className="inline-flex items-center gap-2 rounded-sm bg-primary px-6 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50">
         {saving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <ShieldCheck className="h-4 w-4" aria-hidden="true" />}{t("users.actions.save")}
       </button>
     </div>
+      <HubConfirmDialog open={removeOpen} onOpenChange={(open) => { if (!saving) setRemoveOpen(open); }} title={t("users.permissions.removeTitle")} description={t("users.permissions.removeConfirm", { role: assignedProfileName ?? "" })} confirmLabel={t("users.permissions.removeRole")} cancelLabel={t("users.actions.cancel")} variant="destructive" loading={saving} onConfirm={removeRole} />
   </section>;
 }

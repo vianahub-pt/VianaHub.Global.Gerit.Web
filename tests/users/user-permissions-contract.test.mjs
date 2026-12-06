@@ -101,12 +101,18 @@ test("assignment rechecks persisted associations and blocks retries until state 
   assert.match(panel, /variant: "destructive"/);
   assert.doesNotMatch(panel, /data-testid="user-role-save-success"/);
   assert.doesNotMatch(panel, /successMessage/);
-  assert.doesNotMatch(panel, /method:\s*"DELETE"/);
+  assert.match(panel, /user-roles\/users\/\$\{userId\}\/roles\/\$\{association\.roleId\}.*method: "DELETE"/);
+  assert.match(panel, /const verify = await fetchWithAuth\("\/api\/gerit\/v1\/user-roles\/user\/" \+ userId/);
+  assert.match(panel, /remaining\.length !== 0/);
+  assert.match(panel, /<HubConfirmDialog open=\{removeOpen\}/);
   assert.doesNotMatch(panel, /410[\s\S]{0,200}method: "POST"/);
 });
 test("uncertain assignment and refresh actions are localized in every supported locale", () => {
   for (const locale of ["pt-PT", "pt-BR", "en-US", "es-ES"]) {
     const translations = JSON.parse(readFileSync(new URL(`../../locales/${locale}/common.json`, import.meta.url), "utf8"));
+    assert.equal(typeof translations["permissions.title"], "string", `${locale} RolePermissions page title`);
+    assert.equal(typeof translations["permissions.cellLabel"], "string", `${locale} matrix accessible name`);
+    assert.equal(typeof translations["users.permissions.removeConfirm"], "string", `${locale} UserRoles removal confirmation`);
     assert.equal(typeof translations["users.permissions.assignmentStateUnknown"], "string", `${locale} uncertainty message`);
     assert.equal(typeof translations["users.permissions.refreshAssociation"], "string", `${locale} refresh action`);
     assert.equal(typeof translations["users.permissions.searchResourceOrAction"], "string", `${locale} search by resource/action`);

@@ -17,6 +17,12 @@ test("Teams and UserPreferences require exact local QA per-run approvals", () =>
   assert.throws(() => authorizeCapabilityQaMutation("unknown", base), /No mutating QA contract/);
 });
 
+test("Permissions grants require their own exact local QA mutation opt-in", () => {
+  assert.deepEqual(authorizeCapabilityQaMutation("permissions", { ...base, E2E_PERMISSIONS_QA_MUTATION_APPROVAL: "true" }), { capability: "permissions", apiOrigin: "https://gerit-api.vianahub.pt" });
+  assert.throws(() => authorizeCapabilityQaMutation("permissions", base), /per-run QA mutation opt-ins/);
+  assert.throws(() => authorizeCapabilityQaMutation("permissions", { ...base, CI: "true", E2E_PERMISSIONS_QA_MUTATION_APPROVAL: "true" }), /per-run QA mutation opt-ins/);
+});
+
 test("Users requires an exact QA API URL and a valid per-run UUID", () => {
   assert.equal(isValidUsersQaMutationApproval(usersRunId), true);
   assert.equal(authorizeUsersQaMutations("https://gerit-api.vianahub.pt/", usersRunId).target, "https://gerit-api.vianahub.pt");

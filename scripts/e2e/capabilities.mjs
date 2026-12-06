@@ -6,6 +6,7 @@ export const CAPABILITIES = Object.freeze([
   "roles",
   "resources",
   "users",
+  "permissions",
   "equipment-types",
   "clients",
   "design-system-completion",

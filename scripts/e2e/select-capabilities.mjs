@@ -23,6 +23,7 @@ const capabilityCodePaths = new Map([
   ["roles", ["app/(workspace)/roles/", "domains/operations/roles/"]],
   ["resources", ["app/(workspace)/resources/", "domains/operations/resources/"]],
   ["users", ["app/(workspace)/users/", "domains/operations/users/"]],
+  ["permissions", ["app/(workspace)/permissions/", "domains/operations/permissions/"]],
   ["equipment-types", ["app/(workspace)/equipment-types/", "domains/operations/equipment-types/"]],
   ["clients", ["app/(workspace)/clients/", "app/(workspace)/clients-details/", "app/(workspace)/operations/clients/", "app/(workspace)/operations/clients-details/", "domains/operations/clients/"]],
 ]);
@@ -35,6 +36,7 @@ const capabilityTestPaths = new Map([
   ["roles", ["tests/roles/", "tests/e2e/roles-journey.spec.ts"]],
   ["resources", ["tests/resources/", "tests/e2e/resources-journey.spec.ts", "tests/e2e/resources-cleanup.test.mjs"]],
   ["users", ["tests/users/", "tests/e2e/users-journey.spec.ts", "tests/e2e/users-self-password.spec.ts"]],
+  ["permissions", ["tests/permissions/", "tests/e2e/permissions-journey.spec.ts"]],
   ["equipment-types", ["tests/equipment-types/", "tests/e2e/equipment-types-journey.spec.ts"]],
   ["clients", ["tests/clients/", "tests/e2e/clients-journey.spec.ts", "tests/e2e/client-contact-person-journey.spec.ts", "tests/e2e/client-address-read-only-journey.spec.ts", "tests/e2e/client-address-crud-journey.spec.ts", "tests/e2e/client-address-crud-guard.test.mjs"]],
 ]);
@@ -55,6 +57,7 @@ const translationPrefixes = new Map([
   ["roles.", "roles"],
   ["resources.", "resources"],
   ["users.", "users"],
+  ["permissions.", "permissions"],
   ["equipmentTypes.", "equipment-types"],
   ["clients.", "clients"],
 ]);
@@ -770,6 +773,8 @@ function selfTest() {
   const clientOnly = localeAnalysis({ "clients.v1.fields.name": "Name" }, { "clients.v1.fields.name": "Client name" });
   assert.deepEqual(selectCapabilities(["locales/en-US/common.json"], { scope: ["clients"], translationAnalysis: clientOnly }).capabilities, ["clients"]);
   const roleOnly = localeAnalysis({ "roles.actions.back": "Voltar" }, { "roles.actions.back": "Regressar" });
+  const permissionsOnly = localeAnalysis({}, { "permissions.title": "Permissions" });
+  assert.deepEqual(selectCapabilities(["app/(workspace)/permissions/page.tsx", "domains/operations/permissions/permissions-page.tsx", "tests/e2e/permissions-journey.spec.ts", "locales/pt-PT/common.json"], { scope: ["permissions"], translationAnalysis: permissionsOnly }).capabilities, ["permissions"]);
   assert.deepEqual(selectCapabilities(["locales/pt-PT/common.json"], { scope: ["roles"], translationAnalysis: roleOnly }).capabilities, ["roles"]);
   const sharedImageTranslation = localeAnalysis({}, { "hubImage.title": "Image" });
   assert.deepEqual(selectCapabilities(["domains/operations/clients/clients-v1.tsx", "locales/pt-PT/common.json"], { scope: ["clients"], translationAnalysis: sharedImageTranslation }).capabilities, ["clients"]);

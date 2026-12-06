@@ -8,13 +8,14 @@ export interface HubSwitchProps extends Omit<React.InputHTMLAttributes<HTMLInput
   checked: boolean;
   onCheckedChange: (checked: boolean) => void;
   className?: string;
+  trackClassName?: string;
   testId?: string;
   label?: React.ReactNode;
   checkedLabel?: React.ReactNode;
   uncheckedLabel?: React.ReactNode;
 }
 
-export function HubSwitch({ checked, onCheckedChange, className, testId, disabled, id, label, checkedLabel, uncheckedLabel, ...props }: HubSwitchProps) {
+export function HubSwitch({ checked, onCheckedChange, className, trackClassName, testId, disabled, id, label, checkedLabel, uncheckedLabel, ...props }: HubSwitchProps) {
   const generatedId = React.useId();
   const { t } = useTranslation();
   const inputId = id ?? `hub-switch-${generatedId}`;
@@ -44,7 +45,7 @@ export function HubSwitch({ checked, onCheckedChange, className, testId, disable
           />
           <span
             aria-hidden="true"
-            className={cn("pointer-events-none flex h-7 w-12 items-center rounded-full px-1 transition-colors peer-focus-visible:outline-none peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-background", checked ? "bg-primary" : "bg-muted", disabled && "cursor-not-allowed opacity-50", "dark:bg-muted", checked ? "dark:bg-primary" : "dark:bg-muted")}
+            className={cn("pointer-events-none flex h-7 w-12 items-center rounded-full px-1 transition-colors peer-focus-visible:outline-none peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-background", checked ? "bg-primary" : "bg-muted", disabled && "cursor-not-allowed opacity-50", "dark:bg-muted", checked ? "dark:bg-primary" : "dark:bg-muted", trackClassName)}
           >
             <span className={cn("h-5 w-5 rounded-full bg-card ring-1 ring-input shadow-sm transition-transform", checked && "translate-x-5")} />
           </span>

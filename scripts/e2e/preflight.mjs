@@ -208,6 +208,10 @@ const MUTATING_AUTHORIZATION_WORKING_FILES = new Set([
   "tests/users/users-e2e-authorization.ts",
 ]);
 const PERMISSIONS_MUTATING_WORKING_FILES = new Set([
+  "shared/hub-grid/hub-grid.tsx",
+  "shared/ui/hub-switch.tsx",
+  "tests/shared/hub-grid-contract.test.mjs",
+  "tests/shared/hub-grid-accessibility.test.mjs",
   "app/(workspace)/permissions/page.tsx",
   "domains/identity/permissions/index.ts",
   "domains/operations/permissions/permissions-page.tsx",

@@ -154,4 +154,11 @@ test("HubGrid can disable its status selector without changing its default behav
   assert.match(gridSource, /statusFilterDisabled\?: boolean/);
   assert.match(gridSource, /statusFilterDisabled = false/);
   assert.match(gridSource, /disabled=\{statusFilterDisabled\}/);
+  assert.match(gridSource, /statusFilterPlaceholder\?: string/);
+  assert.match(gridSource, /statusFilterId\?: string/);
+  assert.match(gridSource, /statusFilterTestId\?: string/);
+  assert.match(gridSource, /placeholder=\{statusFilterPlaceholder\}/);
+  assert.match(gridSource, /testId=\{statusFilterTestId\}/);
+  assert.match(gridSource, /tableMinWidthOverride \?\? `\$\{columnCount \* 9\}rem`/);
+  assert.match(gridSource, /style=\{column\.width \? \{ width: column\.width \} : undefined\}/);
 });

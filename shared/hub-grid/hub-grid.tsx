@@ -14,6 +14,7 @@ export interface HubGridColumn<Item> {
   sortable?: boolean;
   headerClassName?: string;
   cellClassName?: string;
+  width?: string;
 }
 
 export interface HubGridProps<Item> {
@@ -35,6 +36,10 @@ export interface HubGridProps<Item> {
   onStatusFilterChange: (value: string) => void;
   statusFilterLabel: string;
   statusFilterDisabled?: boolean;
+  statusFilterPlaceholder?: string;
+  statusFilterId?: string;
+  statusFilterTestId?: string;
+  tableMinWidth?: string;
   searchValue: string;
   onSearchChange: (value: string) => void;
   searchPlaceholder: string;
@@ -77,6 +82,10 @@ export function HubGrid<Item>({
   onStatusFilterChange,
   statusFilterLabel,
   statusFilterDisabled = false,
+  statusFilterPlaceholder,
+  statusFilterId,
+  statusFilterTestId,
+  tableMinWidth: tableMinWidthOverride,
   searchValue,
   onSearchChange,
   searchPlaceholder,
@@ -108,7 +117,7 @@ export function HubGrid<Item>({
 
   const columnCount =
     columns.length + (renderStatus ? 1 : 0) + (renderActions ? 1 : 0);
-  const tableMinWidth = `${columnCount * 9}rem`;
+  const tableMinWidth = tableMinWidthOverride ?? `${columnCount * 9}rem`;
 
   const handlePreviousPage = () => {
     if (page > 1 && !loading) {
@@ -129,6 +138,9 @@ export function HubGrid<Item>({
           <div className="flex flex-1 flex-wrap items-center gap-3 min-w-[20rem]">
             <HubSelect
               ariaLabel={statusFilterLabel}
+              id={statusFilterId}
+              testId={statusFilterTestId}
+              placeholder={statusFilterPlaceholder}
               value={statusFilter}
               onValueChange={onStatusFilterChange}
               options={statusFilterOptions}
@@ -214,6 +226,7 @@ export function HubGrid<Item>({
                             : "none"
                           : undefined
                       }
+                      style={column.width ? { width: column.width } : undefined}
                       className={clsx(
                         "px-4 font-medium text-center",
                         rowDensityCellPadding,
@@ -233,7 +246,7 @@ export function HubGrid<Item>({
                             : "cursor-default opacity-70",
                         )}
                       >
-                        <span className="text-sm font-semibold uppercase tracking-gerit-control-label">
+                        <span className="min-w-0 break-words text-sm font-semibold uppercase tracking-gerit-control-label [overflow-wrap:anywhere]">
                           {column.label}
                         </span>
                         <span className="ml-auto flex items-center">
@@ -334,6 +347,7 @@ export function HubGrid<Item>({
                       {columns.map((column, columnIndex) => (
                         <td
                           key={`${column.key}-${rowKey}-${columnIndex}`}
+                          style={column.width ? { width: column.width } : undefined}
                           className={clsx(
                             "px-4 text-sm",
                             rowDensityCellPadding,
@@ -427,6 +441,7 @@ export function HubGrid<Item>({
               onValueChange={(value) => onPageSizeChange(Number(value))}
               options={pageSizeOptions.map((option) => ({ value: String(option), label: option }))}
               preserveOptionOrder
+              testId="hub-grid-page-size"
               triggerClassName="w-auto min-w-[4rem]"
             />
           </div>

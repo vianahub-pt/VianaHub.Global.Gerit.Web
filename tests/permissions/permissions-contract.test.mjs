@@ -33,7 +33,15 @@ test("permission page composes official controls and separates grant/revoke perm
   const { readFile } = await import("node:fs/promises");
   const page = await readFile(new URL("../../domains/operations/permissions/permissions-page.tsx", import.meta.url), "utf8");
   assert.match(page, /<HubGrid/);
-  assert.match(page, /<HubSelect/);
+  assert.match(page, /statusFilterTestId="permissions-role-select"/);
+  assert.doesNotMatch(page, /<HubSelect/);
+  assert.match(page, /statusFilterOptions=\{roles\.map/);
+  assert.match(page, /items=\{selectedRoleId === null/);
+  assert.match(page, /trackClassName=\{!checked \? "border border-input" : undefined\}/);
+  assert.match(page, /width: "22rem"/);
+  assert.match(page, /width: "9rem"/);
+  assert.match(page, /Intl\.Collator/);
+  assert.match(page, /overflow-auto bg-background px-4 py-4 sm:px-6/);
   assert.match(page, /<HubSwitch/);
   assert.match(page, /<HubConfirmDialog/);
   assert.match(page, /hasPermission\("RolePermissions", "Create"\)/);

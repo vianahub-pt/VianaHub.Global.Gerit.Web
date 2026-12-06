@@ -29,13 +29,21 @@ test("HubGrid sortable and density controls retain readable token contrast in bo
   assert.match(source, /"border-ring dark:border-ring bg-muted dark:bg-muted text-foreground hover:bg-background hover:text-foreground"/);
 });
 
+test("HubSwitch can add a semantic track border for unchecked matrix controls", () => {
+  const switchSource = readFileSync(new URL("../../shared/ui/hub-switch.tsx", import.meta.url), "utf8");
+  assert.match(switchSource, /trackClassName\?: string/);
+  assert.match(switchSource, /checked \? "dark:bg-primary" : "dark:bg-muted", trackClassName/);
+});
+
 test("HubGrid empty-state icon retains at least the semantic non-text contrast token", () => {
   assert.match(source, /<Inbox className="h-8 w-8 text-muted-foreground" aria-hidden="true" \/>/);
   assert.doesNotMatch(source, /<Inbox[^>]*text-muted-foreground\/50/);
 });
 
-test("HubGrid keeps mobile columns readable inside its horizontal scroll region", () => {
-  assert.match(source, /const tableMinWidth = `\$\{columnCount \* 9\}rem`/);
+test("HubGrid keeps default and explicit table widths inside its horizontal scroll region", () => {
+  assert.match(source, /tableMinWidth: tableMinWidthOverride/);
+  assert.match(source, /tableMinWidthOverride \?\? `\$\{columnCount \* 9\}rem`/);
   assert.match(source, /className="w-full table-fixed border-collapse" style=\{\{ minWidth: tableMinWidth \}\}/);
+  assert.match(source, /style=\{column\.width \? \{ width: column\.width \} : undefined\}/);
   assert.match(source, /overflow-x-auto/);
 });

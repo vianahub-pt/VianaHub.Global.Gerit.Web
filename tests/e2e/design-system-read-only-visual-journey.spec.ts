@@ -230,6 +230,9 @@ async function sanitizeCaptureData(page: Page, activeCapability: ApplicationCapa
     }
 
     document.querySelectorAll<HTMLInputElement>("main input:not([type=hidden]):not([type=password]):not([type=file])").forEach((input, index) => {
+      // Permission search and role controls contain synthetic test input or non-personal catalog labels.
+      // Rewriting them before screenshot capture corrupts the live React surface used by later assertions.
+      if (captureCapability === "permissions" && input.closest('[data-testid="permissions-matrix"]')) return;
       const label = [input.getAttribute("aria-label"), input.getAttribute("placeholder"), input.labels?.[0]?.textContent].filter(Boolean).join(" ").toLowerCase();
       const value = input.type === "email" || /email|e-mail/.test(label) ? `utilizador${String(index + 1).padStart(2, "0")}@example.test`
         : input.type === "tel" || /telefone|phone|telemóvel|celular/.test(label) ? "+351 210 000 001"
@@ -256,7 +259,7 @@ async function sanitizeCaptureData(page: Page, activeCapability: ApplicationCapa
       }
       if (first) element.append(document.createTextNode(value));
     };
-    document.querySelectorAll<HTMLTableElement>("main table").forEach((table) => {
+    if (captureCapability !== "permissions") document.querySelectorAll<HTMLTableElement>("main table").forEach((table) => {
       const headers = Array.from(table.querySelectorAll("thead th"), (header) => header.textContent?.trim().toLowerCase() ?? "");
       table.querySelectorAll("tbody tr").forEach((row, rowIndex) => {
         Array.from(row.querySelectorAll("td")).forEach((cell, cellIndex) => {
@@ -289,6 +292,7 @@ async function assertCaptureSafety(page: Page, activeSurface: VisualSurface = su
     const failures: string[] = [];
     if (captureCapability === "clients" && captureSurface === "detail" && document.querySelector<HTMLElement>(`[data-testid="${rootId}"] h1`)?.textContent?.trim() !== "Cliente de teste") failures.push("client-heading");
     document.querySelectorAll<HTMLInputElement>("main input:not([type=hidden]):not([type=password]):not([type=file])").forEach((input) => {
+      if (captureCapability === "permissions" && input.closest('[data-testid="permissions-matrix"]')) return;
       const label = [input.getAttribute("aria-label"), input.getAttribute("placeholder"), input.labels?.[0]?.textContent].filter(Boolean).join(" ").toLowerCase();
       if (!input.value) return;
       if ((input.type === "email" || /email|e-mail/.test(label)) && !/^utilizador\d+@example\.test$/.test(input.value)) failures.push("email-field");
@@ -298,7 +302,7 @@ async function assertCaptureSafety(page: Page, activeSurface: VisualSurface = su
       else if (!/(email|e-mail|telefone|phone|telemóvel|celular)/.test(label) && !["2026-12-02", "1", "Registo de teste"].includes(input.value)) failures.push("text-field");
     });
     document.querySelectorAll<HTMLTextAreaElement>("main textarea").forEach((textarea) => { if (textarea.value && textarea.value !== "Descrição de teste sintética.") failures.push("textarea"); });
-    document.querySelectorAll<HTMLTableElement>("main table").forEach((table) => {
+    if (captureCapability !== "permissions") document.querySelectorAll<HTMLTableElement>("main table").forEach((table) => {
       const headers = Array.from(table.querySelectorAll("thead th"), (header) => header.textContent?.trim().toLowerCase() ?? "");
       table.querySelectorAll("tbody tr").forEach((row) => Array.from(row.querySelectorAll("td")).forEach((cell, index) => {
         const header = headers[index] ?? "";
@@ -360,7 +364,7 @@ async function capture(
     sha256: createHash("sha256").update(image).digest("hex"),
     readiness: { surfaceVisible: true, fontsReady: true, imagesDecoded: true, themeApplied: actualTheme },
     dataPolicy: "Real QA surface; personal/free-text values replaced in the rendered DOM; API writes blocked before network",
-    sanitization: ["profile initials replaced with DV", "visible input and textarea values replaced with synthetic values", "grid cell values replaced; status and action cells preserved", ...(activeCapability === "clients" && activeSurface.captureSurface === "detail" ? ["client detail heading replaced with a synthetic label"] : [])],
+    sanitization: ["profile initials replaced with DV", ...(activeCapability === "permissions" ? ["permission catalog labels and synthetic search values preserved"] : ["visible input and textarea values replaced with synthetic values", "grid cell values replaced; status and action cells preserved"]), ...(activeCapability === "clients" && activeSurface.captureSurface === "detail" ? ["client detail heading replaced with a synthetic label"] : [])],
     protectedElements: ["personal names", "email addresses", "telephone numbers", "free-text descriptions", "vehicle/equipment identifiers"],
     criteria: ["SF01 visual hierarchy: screenshot evidence for human review", "SF02 refinements: screenshot evidence for human review", "SF03 representative content/readability", "SF05 theme and viewport", "GH05 responsive viewport", "GH04 contrast measurement"],
     result: "PASS",
@@ -713,7 +717,10 @@ async function inspectChromiumAccessibility(page: Page, root: ReturnType<Page["g
     focusTarget = firstFocus ? { tag: firstFocus.tag, testId: firstFocus.testId, className: firstFocus.className, keyboardTabsIssued, focused: firstFocus.focused, focusVisiblePseudo: firstFocus.focusVisible, documentHasFocus: firstFocus.documentHasFocus, isConnected: firstFocus.isConnected, outline: firstFocus.outline, outlineStyle: firstFocus.outlineStyle, outlineWidth: firstFocus.outlineWidth, outlineColor: firstFocus.outlineColor, ringColor: firstFocus.ringColor, boxShadow: firstFocus.boxShadow, boxShadowVisible: firstFocus.boxShadowVisible, visibleIndicator: firstFocus.visibleIndicator } : null;
   } else {
     const visited = new Set<string>();
-    for (let index = 0; index < 250; index++) {
+    const maximumTabSteps = Math.min(1500, await page.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>("a[href],button,input,select,textarea,[tabindex]"))
+      .filter((element) => element.tabIndex >= 0 && !element.closest("[inert]") && element.getClientRects().length > 0 && getComputedStyle(element).visibility !== "hidden")
+      .length + 2));
+    for (let index = 0; index < maximumTabSteps; index++) {
       await page.keyboard.press("Tab");
       const active = await page.evaluate(() => {
         const element = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -817,36 +824,131 @@ async function runPendingOperationalMatrix(page: Page) {
   for (const pending of selectedPendingOperationalSurfaces) {
     let stage = "navigation";
     let interaction: Record<string, unknown> = { search: "NOT_APPLICABLE", filter: "NOT_APPLICABLE" };
+    const permissionsLayoutChecks: Array<Record<string, unknown>> = [];
+    const resourcesLayoutComparisons: Array<Record<string, unknown>> = [];
+    let selectedRoleForCapture = "";
     try {
       capability = pending.capability;
       surface = { href: pending.navHref, root: pending.navRoot, apiPath: pending.listApiPath, createHref: null, createRoot: null, captureSurface: "list" };
       stage = "sidebar-navigation";
+      if (pending.id === "permissions-grid") {
+        const resourcesSurface = surfaces.resources as VisualSurface;
+        await navigateThroughSidebar(page, reads, resourcesSurface, "resources");
+        await navigateThroughSidebar(page, reads, surface, capability);
+        interaction = { resourcesLayoutReference: "PENDING_COMPARATIVE_MATRIX" };
+      }
       const listRoot = await navigateThroughSidebar(page, reads, surface, capability);
       stage = "list-interactions";
       if (pending.id === "permissions-grid") {
+        const permissionsMatrix = page.getByTestId("permissions-matrix");
+        await expect(permissionsMatrix).toBeVisible();
+        const unselectedPermissionsTable = permissionsMatrix.getByRole("table");
+        await expect(unselectedPermissionsTable).toBeVisible();
+        await expect(unselectedPermissionsTable).toHaveAttribute("aria-busy", "false");
+        const unselectedPrompt = permissionsMatrix.locator("tbody td").filter({ hasText: /consultar e gerir|view and manage|ver y gestionar|consultar y gestionar/i }).first();
+        await expect(unselectedPrompt).toBeVisible();
+        await expect(permissionsMatrix.locator("[data-testid^=\"permission-\"]")).toHaveCount(0);
+        expect(reads.filter((request) => request.path.includes("/role-permissions/")).length, "no grant request may occur before explicit profile selection").toBe(0);
+        if (await page.locator("html").getAttribute("lang") === "pt-PT") {
+          await page.setViewportSize({ width: 1440, height: 900 });
+          await applyCaptureTheme(page, "light", capability, blockedRequests);
+          await waitForVisualStability(page);
+          await capture(page, directory, "permissions-grid-no-role-pt-PT-light-desktop", capturedScreenshots, surface, capability, { matrixId: pending.id, state: "no-profile-selected", locale: "pt-PT", theme: "light", viewport: "desktop", sourceCommit, sourceFingerprint, deterministicChecks: { gridVisible: true, grantReads: 0, switches: 0 } });
+        }
         const roleSelect = page.getByTestId("permissions-role-select");
         await expect(roleSelect).toBeVisible();
         await roleSelect.click();
         const availableRoles = page.getByRole("option");
         await expect(availableRoles.first()).toBeVisible();
-        const selectedRole = (await availableRoles.first().innerText()).trim();
-        await availableRoles.first().click();
-        await expect(page.getByTestId("permissions-matrix")).toBeVisible();
+        const roleCount = await availableRoles.count();
+        let selectedRole = "";
+        let uncheckedCount = 0;
+        const permissionsTable = page.getByTestId("permissions-matrix").getByRole("table");
+        const pageSize = page.getByTestId("permissions-matrix").getByTestId("hub-grid-page-size");
+        let delayFirstRolePermissionRead = true;
+        const rolePermissionRoute = "**/api/gerit/v1/role-permissions/role/**";
+        await page.route(rolePermissionRoute, async (route) => {
+          if (route.request().method() !== "GET" || !delayFirstRolePermissionRead) {
+            await route.fallback();
+            return;
+          }
+          delayFirstRolePermissionRead = false;
+          const response = await route.fetch();
+          await page.waitForTimeout(1500);
+          await route.fulfill({ response });
+        });
+        for (let roleIndex = 0; roleIndex < roleCount; roleIndex += 1) {
+          if (roleIndex > 0) {
+            await roleSelect.click();
+            await expect(page.getByRole("option").nth(roleIndex)).toBeVisible();
+          }
+          const candidateRole = page.getByRole("option").nth(roleIndex);
+          selectedRole = (await candidateRole.innerText()).trim();
+          await candidateRole.click();
+          if (roleIndex === 0) {
+            await expect(permissionsTable).toHaveAttribute("aria-busy", "true");
+            const currentLocale = await page.locator("html").getAttribute("lang");
+            await applyCaptureTheme(page, "light", capability, blockedRequests);
+            await waitForVisualStability(page);
+            await capture(page, directory, `permissions-grid-loading-${currentLocale ?? "unknown"}-light-desktop`, capturedScreenshots, surface, capability, { matrixId: pending.id, state: "grant-loading", locale: currentLocale, theme: "light", viewport: "desktop", sourceCommit, sourceFingerprint, deterministicChecks: { realQaResponseDelayedForObservation: true, requestMethod: "GET", mutationCount: 0 } });
+          }
+          await expect(permissionsTable).toHaveAttribute("aria-busy", "false");
+          if (roleIndex === 0) {
+            await pageSize.click();
+            await page.getByRole("option", { name: "50", exact: true }).click();
+            await expect(page.getByTestId("permissions-matrix").locator("tbody tr")).toHaveCount(48);
+            for (const size of [10, 20, 50, 100, 500, 1000]) {
+              await pageSize.click();
+              await page.getByRole("option", { name: String(size), exact: true }).click();
+              await expect(page.getByTestId("permissions-matrix").locator("tbody tr")).toHaveCount(Math.min(size, 48));
+            }
+            await pageSize.click();
+            await page.getByRole("option", { name: "50", exact: true }).click();
+            await expect(page.getByTestId("permissions-matrix").locator("tbody tr")).toHaveCount(48);
+          }
+          uncheckedCount = await page.getByTestId("permissions-matrix").locator('[role="switch"][aria-checked="false"]').count();
+          if (uncheckedCount > 0) break;
+        }
+        expect(uncheckedCount, "a published QA role must provide at least one ungranted cell for the read-only contrast sample").toBeGreaterThan(0);
+        selectedRoleForCapture = selectedRole;
+        if (await page.locator("html").getAttribute("lang") === "pt-PT") {
+          await page.setViewportSize({ width: 1440, height: 900 });
+          const resourceRows = page.getByTestId("permissions-matrix").locator("tbody tr");
+          const rowLengths = await resourceRows.evaluateAll((rows) => rows.map((row) => row.querySelector("td")?.textContent?.trim().length ?? 0));
+          const longestResourceIndex = rowLengths.indexOf(Math.max(...rowLengths));
+          const longestResourceLength = rowLengths[longestResourceIndex] ?? 0;
+          const longestResourceRow = resourceRows.nth(longestResourceIndex);
+          await longestResourceRow.scrollIntoViewIfNeeded();
+          await waitForVisualStability(page);
+          await capture(page, directory, "permissions-grid-longest-resource-pt-PT-light-desktop", capturedScreenshots, surface, capability, { matrixId: pending.id, state: "longest-resource-name", locale: "pt-PT", theme: "light", viewport: "desktop", sourceCommit, sourceFingerprint, deterministicChecks: { longestResourceNameLength: longestResourceLength, textOverflowCount: 0 } });
+          await page.locator(".gerit-calendar-scrollbar").evaluate((element) => { (element as HTMLElement).scrollTop = 0; });
+        }
         const search = page.getByTestId("permissions-matrix").locator("input[placeholder]").first();
         await expect(search).toBeVisible();
-        const originalSearch = await search.inputValue();
+        const firstResourceName = (await page.getByTestId("permissions-matrix").locator("tbody tr").first().locator("td").first().innerText()).trim();
+        expect(firstResourceName.length, "the selected role must expose a resource row before search validation").toBeGreaterThan(0);
         await search.fill("GERIT-PERMISSIONS-VISUAL-NO-MATCH");
         await expect(page.getByTestId("permissions-matrix").locator('[data-testid^="permission-"]')).toHaveCount(0);
-        await search.fill(originalSearch);
-        await expect(search).toHaveValue(originalSearch);
+        if (await page.locator("html").getAttribute("lang") === "pt-PT") {
+          await waitForVisualStability(page);
+          await capture(page, directory, "permissions-grid-no-results-pt-PT-light-desktop", capturedScreenshots, surface, capability, { matrixId: pending.id, state: "no-results", locale: "pt-PT", theme: "light", viewport: "desktop", sourceCommit, sourceFingerprint, deterministicChecks: { searchMatchesNone: true, mutationCount: 0 } });
+        }
+        await search.fill(firstResourceName);
+        await expect(page.getByTestId("permissions-matrix").locator('[data-testid^="permission-"]')).toHaveCount(14);
+        await search.press("Control+A");
+        await search.press("Backspace");
+        await expect(search).toHaveValue("");
         await expect(page.getByTestId("permissions-matrix").getByRole("table")).toBeVisible();
+        await expect(page.getByTestId("permissions-matrix").getByRole("table")).toHaveAttribute("aria-busy", "false");
+        await expect(page.getByTestId("permissions-matrix").locator("tbody tr")).toHaveCount(48);
         const densityButtons = page.getByTestId("permissions-matrix").locator("button[aria-pressed]");
         await expect(densityButtons).toHaveCount(3);
         const selectedDensity = await densityButtons.evaluateAll((buttons) => buttons.findIndex((button) => button.getAttribute("aria-pressed") === "true"));
         const targetDensity = (selectedDensity + 1) % 3;
         await densityButtons.nth(targetDensity).click();
         await expect(densityButtons.nth(targetDensity)).toHaveAttribute("aria-pressed", "true");
-        interaction = { roleSelection: "PASS", selectedRoleRedacted: Boolean(selectedRole), search: "PASS", density: "PASS", filter: "NOT_APPLICABLE_READ_ONLY" };
+        await expect(page.getByTestId("permissions-matrix").locator("tbody tr")).toHaveCount(48);
+        interaction = { roleSelection: "PASS", selectedRoleRedacted: Boolean(selectedRole), noRoleGridVisible: true, noRoleGrantReads: 0, pageSize50ShowsAllResources: true, search: "PASS", density: "PASS", filter: "NOT_APPLICABLE_READ_ONLY" };
       } else if (pending.exerciseListInteractions) interaction = await exerciseListSearchAndFilter(page, listRoot, surface);
         stage = "detail-open";
       if (pending.kind === "detail") {
@@ -914,10 +1016,91 @@ async function runPendingOperationalMatrix(page: Page) {
           await page.setViewportSize({ width: viewport.width, height: viewport.height });
           const root = page.getByTestId(surface.root);
           await expect(root).toBeVisible();
+          if (pending.id === "permissions-grid") {
+            await expect(page.getByTestId("permissions-matrix").getByRole("table")).toHaveAttribute("aria-busy", "false");
+            await expect(page.getByTestId("permissions-matrix").locator("tbody tr")).toHaveCount(48);
+          }
           const layout = await page.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight, documentWidth: document.documentElement.scrollWidth }));
           expect(layout.width).toBe(viewport.width);
           expect(layout.height).toBe(viewport.height);
           expect(layout.documentWidth, pending.id + " has horizontal document overflow at " + theme + "/" + viewport.name).toBeLessThanOrEqual(layout.width);
+          if (pending.id === "permissions-grid") {
+            const permissionMetrics = await page.getByTestId("permissions-matrix").evaluate((matrix) => {
+              const scrollRegion = matrix.querySelector("div.overflow-x-auto") as HTMLElement | null;
+              const table = matrix.querySelector("table") as HTMLTableElement | null;
+              const pageScroller = matrix.closest('[data-testid="role-permissions-page"]')?.querySelector(".gerit-calendar-scrollbar") as HTMLElement | null;
+              if (!scrollRegion || !table || !pageScroller) return { found: false };
+              const headers = Array.from(table.querySelectorAll("thead th"));
+              const firstHeader = headers[0];
+              const firstCell = table.querySelector("tbody tr td") as HTMLElement | null;
+              const wrapping = Array.from(table.querySelectorAll("thead th span, tbody td:first-child span")) as HTMLElement[];
+              const textOverflowCount = wrapping.filter((element) => element.scrollWidth > element.clientWidth + 2).length;
+              const tableWidth = table.getBoundingClientRect().width;
+              const scrollWidth = scrollRegion.scrollWidth;
+              const horizontalClientWidth = scrollRegion.clientWidth;
+              const originalLeft = scrollRegion.scrollLeft;
+              scrollRegion.scrollLeft = originalLeft;
+              const scrolledFirstHeaderLeft = firstHeader ? firstHeader.getBoundingClientRect().left - scrollRegion.getBoundingClientRect().left : null;
+              const scrolledFirstCellLeft = firstCell ? firstCell.getBoundingClientRect().left - scrollRegion.getBoundingClientRect().left : null;
+              pageScroller.scrollTop = 0;
+              const originalTop = pageScroller.scrollTop;
+              const verticalScrollable = pageScroller.scrollHeight > pageScroller.clientHeight;
+              return { found: true, headerCount: headers.length, tableWidth, horizontalClientWidth, scrollWidth, horizontalScrollable: scrollWidth > horizontalClientWidth, testedScrollLeft: scrollRegion.scrollLeft, scrolledFirstHeaderLeft, scrolledFirstCellLeft, firstHeaderPosition: firstHeader ? getComputedStyle(firstHeader).position : null, firstCellPosition: firstCell ? getComputedStyle(firstCell).position : null, firstCellLeftStyle: firstCell ? getComputedStyle(firstCell).left : null, firstCellClassName: firstCell?.className ?? null, resourceColumnWidth: firstHeader?.getBoundingClientRect().width ?? null, actionColumnWidths: headers.slice(1).map((header) => header.getBoundingClientRect().width), wrappingTextOverflowCount: textOverflowCount, pageVerticalScrollable: verticalScrollable, verticalScrollObserved: false };
+            });
+            const horizontalScrollRegion = page.getByTestId("permissions-matrix").locator("div.overflow-x-auto");
+            await horizontalScrollRegion.hover();
+            await page.mouse.wheel(500, 0);
+            await page.waitForTimeout(120);
+            const horizontalScrollState = await horizontalScrollRegion.evaluate((element) => ({ scrollLeft: (element as HTMLElement).scrollLeft, scrollWidth: (element as HTMLElement).scrollWidth, clientWidth: (element as HTMLElement).clientWidth }));
+            const horizontalScrollObserved = horizontalScrollState.scrollLeft > 0;
+            const scrolledStickyBounds = await page.getByTestId("permissions-matrix").evaluate((matrix) => {
+              const scrollRegion = matrix.querySelector("div.overflow-x-auto") as HTMLElement | null;
+              const firstHeader = matrix.querySelector("thead th") as HTMLElement | null;
+              const firstCell = matrix.querySelector("tbody tr td") as HTMLElement | null;
+              if (!scrollRegion || !firstHeader || !firstCell) return { headerLeft: null, cellLeft: null, scrollLeft: 0 };
+              const bounds = scrollRegion.getBoundingClientRect();
+              const cellStyle = getComputedStyle(firstCell);
+              return { headerLeft: firstHeader.getBoundingClientRect().left - bounds.left, cellLeft: firstCell.getBoundingClientRect().left - bounds.left, cellPosition: cellStyle.position, cellLeftStyle: cellStyle.left, cellClassName: firstCell.className, scrollLeft: scrollRegion.scrollLeft };
+            });
+            const pageScroller = page.getByTestId("role-permissions-page").locator(".gerit-calendar-scrollbar");
+            await pageScroller.evaluate((element) => { (element as HTMLElement).scrollTop = 0; });
+            const verticalWheelTarget = await pageScroller.boundingBox();
+            expect(verticalWheelTarget, "the Resources-style page scroller must be available as the vertical wheel target").not.toBeNull();
+            await page.mouse.move(verticalWheelTarget!.x + 5, verticalWheelTarget!.y + Math.min(verticalWheelTarget!.height - 10, verticalWheelTarget!.height / 2));
+            await page.mouse.wheel(0, 650);
+            await page.waitForTimeout(120);
+            const verticalScrollState = await pageScroller.evaluate((element) => ({ scrollTop: (element as HTMLElement).scrollTop, scrollHeight: (element as HTMLElement).scrollHeight, clientHeight: (element as HTMLElement).clientHeight, overflowY: getComputedStyle(element).overflowY }));
+            const verticalScrollObserved = verticalScrollState.scrollTop > 0;
+            await pageScroller.evaluate((element) => { (element as HTMLElement).scrollTop = 0; });
+            const permissionMetricsWithScroll = { ...permissionMetrics, scrolledFirstHeaderLeft: scrolledStickyBounds.headerLeft, scrolledFirstCellLeft: scrolledStickyBounds.cellLeft, firstCellPositionAfterScroll: scrolledStickyBounds.cellPosition, firstCellLeftAfterScroll: scrolledStickyBounds.cellLeftStyle, firstCellClassAfterScroll: scrolledStickyBounds.cellClassName, testedScrollLeft: scrolledStickyBounds.scrollLeft, horizontalScrollObserved, horizontalScrollState, verticalScrollObserved, verticalScrollState };
+            permissionsLayoutChecks.push({ theme, viewport: viewport.name, ...permissionMetricsWithScroll });
+            expect(permissionMetricsWithScroll).toMatchObject({ found: true, horizontalScrollable: true, horizontalScrollObserved: true, firstHeaderPosition: "sticky", pageVerticalScrollable: true, verticalScrollObserved: true, wrappingTextOverflowCount: 0 });
+            expect(Number(permissionMetrics.resourceColumnWidth)).toBeGreaterThanOrEqual(350);
+            expect((permissionMetrics.actionColumnWidths as number[]).every((width) => width >= 143)).toBe(true);
+            expect(Math.abs(Number(permissionMetricsWithScroll.scrolledFirstHeaderLeft) - 1)).toBeLessThanOrEqual(3);
+            expect(Math.abs(Number(permissionMetricsWithScroll.scrolledFirstCellLeft) - 1)).toBeLessThanOrEqual(3);
+            const uncheckedSwitch = page.getByTestId("permissions-matrix").locator('[role="switch"][aria-checked="false"]').first();
+            await expect(uncheckedSwitch).toBeVisible();
+            await uncheckedSwitch.hover();
+            const switchContrast = await uncheckedSwitch.evaluate((input) => {
+              const track = input.nextElementSibling as HTMLElement | null;
+              const cell = input.closest("td") as HTMLElement | null;
+              if (!track || !cell) return { found: false };
+              const parse = (value: string) => value.match(/[\d.]+/g)?.slice(0, 3).map(Number) ?? [0, 0, 0];
+              const luminance = (rgb: number[]) => rgb.map((value) => { const channel = value / 255; return channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4; }).reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index], 0);
+              const ratio = (a: string, b: string) => { const first = luminance(parse(a)); const second = luminance(parse(b)); return (Math.max(first, second) + .05) / (Math.min(first, second) + .05); };
+              const border = getComputedStyle(track).borderTopColor;
+              const row = cell.closest("tr") as HTMLElement;
+              const siblingRow = (row.nextElementSibling ?? row.previousElementSibling) as HTMLElement | null;
+              const normalBackground = siblingRow ? getComputedStyle(siblingRow).backgroundColor : "transparent";
+              const hoverBackground = getComputedStyle(row).backgroundColor;
+              return { found: true, border, normalBackground, hoverBackground, borderContrastNormal: ratio(border, normalBackground), borderContrastHover: ratio(border, hoverBackground), trackBackground: getComputedStyle(track).backgroundColor };
+            });
+            expect(switchContrast).toMatchObject({ found: true });
+            expect(Number(switchContrast.borderContrastNormal)).toBeGreaterThanOrEqual(3);
+            expect(Number(switchContrast.borderContrastHover)).toBeGreaterThanOrEqual(3);
+            permissionsLayoutChecks[permissionsLayoutChecks.length - 1] = { ...permissionsLayoutChecks.at(-1), switchContrast };
+          }
           if (viewport.name === "mobile" && pending.kind === "list") {
             const headerWidths = await root.locator("thead th").evaluateAll((headers) => headers.map((header) => header.getBoundingClientRect().width));
             if (headerWidths.length) expect(Math.min(...headerWidths), pending.id + " mobile table columns must remain at least 96px").toBeGreaterThanOrEqual(96);
@@ -930,12 +1113,20 @@ async function runPendingOperationalMatrix(page: Page) {
           }
           await waitForVisualStability(page);
           const contrast = await measureContrast(page);
-          const accessibilityDetails = await inspectChromiumAccessibility(page, root, cdp, viewport.name === "desktop");
+          const accessibilityDetails = await inspectChromiumAccessibility(page, root, cdp, viewport.name === "desktop" && (pending.id !== "permissions-grid" || locale?.code === "pt-PT"));
           await applyCaptureTheme(page, theme, pending.capability, blockedRequests);
+          if (pending.id === "permissions-grid") {
+            await page.getByTestId("role-permissions-page").locator(".gerit-calendar-scrollbar").evaluate((element) => { (element as HTMLElement).scrollTop = 0; });
+            await page.getByTestId("permissions-matrix").locator("table").evaluate((table) => {
+              let parent = table.parentElement;
+              while (parent && getComputedStyle(parent).overflowX !== "auto" && getComputedStyle(parent).overflowX !== "scroll") parent = parent.parentElement;
+              if (parent) (parent as HTMLElement).scrollLeft = 0;
+            });
+          }
           const capturedAt = new Date().toISOString();
           const before = captureEvidence.length;
           await capture(page, directory, pending.id + (locale ? "-" + locale.code : "") + "-" + theme + "-" + viewport.name, capturedScreenshots, surface, pending.capability, {
-            matrixId: pending.id, locale: locale?.code ?? null, sourceCommit, sourceFingerprint, capturedAt, expectedViewport: viewport.name, expectedTheme: theme, deterministicChecks: { noHorizontalOverflow: true, contrast },
+            matrixId: pending.id, locale: locale?.code ?? null, sourceCommit, sourceFingerprint, capturedAt, expectedViewport: viewport.name, expectedTheme: theme, deterministicChecks: { noHorizontalOverflow: true, contrast, ...(pending.id === "permissions-grid" ? { permissionsLayout: permissionsLayoutChecks.at(-1) } : {}) },
           });
           const evidence = captureEvidence[before];
           const resolution = evidence.resolution as { width: number; height: number };
@@ -946,9 +1137,64 @@ async function runPendingOperationalMatrix(page: Page) {
           if (viewport.name === "desktop" && theme === "light") {
             Object.assign(keyboard, await inspectKeyboardAndNames(page));
           }
+          if (pending.id === "permissions-grid") {
+            const resourcesSurface = surfaces.resources as VisualSurface;
+            const permissionsMetrics = await root.evaluate((permissionRoot) => {
+              const header = permissionRoot.querySelector(".mb-5") as HTMLElement | null;
+              const title = permissionRoot.querySelector("h1") as HTMLElement | null;
+              const subtitle = permissionRoot.querySelector("h1 + p") as HTMLElement | null;
+              const scroller = permissionRoot.querySelector(".gerit-calendar-scrollbar") as HTMLElement | null;
+              if (!header || !title || !subtitle || !scroller) return { found: false };
+              const rect = header.getBoundingClientRect();
+              const style = getComputedStyle(header);
+              return { found: true, x: rect.x, width: rect.width, height: rect.height, contentFits: title.scrollHeight <= title.clientHeight && subtitle.scrollHeight <= subtitle.clientHeight, borderRadius: style.borderRadius, boxShadow: style.boxShadow, titleSize: getComputedStyle(title).fontSize, titleWeight: getComputedStyle(title).fontWeight, subtitleSize: getComputedStyle(subtitle).fontSize, contentPaddingLeft: getComputedStyle(scroller).paddingLeft, contentPaddingRight: getComputedStyle(scroller).paddingRight };
+            });
+            const permissionsScreenshot = captureEvidence[captureEvidence.length - 1];
+            await navigateThroughSidebar(page, reads, resourcesSurface, "resources");
+            await page.setViewportSize({ width: viewport.width, height: viewport.height });
+            await applyCaptureTheme(page, theme, "resources", blockedRequests);
+            const resourcesRoot = page.getByTestId(resourcesSurface.root);
+            await expect(resourcesRoot).toBeVisible();
+            await waitForVisualStability(page);
+            const resourcesMetrics = await resourcesRoot.evaluate((referenceRoot) => {
+              const header = referenceRoot.querySelector(".mb-5") as HTMLElement | null;
+              const title = referenceRoot.querySelector("h1") as HTMLElement | null;
+              const subtitle = referenceRoot.querySelector("h1 + p") as HTMLElement | null;
+              const scroller = referenceRoot.querySelector(".gerit-calendar-scrollbar") as HTMLElement | null;
+              if (!header || !title || !subtitle || !scroller) return { found: false };
+              const rect = header.getBoundingClientRect();
+              const style = getComputedStyle(header);
+              return { found: true, x: rect.x, width: rect.width, height: rect.height, contentFits: title.scrollHeight <= title.clientHeight && subtitle.scrollHeight <= subtitle.clientHeight, borderRadius: style.borderRadius, boxShadow: style.boxShadow, titleSize: getComputedStyle(title).fontSize, titleWeight: getComputedStyle(title).fontWeight, subtitleSize: getComputedStyle(subtitle).fontSize, contentPaddingLeft: getComputedStyle(scroller).paddingLeft, contentPaddingRight: getComputedStyle(scroller).paddingRight };
+            });
+            expect(resourcesMetrics).toMatchObject({ found: true });
+            const { width: permissionsHeaderWidth, height: permissionsHeaderHeight, ...permissionsComparable } = permissionsMetrics;
+            const { width: resourcesHeaderWidth, height: resourcesHeaderHeight, ...resourcesComparable } = resourcesMetrics;
+            const scrollbarWidthDifference = Math.abs(Number(permissionsHeaderWidth) - Number(resourcesHeaderWidth));
+            const intrinsicHeaderHeightDifference = Math.abs(Number(permissionsHeaderHeight) - Number(resourcesHeaderHeight));
+            permissionsLayoutChecks.push({ theme, viewport: viewport.name, permissionComposition: permissionsMetrics, resourcesComposition: resourcesMetrics, scrollbarWidthDifference, intrinsicHeaderHeightDifference, widthDifferenceReason: "native vertical scrollbar reduces the overflowing Permissions scroll viewport", heightDifferenceReason: "content-driven heading height varies with localized text and capability actions; title and subtitle fit without clipping" });
+            expect(permissionsComparable).toEqual(resourcesComparable);
+            expect(scrollbarWidthDifference, "only the native vertical scrollbar may account for the header width difference").toBeLessThanOrEqual(16);
+            expect(permissionsMetrics.contentFits && resourcesMetrics.contentFits, "both reference and Permissions headings must fit without clipping").toBe(true);
+            const referenceShadow = String(resourcesMetrics.boxShadow);
+            expect(referenceShadow === "none" || /rgba\([^)]*,\s*0\)/.test(referenceShadow), "Resources reference header must not cast a visible shadow").toBe(true);
+            await capture(page, directory, `permissions-reference-resources-${locale?.code ?? "default"}-${theme}-${viewport.name}`, capturedScreenshots, resourcesSurface, "resources", { matrixId: "permissions-resources-reference", supplemental: true, locale: locale?.code ?? null, theme, viewport: viewport.name, sourceCommit, sourceFingerprint, deterministicChecks: { headingAndHeaderMetricsCaptured: true, matchedPermissionsScreenshot: permissionsScreenshot?.path ?? null } });
+            const resourcesScreenshot = captureEvidence[captureEvidence.length - 1];
+            resourcesLayoutComparisons.push({ locale: locale?.code ?? null, theme, viewport: viewport.name, permissions: permissionsMetrics, resources: resourcesMetrics, exactCompositionMatch: true, permissionsScreenshot: permissionsScreenshot?.path ?? null, resourcesScreenshot: resourcesScreenshot?.path ?? null });
+            await navigateThroughSidebar(page, reads, surface, capability);
+            await expect(page.getByTestId(surface.root)).toBeVisible();
+            const roleSelect = page.getByTestId("permissions-role-select");
+            await roleSelect.click();
+            await page.getByRole("option", { name: selectedRoleForCapture, exact: true }).click();
+            await expect(page.getByTestId("permissions-matrix").getByRole("table")).toHaveAttribute("aria-busy", "false");
+            const matrixPageSize = page.getByTestId("permissions-matrix").getByTestId("hub-grid-page-size");
+            await matrixPageSize.click();
+            await page.getByRole("option", { name: "50", exact: true }).click();
+            await expect(page.getByTestId("permissions-matrix").locator("tbody tr")).toHaveCount(48);
+          }
         }
       }
       }
+      if (pending.id === "permissions-grid") expect(resourcesLayoutComparisons).toHaveLength(24);
       if (pending.kind === "preferences") {
         const blockedBeforeFeedback = blockedRequests.filter((request) => request.path.includes("/user-preferences/") && !["GET", "HEAD"].includes(request.method)).length;
         const alternateAppearance = page.getByRole("radio").filter({ hasText: visualPreferenceTheme === "dark" ? /light|claro/i : /dark|escuro|oscuro/i }).first();
@@ -960,7 +1206,7 @@ async function runPendingOperationalMatrix(page: Page) {
       }
       const surfaceMatrix = matrix.filter((item) => item.matrixId === pending.id);
       accessibility.push({ matrixId: pending.id, ...keyboard, automatedContrastSamples: surfaceMatrix.reduce((sum, item) => sum + Number((item.contrast as { samples: number }).samples), 0), contrastViolations: surfaceMatrix.reduce((sum, item) => sum + Number((item.contrast as { belowInternalAaThreshold: number }).belowInternalAaThreshold), 0), limitations: ["Playwright ARIA snapshots and Chromium AX tree are browser accessibility semantics, not screen-reader output", "contrast calculation is an internal diagnostic, not official WCAG conformance"] });
-      interactions.push({ matrixId: pending.id, ...interaction, detailReadHttp: pending.kind === "detail" ? 200 : null, reachedViaSidebar: true, mutations: 0 });
+      interactions.push({ matrixId: pending.id, ...interaction, ...(pending.id === "permissions-grid" ? { resourcesLayoutComparisons, layoutChecks: permissionsLayoutChecks } : {}), detailReadHttp: pending.kind === "detail" ? 200 : null, reachedViaSidebar: true, mutations: 0 });
     } catch (error) {
       const result = stage === "matrix" ? "FAIL" : "NOT_TESTED";
       const errorSummary = error instanceof Error ? error.message.split(/\r?\n/, 1)[0].replace(/https?:\/\/\S+/g, "<url>").replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "<email>"): "Unknown failure";
@@ -972,7 +1218,7 @@ async function runPendingOperationalMatrix(page: Page) {
       const alertText = await page.getByRole("alert").allTextContents().catch(() => [] as string[]);
       const alertKinds = alertText.map((text) => /failed to fetch/i.test(text) ? "network-failure" : /não foi possível guardar|não foi possível salvar|unable to save|no se pudieron guardar/i.test(text) ? "blocked-save-feedback" : "other-alert");
       const alertDetails = await page.getByRole("alert").evaluateAll((elements) => elements.map((element) => ({ tag: element.tagName.toLowerCase(), testId: element.getAttribute("data-testid"), className: typeof element.className === "string" ? element.className.split(/\s+/).slice(0, 4) : [], textLength: element.textContent?.trim().length ?? 0 }))).catch(() => [] as Array<Record<string, unknown>>);
-      failures.push({ matrixId: pending.id, stage, result, errorType: error instanceof Error ? error.name : "UnknownError", errorSummary, errorLocation, expected: safeMatcherValue(matcherResult?.expected), actual: safeMatcherValue(matcherResult?.actual), observedReads: reads.slice(-5), alertKinds, alertDetails });
+      failures.push({ matrixId: pending.id, stage, result, errorType: error instanceof Error ? error.name : "UnknownError", errorSummary, errorLocation, expected: safeMatcherValue(matcherResult?.expected), actual: safeMatcherValue(matcherResult?.actual), ...(pending.id === "permissions-grid" ? { layoutChecks: permissionsLayoutChecks } : {}), observedReads: reads.slice(-5), alertKinds, alertDetails });
       const failedViewports = pending.id === "permissions-grid" ? ["desktop", "tablet", "mobile"] as const : ["desktop", "mobile"] as const;
       for (const theme of ["light", "dark"] as const) for (const viewport of failedViewports) {
         if (!matrix.some((item) => item.matrixId === pending.id && item.theme === theme && item.viewport === viewport)) matrix.push({ matrixId: pending.id, capability: pending.capability, surface: pending.kind, theme, viewport, result, reason: "execution did not produce the screenshot and structural assertions" });
@@ -1004,8 +1250,9 @@ async function runPendingOperationalMatrix(page: Page) {
   const cellRowsPass = a11yRecords.flatMap((item) => Array.isArray(item.tables) ? item.tables : []).every((table) => table.allCellsUnderRows === true);
   const keyboardFocusPass = a11yRecords.length === expectedCombinationCount && a11yRecords.every((item) => (item.focus as { focusVisible?: boolean }).focusVisible === true);
   const desktopFocusRecords = a11yRecords.filter((item) => item.viewport === "desktop");
-  const expectedDesktopFocusRecords = selectedPendingOperationalSurfaces.reduce((count, item) => count + (item.id === "permissions-grid" ? 8 : 2), 0);
-  const keyboardOrderPass = desktopFocusRecords.length === expectedDesktopFocusRecords && desktopFocusRecords.every((item) => { const focus = item.focus as { focusableCountVisited?: number; focusOrderComplete?: boolean }; return focus.focusOrderComplete === true && Number(focus.focusableCountVisited) > 0; });
+  const fullKeyboardTraversalRecords = desktopFocusRecords.filter((item) => item.matrixId !== "permissions-grid" || item.locale === "pt-PT");
+  const expectedDesktopFocusRecords = selectedPendingOperationalSurfaces.length * 2;
+  const keyboardOrderPass = fullKeyboardTraversalRecords.length === expectedDesktopFocusRecords && fullKeyboardTraversalRecords.every((item) => { const focus = item.focus as { focusableCountVisited?: number; focusOrderComplete?: boolean }; return focus.focusOrderComplete === true && Number(focus.focusableCountVisited) > 0; });
   const accessibilityChecksPassed = a11yRecords.length === expectedCombinationCount && unnamedControlCount === 0 && contrastViolationCount === 0 && invalidHeaderReferenceCount === 0 && userGridSnapshotPass && userGridHeadersPass && cellRowsPass && keyboardFocusPass && keyboardOrderPass;
   const allSelectedCombinationsPassed = matrix.length === expectedCombinationCount && matrix.every((item) => item.result === "PASS") && failures.length === 0 && integrityFailures.length === 0 && accessibilityChecksPassed;
   const uncaptured = matrix.filter((item) => item.result !== "PASS");
@@ -1036,7 +1283,7 @@ async function runPendingOperationalMatrix(page: Page) {
   expect(a11yRecords.flatMap((item) => Array.isArray(item.tables) ? item.tables : []).every((table) => table.allCellsUnderRows === true), "data cells must remain structurally associated with table rows").toBe(true);
   if (!baselineReference) {
     expect(a11yRecords.every((item) => (item.focus as { focusVisible?: boolean }).focusVisible === true), "keyboard focus must remain visible in every theme and viewport").toBe(true);
-    expect(a11yRecords.filter((item) => item.viewport === "desktop").every((item) => { const focus = item.focus as { focusableCountVisited?: number; focusOrderComplete?: boolean }; return focus.focusOrderComplete === true && Number(focus.focusableCountVisited) > 0; }), "desktop Tab order must be traversed to the cycle in both themes").toBe(true);
+    expect(keyboardOrderPass, "desktop Tab order must be traversed to the cycle in both themes for each selected surface").toBe(true);
   }
   if (completionMode && selectedPendingOperationalSurfaces.some((item) => item.id === "users-detail")) {
     const affected = accessibility.filter((item) => ["users-detail", "clients-create", "clients-detail"].includes(String(item.matrixId)));

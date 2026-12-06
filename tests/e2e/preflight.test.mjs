@@ -591,6 +591,13 @@ test("mutating capability contracts authorize only explicit per-capability QA op
   });
   assert.equal(permissionsDirtyWithVisualSpec.checks.workingTreePreserved, true);
   assert.equal(permissionsDirtyWithVisualSpec.checks.cleanupPlan, true);
+  const permissionsSharedUiChanges = await evaluatePreflight({
+    ...valid, capability: "permissions", mode: "mutating", mutatingApproved: true, permissionsMutationApproved: true,
+    git: { ...git, dirty: true, changedFiles: ["domains/operations/permissions/permissions-page.tsx", "shared/hub-grid/hub-grid.tsx", "shared/ui/hub-switch.tsx", "tests/shared/hub-grid-contract.test.mjs", "tests/shared/hub-grid-accessibility.test.mjs"] },
+    readText: async () => specs.permissions,
+  });
+  assert.equal(permissionsSharedUiChanges.checks.workingTreePreserved, true);
+  assert.equal(permissionsSharedUiChanges.checks.cleanupPlan, true);
   const permissionsDirtyWithUnrelatedFile = await evaluatePreflight({
     ...valid,
     capability: "permissions",

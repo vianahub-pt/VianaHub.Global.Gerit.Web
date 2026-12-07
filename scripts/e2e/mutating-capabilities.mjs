@@ -2,6 +2,7 @@ export const MUTATING_QA_CAPABILITIES = Object.freeze([
   "actions",
   "clients",
   "equipment-types",
+  "equipments",
   "resources",
   "roles",
   "teams",
@@ -18,6 +19,7 @@ export const MUTATING_QA_APPROVAL_OPTIONS = Object.freeze({
   "user-preferences": "--user-preferences-qa-approved",
   users: "--users-qa-approved",
   permissions: "--permissions-qa-approved",
+  equipments: "--equipments-qa-approved",
 });
 
 export const USERS_QA_API_ORIGIN = "https://gerit-api.vianahub.pt";
@@ -43,6 +45,7 @@ const CAPABILITY_APPROVAL_ENVIRONMENTS = Object.freeze({
   teams: "E2E_TEAMS_QA_MUTATION_APPROVAL",
   "user-preferences": "E2E_USER_PREFERENCES_QA_MUTATION_APPROVAL",
   permissions: "E2E_PERMISSIONS_QA_MUTATION_APPROVAL",
+  equipments: "E2E_EQUIPMENTS_QA_MUTATION_APPROVAL",
 });
 
 export function authorizeCapabilityQaMutation(capability, config) {

@@ -106,7 +106,7 @@ test("preflight accepts only scoped dirty Client files for local mocked visual v
 });
 
 test("read-only visual preflight selects guarded journeys for design-system capabilities and Users", async () => {
-  const capabilities = ["actions", "roles", "resources", "equipment-types", "teams", "user-preferences", "users", "design-system-completion"];
+  const capabilities = ["actions", "roles", "resources", "equipment-types", "equipments", "teams", "user-preferences", "users", "design-system-completion"];
   for (const capability of capabilities) {
     const isUsers = capability === "users";
     const selectedSpec = isUsers ? "users-form-header-journey.spec.ts" : "design-system-read-only-visual-journey.spec.ts";
@@ -548,7 +548,7 @@ test("journey guards block dirty files outside selected scope while generic prov
 });
 
 test("mutating capability contracts authorize only explicit per-capability QA opt-ins", async () => {
-  assert.deepEqual(new Set(MUTATING_QA_CAPABILITIES), new Set(["actions", "clients", "equipment-types", "permissions", "resources", "roles", "teams", "user-preferences", "users"]));
+  assert.deepEqual(new Set(MUTATING_QA_CAPABILITIES), new Set(["actions", "clients", "equipment-types", "equipments", "permissions", "resources", "roles", "teams", "user-preferences", "users"]));
   const specs = {
     teams: await readFile("tests/e2e/teams-journey.spec.ts", "utf8"),
     "user-preferences": await readFile("tests/e2e/user-preferences-journey.spec.ts", "utf8"),

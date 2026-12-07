@@ -11,13 +11,14 @@ import { isExactQaApiTarget, isValidUsersQaMutationApproval, MUTATING_QA_APPROVA
 import { readRolesCleanupManifest } from "./roles-cleanup.mjs";
 import { readResourcesCleanupManifest } from "./resources-cleanup.mjs";
 import { readActionsCleanupManifest } from "./actions-cleanup.mjs";
+import { readEquipmentsCleanupManifest } from "./equipments-cleanup.mjs";
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(scriptDir, "../..");
 const expectedRepo = "C:\\git\\VianaHub.Global.Gerit.Web";
 const policy = JSON.parse(await readFile(resolve(scriptDir, "environment-policy.json"), "utf8"));
 const DESIGN_SYSTEM_VISUAL_CAPABILITIES = new Set([
-  "actions", "roles", "resources", "equipment-types", "teams", "user-preferences", "users", "permissions", "design-system-completion",
+  "actions", "roles", "resources", "equipment-types", "equipments", "teams", "user-preferences", "users", "permissions", "design-system-completion",
 ]);
 const DESIGN_SYSTEM_VISUAL_WORKING_FILES = new Set([
   "app/(workspace)/teamMembers/page.tsx",
@@ -59,6 +60,8 @@ const DESIGN_SYSTEM_VISUAL_WORKING_FILES = new Set([
   "domains/operations/equipment-types/equipment-type-form-page.tsx",
   "domains/operations/equipment-types/equipment-types-page.tsx",
   "domains/operations/equipments/equipments-page.tsx",
+  "domains/operations/equipments/equipment-form-page.tsx",
+  "domains/operations/equipments/equipments-contract.ts",
   "domains/operations/resources/resource-form-page.tsx",
   "domains/operations/resources/resources-page.tsx",
   "domains/operations/roles/role-form-page.tsx",
@@ -302,6 +305,14 @@ const RESOURCES_WORKING_FILES = new Set([
 ]);
 
 
+const EQUIPMENTS_WORKING_FILES = new Set([
+  "app/(workspace)/equipments/page.tsx", "app/(workspace)/equipments/new/page.tsx", "app/(workspace)/equipments/[equipmentId]/page.tsx",
+  "domains/operations/equipments/equipments-page.tsx", "domains/operations/equipments/equipment-form-page.tsx", "domains/operations/equipments/equipments-contract.ts", "domains/operations/equipments/index.ts", "domains/operations/index.ts",
+  "locales/en-US/common.json", "locales/es-ES/common.json", "locales/pt-BR/common.json", "locales/pt-PT/common.json",
+  "scripts/e2e/capabilities.mjs", "scripts/e2e/mutating-capabilities.mjs", "scripts/e2e/equipments-cleanup.d.mts", "scripts/e2e/equipments-cleanup.mjs", "scripts/e2e/preflight.mjs", "scripts/e2e/run-capability.mjs", "scripts/e2e/select-capabilities.mjs",
+  "tests/equipments/equipments-contract.test.mjs", "tests/e2e/equipments-journey.spec.ts", "tests/e2e/equipments-cleanup.test.mjs", "tests/e2e/preflight.test.mjs", "package.json",
+]);
+
 export function portIsAvailable(port = 3100, host = "127.0.0.1") {
   return new Promise((resolvePort) => {
     const server = createServer();
@@ -318,6 +329,13 @@ function hasEquipmentTypesCleanupPlan(specText, cleanupText) {
     cleanupText.includes("createAttempted") &&
     cleanupText.includes("deleteAttempted") &&
     cleanupText.includes("followUpReadHttp");
+}
+
+function hasEquipmentsCleanupPlan(specText, cleanupText) {
+  return specText.includes("beginEquipmentCreate") && specText.includes("registerOwnedEquipment") &&
+    specText.includes("cleanupOwnedEquipments") && specText.includes("finally") && specText.includes("verifiedIdentity.tenantId") &&
+    cleanupText.includes("createAttempted") && cleanupText.includes("deleteAttempted") &&
+    cleanupText.includes("followUpReadHttp") && cleanupText.includes("record.tenantId !== session.tenantId");
 }
 
 function hasReadOnlyClientAddressPlan(specText) {
@@ -489,6 +507,8 @@ export async function evaluatePreflight({
   userPreferencesMutationApproved = false,
   usersMutationApproved = false,
   permissionsMutationApproved = false,
+  equipmentsMutationApproved = false,
+  equipmentsCleanupRecovery = false,
   actionsCleanupRecovery = false,
   rolesMutationApproved = false,
   rolesCleanupRecovery = false,
@@ -529,6 +549,7 @@ export async function evaluatePreflight({
   checks.actionsIdentityConfigured = capability !== "actions" || mode !== "mutating" || (typeof config.E2E_USER_EMAIL === "string" && config.E2E_USER_EMAIL.trim().length > 0);
   checks.rolesIdentityConfigured = capability !== "roles" || mode !== "mutating" || (typeof config.E2E_USER_EMAIL === "string" && config.E2E_USER_EMAIL.trim().length > 0);
   checks.resourcesIdentityConfigured = capability !== "resources" || mode !== "mutating" || (typeof config.E2E_USER_EMAIL === "string" && config.E2E_USER_EMAIL.trim().length > 0);
+  checks.equipmentsIdentityConfigured = capability !== "equipments" || mode !== "mutating" || (typeof config.E2E_USER_EMAIL === "string" && config.E2E_USER_EMAIL.trim().length > 0);
   checks.teamsIdentityConfigured = capability !== "teams" || mode !== "mutating" || (typeof config.E2E_USER_EMAIL === "string" && config.E2E_USER_EMAIL.trim().length > 0);
   checks.userPreferencesIdentityConfigured = capability !== "user-preferences" || mode !== "mutating" || (typeof config.E2E_USER_EMAIL === "string" && config.E2E_USER_EMAIL.trim().length > 0);
   checks.usersIdentityConfigured = capability !== "users" || mode !== "mutating" || (typeof config.E2E_USER_EMAIL === "string" && config.E2E_USER_EMAIL.trim().length > 0);
@@ -551,10 +572,11 @@ export async function evaluatePreflight({
     normalizedChangedFiles.every((file) => ACTIONS_WORKING_FILES.has(file));
   const scopedResourcesMutationChanges = capability === "resources" && mode === "mutating" && normalizedChangedFiles.length > 0 &&
     normalizedChangedFiles.every((file) => RESOURCES_WORKING_FILES.has(file));
+  const scopedEquipmentsMutationChanges = capability === "equipments" && mode === "mutating" && normalizedChangedFiles.length > 0 && normalizedChangedFiles.every((file) => EQUIPMENTS_WORKING_FILES.has(file));
   const scopedPermissionsMutationChanges = capability === "permissions" && mode === "mutating" && normalizedChangedFiles.length > 0 && normalizedChangedFiles.every((file) => PERMISSIONS_MUTATING_WORKING_FILES.has(file));
   const scopedAuthorizationMutationChanges = ["teams", "user-preferences", "users"].includes(capability) && mode === "mutating" && normalizedChangedFiles.length > 0 &&
     normalizedChangedFiles.every((file) => (capability === "users" ? USERS_MUTATING_WORKING_FILES : MUTATING_AUTHORIZATION_WORKING_FILES).has(file));
-  checks.workingTreePreserved = !git.dirty || scopedClientVisualChanges || scopedTeamsVisualChanges || scopedDesignSystemVisualChanges || scopedActionsMutationChanges || scopedResourcesMutationChanges || scopedPermissionsMutationChanges || scopedAuthorizationMutationChanges;
+  checks.workingTreePreserved = !git.dirty || scopedClientVisualChanges || scopedTeamsVisualChanges || scopedDesignSystemVisualChanges || scopedActionsMutationChanges || scopedResourcesMutationChanges || scopedEquipmentsMutationChanges || scopedPermissionsMutationChanges || scopedAuthorizationMutationChanges;
   const equipmentTypesManifestPath = resolve(repoRoot, ".e2e-debug/equipment-types-journey/cleanup-manifest.json");
   if (capability === "equipment-types" && mode === "mutating" && fileExists(equipmentTypesManifestPath)) {
     try {
@@ -595,6 +617,15 @@ export async function evaluatePreflight({
     checks.resourcesCleanupManifestClear = true;
     checks.resourcesCleanupManifestRecoverable = !resourcesCleanupRecovery;
   }
+  if (capability === "equipments" && mode === "mutating") {
+    const equipmentManifest = await readEquipmentsCleanupManifest(resolve(repoRoot, ".e2e-debug/equipments-journey/cleanup-manifest.json"));
+    checks.equipmentsCleanupManifestClear = equipmentsCleanupRecovery || equipmentManifest.status === "clear";
+    const pending = equipmentManifest.manifest?.records.filter((record) => record.status === "pending") ?? [];
+    checks.equipmentsCleanupManifestRecoverable = equipmentsCleanupRecovery && equipmentManifest.status === "pending" && pending.length === 1 &&
+      pending.every((record) => record.executionId === equipmentManifest.manifest?.executionId && Number.isSafeInteger(record.id) && record.id > 0 && record.deleteAttempted === false && record.name === `E2E-EQUIP-${record.executionId}`) &&
+      equipmentManifest.manifest?.records.every((record) => record.status === "verified" || pending.includes(record));
+  } else checks.equipmentsCleanupManifestClear = true;
+  if (!checks.equipmentsCleanupManifestRecoverable) checks.equipmentsCleanupManifestRecoverable = !equipmentsCleanupRecovery;
   checks.localBaseUrl = config.E2E_BASE_URL === policy.localE2EOrigin;
   let apiOrigin = "";
   try { apiOrigin = new URL(config.GERIT_API_BASE_URL || "").origin; } catch {}
@@ -650,6 +681,9 @@ export async function evaluatePreflight({
   } else if (capability === "equipment-types" && checks.canonicalSpec) {
     const cleanupModule = resolve(scriptDir, "equipment-types-cleanup.mjs");
     checks.cleanupPlan = fileExists(cleanupModule) && hasEquipmentTypesCleanupPlan(await readText(spec), await readText(cleanupModule));
+  } else if (capability === "equipments" && mode === "mutating" && checks.canonicalSpec) {
+    const cleanupModule = resolve(scriptDir, "equipments-cleanup.mjs");
+    checks.cleanupPlan = fileExists(cleanupModule) && hasEquipmentsCleanupPlan(await readText(spec), await readText(cleanupModule));
   } else if (capability === "clients" && checks.canonicalSpec) {
     checks.cleanupPlan = hasClientsCleanupPlan(await readText(spec));
   } else {
@@ -664,7 +698,7 @@ export async function evaluatePreflight({
   const authorization = mode === "read-only"
     ? (policy.readOnlySmokeAuthorized ? "READ_ONLY_AUTHORIZED" : "MUTATING_AUTHORIZATION_PENDING")
     : (mutatingApproved && policy.mutatingApprovalRequiredPerRun &&
-      (MUTATING_QA_CAPABILITIES.includes(capability) && ((capability === "equipment-types" && checks.equipmentTypesCleanupManifestClear) || (capability === "actions" && actionsMutationApproved && checks.actionsIdentityConfigured && (actionsCleanupRecovery ? checks.actionsCleanupManifestRecoverable : checks.actionsCleanupManifestClear)) || (capability === "clients" && clientMutationApproved) || (capability === "roles" && rolesMutationApproved && checks.rolesIdentityConfigured && (rolesCleanupRecovery ? checks.rolesCleanupManifestRecoverable : checks.rolesCleanupManifestClear)) || (capability === "resources" && resourcesMutationApproved && checks.resourcesIdentityConfigured && (resourcesCleanupRecovery ? checks.resourcesCleanupManifestRecoverable : checks.resourcesCleanupManifestClear)) || (capability === "teams" && teamsMutationApproved && checks.teamsIdentityConfigured && checks.cleanupPlan) || (capability === "user-preferences" && userPreferencesMutationApproved && checks.userPreferencesIdentityConfigured && checks.cleanupPlan) || (capability === "users" && usersMutationApproved && checks.usersIdentityConfigured && checks.usersApprovalIdValid && checks.usersQaEndpointExact && checks.cleanupPlan) || (capability === "permissions" && permissionsMutationApproved && checks.permissionsIdentityConfigured && checks.permissionsQaEndpointExact && checks.cleanupPlan)))
+      (MUTATING_QA_CAPABILITIES.includes(capability) && ((capability === "equipment-types" && checks.equipmentTypesCleanupManifestClear) || (capability === "equipments" && equipmentsMutationApproved && checks.equipmentsIdentityConfigured && (equipmentsCleanupRecovery ? checks.equipmentsCleanupManifestRecoverable : checks.equipmentsCleanupManifestClear) && checks.cleanupPlan) || (capability === "actions" && actionsMutationApproved && checks.actionsIdentityConfigured && (actionsCleanupRecovery ? checks.actionsCleanupManifestRecoverable : checks.actionsCleanupManifestClear)) || (capability === "clients" && clientMutationApproved) || (capability === "roles" && rolesMutationApproved && checks.rolesIdentityConfigured && (rolesCleanupRecovery ? checks.rolesCleanupManifestRecoverable : checks.rolesCleanupManifestClear)) || (capability === "resources" && resourcesMutationApproved && checks.resourcesIdentityConfigured && (resourcesCleanupRecovery ? checks.resourcesCleanupManifestRecoverable : checks.resourcesCleanupManifestClear)) || (capability === "teams" && teamsMutationApproved && checks.teamsIdentityConfigured && checks.cleanupPlan) || (capability === "user-preferences" && userPreferencesMutationApproved && checks.userPreferencesIdentityConfigured && checks.cleanupPlan) || (capability === "users" && usersMutationApproved && checks.usersIdentityConfigured && checks.usersApprovalIdValid && checks.usersQaEndpointExact && checks.cleanupPlan) || (capability === "permissions" && permissionsMutationApproved && checks.permissionsIdentityConfigured && checks.permissionsQaEndpointExact && checks.cleanupPlan)))
       ? "MUTATING_AUTHORIZATION_CONFIRMED"
       : "MUTATING_AUTHORIZATION_PENDING");
   return {
@@ -685,7 +719,7 @@ export async function evaluatePreflight({
 }
 
 function parseArgs(args) {
-  const result = { capability: "", mode: "mutating", stage: "execution", mutatingApproved: false, actionsMutationApproved: false, teamsMutationApproved: false, userPreferencesMutationApproved: false, usersMutationApproved: false, permissionsMutationApproved: false, actionsCleanupRecovery: false, rolesMutationApproved: false, rolesCleanupRecovery: false, resourcesMutationApproved: false, resourcesCleanupRecovery: false, readOnlyVisual: false };
+  const result = { capability: "", mode: "mutating", stage: "execution", mutatingApproved: false, actionsMutationApproved: false, teamsMutationApproved: false, userPreferencesMutationApproved: false, usersMutationApproved: false, permissionsMutationApproved: false, equipmentsMutationApproved: false, equipmentsCleanupRecovery: false, actionsCleanupRecovery: false, rolesMutationApproved: false, rolesCleanupRecovery: false, resourcesMutationApproved: false, resourcesCleanupRecovery: false, readOnlyVisual: false };
   for (let i = 0; i < args.length; i += 1) {
     if (args[i] === "--mode") result.mode = args[++i] || "";
     else if (args[i] === "--stage") result.stage = args[++i] || "";
@@ -695,6 +729,8 @@ function parseArgs(args) {
     else if (args[i] === MUTATING_QA_APPROVAL_OPTIONS["user-preferences"]) result.userPreferencesMutationApproved = true;
     else if (args[i] === MUTATING_QA_APPROVAL_OPTIONS.users) result.usersMutationApproved = true;
     else if (args[i] === MUTATING_QA_APPROVAL_OPTIONS.permissions) result.permissionsMutationApproved = true;
+    else if (args[i] === MUTATING_QA_APPROVAL_OPTIONS.equipments) result.equipmentsMutationApproved = true;
+    else if (args[i] === "--equipments-cleanup-recovery") result.equipmentsCleanupRecovery = true;
     else if (args[i] === "--actions-cleanup-recovery") result.actionsCleanupRecovery = true;
     else if (args[i] === MUTATING_QA_APPROVAL_OPTIONS.roles) result.rolesMutationApproved = true;
     else if (args[i] === "--roles-cleanup-recovery") result.rolesCleanupRecovery = true;
@@ -713,6 +749,8 @@ function parseArgs(args) {
   if (result.userPreferencesMutationApproved && (result.capability !== "user-preferences" || result.mode !== "mutating" || !result.mutatingApproved)) throw new Error("UserPreferences QA approval requires UserPreferences mutating mode and --mutating-approved.");
   if (result.usersMutationApproved && (result.capability !== "users" || result.mode !== "mutating" || !result.mutatingApproved)) throw new Error("Users QA approval requires Users mutating mode and --mutating-approved.");
   if (result.permissionsMutationApproved && (result.capability !== "permissions" || result.mode !== "mutating" || !result.mutatingApproved)) throw new Error("Permissions QA approval requires Permissions mutating mode and --mutating-approved.");
+  if (result.equipmentsMutationApproved && (result.capability !== "equipments" || result.mode !== "mutating" || !result.mutatingApproved)) throw new Error("Equipments QA approval requires Equipments mutating mode and --mutating-approved.");
+  if (result.equipmentsCleanupRecovery && (!result.equipmentsMutationApproved || result.capability !== "equipments" || result.mode !== "mutating")) throw new Error("Equipments cleanup recovery requires Equipments mutation approvals and mutating mode.");
   if (result.rolesMutationApproved && (result.capability !== "roles" || result.mode !== "mutating" || !result.mutatingApproved)) throw new Error("Roles QA approval requires Roles mutating mode and --mutating-approved.");
   if (result.rolesCleanupRecovery && (!result.rolesMutationApproved || result.capability !== "roles" || result.mode !== "mutating")) throw new Error("Roles cleanup recovery requires Roles mutation approvals and mutating mode.");
   if (result.resourcesMutationApproved && (result.capability !== "resources" || result.mode !== "mutating" || !result.mutatingApproved)) throw new Error("Resources QA approval requires Resources mutating mode and --mutating-approved.");

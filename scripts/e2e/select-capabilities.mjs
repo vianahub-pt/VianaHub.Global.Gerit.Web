@@ -25,6 +25,7 @@ const capabilityCodePaths = new Map([
   ["users", ["app/(workspace)/users/", "domains/operations/users/"]],
   ["permissions", ["app/(workspace)/permissions/", "domains/operations/permissions/"]],
   ["equipment-types", ["app/(workspace)/equipment-types/", "domains/operations/equipment-types/"]],
+  ["equipments", ["app/(workspace)/equipments/", "domains/operations/equipments/"]],
   ["clients", ["app/(workspace)/clients/", "app/(workspace)/clients-details/", "app/(workspace)/operations/clients/", "app/(workspace)/operations/clients-details/", "domains/operations/clients/"]],
 ]);
 
@@ -38,6 +39,7 @@ const capabilityTestPaths = new Map([
   ["users", ["tests/users/", "tests/e2e/users-journey.spec.ts", "tests/e2e/users-self-password.spec.ts"]],
   ["permissions", ["tests/permissions/", "tests/e2e/permissions-journey.spec.ts"]],
   ["equipment-types", ["tests/equipment-types/", "tests/e2e/equipment-types-journey.spec.ts"]],
+  ["equipments", ["tests/equipments/", "tests/e2e/equipments-journey.spec.ts"]],
   ["clients", ["tests/clients/", "tests/e2e/clients-journey.spec.ts", "tests/e2e/client-contact-person-journey.spec.ts", "tests/e2e/client-address-read-only-journey.spec.ts", "tests/e2e/client-address-crud-journey.spec.ts", "tests/e2e/client-address-crud-guard.test.mjs"]],
 ]);
 
@@ -59,6 +61,7 @@ const translationPrefixes = new Map([
   ["users.", "users"],
   ["permissions.", "permissions"],
   ["equipmentTypes.", "equipment-types"],
+  ["equipments.", "equipments"],
   ["clients.", "clients"],
 ]);
 const sharedTranslationPrefixes = ["hubImage.", "hubSelect."];

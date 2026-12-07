@@ -8,6 +8,7 @@ export const CAPABILITIES = Object.freeze([
   "users",
   "permissions",
   "equipment-types",
+  "equipments",
   "clients",
   "design-system-completion",
 ]);

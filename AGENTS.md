@@ -13,24 +13,22 @@ Este documento consolida a Regra Zero, o processo operacional, a arquitetura, as
 
 # REGRA ZERO
 
-## Execução no Windows Host autorizado
+## Contexto de execução
 
-Todas as operações locais devem usar exclusivamente o Windows Host autenticado e autorizado, com aprovação pontual quando necessária.
+- Use o ambiente restrito do Codex para análise, desenvolvimento, documentação, testes automatizados compatíveis, build, lint, typecheck, análise estática e operações Git autorizadas.
+- A homologação funcional e visual que exige Chromium headed deve ser executada no Windows Host autenticado e autorizado, através do Playwright Test canónico existente. O mesmo se aplica a outras operações cuja necessidade de execução direta no host esteja comprovada.
+- Respeite as permissões efetivas do executor. Uma operação autorizada pela tarefa não implica Full Access, elevação administrativa ou alteração de ACL.
 
 ## Restrições obrigatórias
 
-- NÃO usar sandbox, inclusive para leituras e comandos que nela funcionariam.
-- NÃO tentar primeiro no terminal restrito da sandbox.
-- NÃO repetir comandos bloqueados na sandbox.
 - NÃO solicitar Full Access, administrador ou alterações de ACLs.
 - NÃO usar Computer Control, automação genérica de desktop ou controle de janelas, rato ou teclado do utilizador.
 - NÃO criar nenhum tipo de infraestrutura de Agentics ou smoke E2E.
 - NÃO procurar, instalar, configurar, investigar ou executar Playwright MCP.
-- Se a execução Windows Host não estiver disponível, reportar `HOST_EXECUTION_BLOCKED`.
-- Usar sempre Windows Host autorizado.
 - Não criar cópias do repositório ou worktrees temporárias como alternativa a uma operação bloqueada.
-- Antes de iniciar uma capability, confirmar repositório físico, branch, HEAD, working tree, worktrees existentes, contexto de execução, acesso Git/GitHub e runners oficiais aplicáveis. Preservar trabalho existente e utilizar o workspace Windows original.
-- Executar Git e `gh` no contexto Windows Host autorizado, incluindo operações de leitura, rede autenticada e escrita. Confirmar `gh auth status` e `git fetch origin` no preflight aplicável. Solicitar aprovação pontual somente quando exigida pelo mecanismo autorizado.
+- Se o Windows Host não estiver disponível para uma operação que o exige, reportar `HOST_EXECUTION_BLOCKED` para essa operação; continuar as atividades independentes compatíveis com o ambiente restrito.
+- Antes de iniciar uma capability, confirmar repositório físico, branch, HEAD, working tree, worktrees existentes, contexto de execução, acesso Git/GitHub e runners oficiais aplicáveis. Confirmar o contexto Windows Host quando a operação o exigir. Preservar trabalho existente e utilizar o workspace Windows original.
+- Executar Git e `gh` no contexto autorizado que disponha da identidade e autenticação necessárias. Quando uma operação autenticada depender do perfil Windows Host, executá-la nesse host. Confirmar `gh auth status` e `git fetch origin` no preflight aplicável. Solicitar aprovação pontual somente quando exigida pelo mecanismo autorizado.
 - A integração GitHub MCP não se confunde com Playwright MCP. Se uma escrita GitHub MCP for recusada por permissão, tentar uma única vez a operação equivalente pelo `gh` autorizado no host. Não repetir chamadas equivalentes sem alteração de permissões. Verificar PRs, refs, checks e mergeabilidade remotamente.
 
 ## Engenharia de software — fundamentação obrigatória
@@ -215,7 +213,7 @@ Gates padrão: `git diff --check`, `npm ci`, `npm run lint`, `npm run build` e `
 
 ## Supervisor Agentic existente — utilização excepcional
 
-As regras seguintes aplicam-se somente quando o mantenedor autorizar expressamente a utilização do supervisor Agentic existente e sua execução for compatível com a Regra Zero. Não iniciar, investigar, criar, ampliar ou modificar infraestrutura Agentic como parte do fluxo direto. As restrições de execução exclusivamente no Windows Host prevalecem também neste fluxo; nenhuma referência técnica a sandbox autoriza seu uso. Se o mecanismo existente não for compatível, não o executar nem alterar sua infraestrutura.
+As regras seguintes aplicam-se somente quando o mantenedor autorizar expressamente a utilização do supervisor Agentic existente e sua execução for compatível com as permissões efetivas do executor. Não iniciar, investigar, criar, ampliar ou modificar infraestrutura Agentic como parte do fluxo direto. O supervisor e os gates que necessitem de execução direta continuam a usar o Windows Host conforme descrito abaixo; as roles Codex podem usar o ambiente restrito quando compatível com o escopo e as permissões da tarefa. Uma referência técnica a sandbox não amplia essas permissões. Se o mecanismo existente não for compatível, não o executar nem alterar sua infraestrutura.
 
 O framework do repositório está em `.codex/`, `agentic/` e `scripts/`. Consulte `agentic/README.md` antes de executar o loop. Papéis disponíveis: `orchestrator`, `architect`, `implementer`, `tester`, `security` e `reviewer`.
 

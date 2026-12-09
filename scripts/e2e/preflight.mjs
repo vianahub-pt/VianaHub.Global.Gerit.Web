@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { createServer } from "node:net";
@@ -147,7 +149,22 @@ function inspectGit() {
   const status = execFileSync("git", ["status", "--porcelain=v1", "--untracked-files=all"], { cwd: repoRoot, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).replace(/\r?\n$/, "");
   const headSha = gitValue(["rev-parse", "HEAD"]);
   const changedFiles = status.split(/\r?\n/).filter(Boolean).map((line) => line.slice(3).split(" -> ").at(-1));
-  return { root, branch, worktreeCount: worktrees.length, worktrees, headSha, dirty: status.length > 0, changedFiles };
+  return { root, branch, worktreeCount: worktrees.length, worktrees, headSha, dirty: status.length > 0, changedFiles, codexConfigSha256: getCodexConfigSha256() };
+}
+
+const PRESERVED_OPERATOR_CONFIG_PATH = ".codex/config.toml";
+
+export function isValidSha256(value) {
+  return typeof value === "string" && /^[a-f0-9]{64}$/i.test(value);
+}
+
+export function getCodexConfigSha256() {
+  const configPath = resolve(repoRoot, PRESERVED_OPERATOR_CONFIG_PATH);
+  return createHash("sha256").update(readFileSync(configPath)).digest("hex");
+}
+
+export function matchesPreservedCodexConfigSha256(expectedSha256, actualSha256) {
+  return isValidSha256(expectedSha256) && isValidSha256(actualSha256) && expectedSha256.toLowerCase() === actualSha256.toLowerCase();
 }
 
 function normalizePath(path) {
@@ -509,6 +526,7 @@ export async function evaluatePreflight({
   permissionsMutationApproved = false,
   equipmentsMutationApproved = false,
   equipmentsCleanupRecovery = false,
+  preservedCodexConfigSha256 = null,
   actionsCleanupRecovery = false,
   rolesMutationApproved = false,
   rolesCleanupRecovery = false,
@@ -560,6 +578,10 @@ export async function evaluatePreflight({
   const normalizedChangedFiles = Array.isArray(git.changedFiles)
     ? git.changedFiles.map((file) => String(file).replaceAll("\\", "/"))
     : [];
+  const codexConfigChanged = normalizedChangedFiles.includes(PRESERVED_OPERATOR_CONFIG_PATH);
+  checks.preservedCodexConfigSnapshot = preservedCodexConfigSha256 === null || preservedCodexConfigSha256 === undefined
+    ? !codexConfigChanged
+    : matchesPreservedCodexConfigSha256(preservedCodexConfigSha256, git.codexConfigSha256);
   const scopedClientVisualChanges = capability === "clients" && mode === "read-only" && normalizedChangedFiles.length > 0 &&
     normalizedChangedFiles.every((file) => CLIENT_E2E_WORKING_FILES.has(file));
   const scopedTeamsVisualChanges = capability === "teams" && mode === "read-only" && mockedVisual && normalizedChangedFiles.length > 0 &&
@@ -572,11 +594,16 @@ export async function evaluatePreflight({
     normalizedChangedFiles.every((file) => ACTIONS_WORKING_FILES.has(file));
   const scopedResourcesMutationChanges = capability === "resources" && mode === "mutating" && normalizedChangedFiles.length > 0 &&
     normalizedChangedFiles.every((file) => RESOURCES_WORKING_FILES.has(file));
-  const scopedEquipmentsMutationChanges = capability === "equipments" && mode === "mutating" && normalizedChangedFiles.length > 0 && normalizedChangedFiles.every((file) => EQUIPMENTS_WORKING_FILES.has(file));
+  const equipmentChangedFiles = normalizedChangedFiles.filter((file) => file !== PRESERVED_OPERATOR_CONFIG_PATH);
+  const scopedEquipmentsMutationChanges = capability === "equipments" && mode === "mutating" && equipmentChangedFiles.length > 0 &&
+    equipmentChangedFiles.every((file) => EQUIPMENTS_WORKING_FILES.has(file)) &&
+    (!codexConfigChanged || checks.preservedCodexConfigSnapshot);
+  const preservedCodexConfigMutationChanges = capability === "equipments" && mode === "mutating" && codexConfigChanged &&
+    checks.preservedCodexConfigSnapshot && equipmentChangedFiles.every((file) => EQUIPMENTS_WORKING_FILES.has(file));
   const scopedPermissionsMutationChanges = capability === "permissions" && mode === "mutating" && normalizedChangedFiles.length > 0 && normalizedChangedFiles.every((file) => PERMISSIONS_MUTATING_WORKING_FILES.has(file));
   const scopedAuthorizationMutationChanges = ["teams", "user-preferences", "users"].includes(capability) && mode === "mutating" && normalizedChangedFiles.length > 0 &&
     normalizedChangedFiles.every((file) => (capability === "users" ? USERS_MUTATING_WORKING_FILES : MUTATING_AUTHORIZATION_WORKING_FILES).has(file));
-  checks.workingTreePreserved = !git.dirty || scopedClientVisualChanges || scopedTeamsVisualChanges || scopedDesignSystemVisualChanges || scopedActionsMutationChanges || scopedResourcesMutationChanges || scopedEquipmentsMutationChanges || scopedPermissionsMutationChanges || scopedAuthorizationMutationChanges;
+  checks.workingTreePreserved = !git.dirty || scopedClientVisualChanges || scopedTeamsVisualChanges || scopedDesignSystemVisualChanges || scopedActionsMutationChanges || scopedResourcesMutationChanges || scopedEquipmentsMutationChanges || preservedCodexConfigMutationChanges || scopedPermissionsMutationChanges || scopedAuthorizationMutationChanges;
   const equipmentTypesManifestPath = resolve(repoRoot, ".e2e-debug/equipment-types-journey/cleanup-manifest.json");
   if (capability === "equipment-types" && mode === "mutating" && fileExists(equipmentTypesManifestPath)) {
     try {
@@ -714,12 +741,13 @@ export async function evaluatePreflight({
       workingTreeDirty: git.dirty,
       headSha: git.headSha,
       changedFiles: git.changedFiles || [],
+      codexConfigSha256: git.codexConfigSha256 || null,
     },
   };
 }
 
 function parseArgs(args) {
-  const result = { capability: "", mode: "mutating", stage: "execution", mutatingApproved: false, actionsMutationApproved: false, teamsMutationApproved: false, userPreferencesMutationApproved: false, usersMutationApproved: false, permissionsMutationApproved: false, equipmentsMutationApproved: false, equipmentsCleanupRecovery: false, actionsCleanupRecovery: false, rolesMutationApproved: false, rolesCleanupRecovery: false, resourcesMutationApproved: false, resourcesCleanupRecovery: false, readOnlyVisual: false };
+  const result = { capability: "", mode: "mutating", stage: "execution", mutatingApproved: false, actionsMutationApproved: false, teamsMutationApproved: false, userPreferencesMutationApproved: false, usersMutationApproved: false, permissionsMutationApproved: false, equipmentsMutationApproved: false, equipmentsCleanupRecovery: false, actionsCleanupRecovery: false, rolesMutationApproved: false, rolesCleanupRecovery: false, resourcesMutationApproved: false, resourcesCleanupRecovery: false, preservedCodexConfigSha256: null, readOnlyVisual: false };
   for (let i = 0; i < args.length; i += 1) {
     if (args[i] === "--mode") result.mode = args[++i] || "";
     else if (args[i] === "--stage") result.stage = args[++i] || "";
@@ -731,6 +759,7 @@ function parseArgs(args) {
     else if (args[i] === MUTATING_QA_APPROVAL_OPTIONS.permissions) result.permissionsMutationApproved = true;
     else if (args[i] === MUTATING_QA_APPROVAL_OPTIONS.equipments) result.equipmentsMutationApproved = true;
     else if (args[i] === "--equipments-cleanup-recovery") result.equipmentsCleanupRecovery = true;
+    else if (args[i] === "--preserve-codex-config-sha256") result.preservedCodexConfigSha256 = args[++i] || "";
     else if (args[i] === "--actions-cleanup-recovery") result.actionsCleanupRecovery = true;
     else if (args[i] === MUTATING_QA_APPROVAL_OPTIONS.roles) result.rolesMutationApproved = true;
     else if (args[i] === "--roles-cleanup-recovery") result.rolesCleanupRecovery = true;
@@ -751,6 +780,9 @@ function parseArgs(args) {
   if (result.permissionsMutationApproved && (result.capability !== "permissions" || result.mode !== "mutating" || !result.mutatingApproved)) throw new Error("Permissions QA approval requires Permissions mutating mode and --mutating-approved.");
   if (result.equipmentsMutationApproved && (result.capability !== "equipments" || result.mode !== "mutating" || !result.mutatingApproved)) throw new Error("Equipments QA approval requires Equipments mutating mode and --mutating-approved.");
   if (result.equipmentsCleanupRecovery && (!result.equipmentsMutationApproved || result.capability !== "equipments" || result.mode !== "mutating")) throw new Error("Equipments cleanup recovery requires Equipments mutation approvals and mutating mode.");
+  if (result.preservedCodexConfigSha256 !== null && (!isValidSha256(result.preservedCodexConfigSha256) || result.capability !== "equipments" || result.mode !== "mutating" || !result.mutatingApproved || !result.equipmentsMutationApproved)) {
+    throw new Error("Preserving the operator Codex config requires a valid SHA-256 and the explicit Equipments mutating approvals.");
+  }
   if (result.rolesMutationApproved && (result.capability !== "roles" || result.mode !== "mutating" || !result.mutatingApproved)) throw new Error("Roles QA approval requires Roles mutating mode and --mutating-approved.");
   if (result.rolesCleanupRecovery && (!result.rolesMutationApproved || result.capability !== "roles" || result.mode !== "mutating")) throw new Error("Roles cleanup recovery requires Roles mutation approvals and mutating mode.");
   if (result.resourcesMutationApproved && (result.capability !== "resources" || result.mode !== "mutating" || !result.mutatingApproved)) throw new Error("Resources QA approval requires Resources mutating mode and --mutating-approved.");

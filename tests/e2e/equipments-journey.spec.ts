@@ -203,6 +203,7 @@ test("Equipments CRUD, lifecycle, CSV and deterministic tenant-scoped cleanup", 
     if (!verifiedIdentity || !verifiedIdentity.roles.some((role) => ["admin", "backoffice", "manager"].includes(role)) || !["create", "update", "activate", "deactivate", "delete", "bulkupload"].every((grant) => verifiedIdentity!.grants.includes(grant))) throw new Error("Authenticated user, tenant, manager role, or Equipments grants were not verified before mutation.");
     const [types, domains] = await Promise.all([exactCatalog(request, verifiedIdentity.accessToken, "equipment-types"), exactCatalog(request, verifiedIdentity.accessToken, "status-domains", "EQUIPMENT")]);
     const equipmentType = types.filter((item) => item.isActive === true && Number.isSafeInteger(item.id)).sort((a, b) => String(a.name).localeCompare(String(b.name)))[0];
+    const activeTypes = types.filter((item) => item.isActive === true && Number.isSafeInteger(item.id)).sort((a, b) => String(a.name).localeCompare(String(b.name)));
     const distinctDomains = [...new Map(domains.filter((item) => Number.isSafeInteger(item.id)).map((item) => [item.id, item])).values()];
     const domainMatches = await Promise.all(distinctDomains.map(async (item) => {
       const response = await request.get(`/api/gerit/v1/status-domains/${item.id}/`, { headers: { Authorization: `Bearer ${verifiedIdentity!.accessToken}` } });
@@ -214,9 +215,13 @@ test("Equipments CRUD, lifecycle, CSV and deterministic tenant-scoped cleanup", 
     const domain = resolvedDomains[0]! as Record<string, unknown> & { id: number; name: string; isActive: boolean; code: string };
     if (!equipmentType) throw new Error("No active EquipmentType is available.");
     const statusItems = await exactCatalog(request, verifiedIdentity.accessToken, "status-definitions");
-    const definition = statusItems.filter((item) => item.isActive === true && item.statusDomainId === domain.id && Number.isSafeInteger(item.id)).sort((a, b) => String(a.name).localeCompare(String(b.name)))[0];
+    const activeDefinitions = statusItems.filter((item) => item.isActive === true && item.statusDomainId === domain.id && Number.isSafeInteger(item.id)).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+    const definition = activeDefinitions[0];
     if (!definition) throw new Error("No active StatusDefinition for EQUIPMENT was available.");
-    evidence.catalog = { equipmentTypeId: equipmentType.id, equipmentDomainId: domain.id, statusDefinitionId: definition.id, domainResolvedByCode: true };
+    const alternateType = activeTypes.find((item) => item.id !== equipmentType.id);
+    const alternateDefinition = activeDefinitions.find((item) => item.id !== definition.id);
+    if (!alternateType || !alternateDefinition) throw new Error("Relationship update certification requires a second active EquipmentType and Equipment StatusDefinition in QA.");
+    evidence.catalog = { equipmentTypeId: equipmentType.id, equipmentDomainId: domain.id, statusDefinitionId: definition.id, alternateEquipmentTypeId: alternateType.id, alternateStatusDefinitionId: alternateDefinition.id, domainResolvedByCode: true };
     const preexisting = await listExact(request, verifiedIdentity.accessToken, marker);
     if (preexisting.length) throw new Error("Unique Equipment marker already exists; no write was attempted.");
 
@@ -296,6 +301,13 @@ test("Equipments CRUD, lifecycle, CSV and deterministic tenant-scoped cleanup", 
     evidence.visualMatrix = { ...(evidence.visualMatrix as Record<string, unknown>), edit: editVisualMatrix };
     await page.getByLabel(/name|nome|nombre/i).fill(`${marker}-edited`);
     await expect(page.getByLabel(/name|nome|nombre/i)).toHaveValue(`${marker}-edited`);
+    const editLocale = await page.locator("html").getAttribute("lang") ?? "pt-PT";
+    const [alternateTypeName, alternateDefinitionName] = await Promise.all([
+      localizedCatalogName(request, verifiedIdentity.accessToken, "equipment-types", Number(alternateType.id), editLocale),
+      localizedCatalogName(request, verifiedIdentity.accessToken, "status-definitions", Number(alternateDefinition.id), editLocale),
+    ]);
+    await selectCatalogOption(page, "equipment-type-select", alternateTypeName);
+    await selectCatalogOption(page, "equipment-status-select", alternateDefinitionName);
     await page.route(`**/api/gerit/v1/equipments/${createdId}/`, async (route) => {
       if (route.request().method() === "PUT") await route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ title: "Service unavailable" }) });
       else await route.continue();
@@ -305,6 +317,8 @@ test("Equipments CRUD, lifecycle, CSV and deterministic tenant-scoped cleanup", 
     if ((await failedUpdate).status() !== 500) throw new Error("Expected mocked Equipment update failure HTTP 500.");
     await expect(page).toHaveURL(new RegExp(`/equipments/${createdId}/?$`));
     await expect(page.getByLabel(/name|nome|nombre/i)).toHaveValue(`${marker}-edited`);
+    await expect(page.getByTestId("equipment-type-select")).toContainText(alternateTypeName);
+    await expect(page.getByTestId("equipment-status-select")).toContainText(alternateDefinitionName);
     await expect(toastRegion(page).filter({ hasText: "Service unavailable" }).first()).toBeVisible();
     await expect(toastRegion(page).filter({ hasText: /Equipamento atualizado com sucesso\.|Equipo actualizado con éxito\.|Equipment updated successfully\./ })).toHaveCount(0);
     await page.unroute(`**/api/gerit/v1/equipments/${createdId}/`);
@@ -312,9 +326,9 @@ test("Equipments CRUD, lifecycle, CSV and deterministic tenant-scoped cleanup", 
     await page.getByRole("button", { name: /save|guardar|salvar/i }).click();
     const updated = await updateResponse; if (updated.status() !== 204) throw new Error(`Equipment PUT must return 204; received ${updated.status()}.`);
     const updatedDetail = await detail(request, verifiedIdentity.accessToken, createdId);
-    if (updatedDetail.status !== 200 || updatedDetail.body?.id !== createdId || updatedDetail.body?.name !== `${marker}-edited` || updatedDetail.body?.tenantId !== verifiedIdentity.tenantId) throw new Error("Equipment update detail did not verify the exact same-run rename and tenant.");
+    if (updatedDetail.status !== 200 || updatedDetail.body?.id !== createdId || updatedDetail.body?.name !== `${marker}-edited` || updatedDetail.body?.tenantId !== verifiedIdentity.tenantId || updatedDetail.body?.equipmentTypeId !== alternateType.id || updatedDetail.body?.statusDomainId !== domain.id || updatedDetail.body?.statusDefinitionId !== alternateDefinition.id) throw new Error("Equipment update detail did not verify the exact same-run changes and relationship persistence.");
     await recordOwnedEquipmentRename(manifestPath, { id: createdId, executionId, updatedName: `${marker}-edited` });
-    evidence.operations = [...evidence.operations as unknown[], { action: "update", status: 204 }];
+    evidence.operations = [...evidence.operations as unknown[], { action: "update", status: 204, equipmentTypeId: alternateType.id, statusDomainId: domain.id, statusDefinitionId: alternateDefinition.id, relationshipsPersisted: true }];
     await expect(page).toHaveURL(/\/equipments\/?$/);
     await expect(toastRegion(page).filter({ hasText: /Equipamento atualizado com sucesso\.|Equipo actualizado con éxito\.|Equipment updated successfully\./ })).toBeVisible();
     await expect(page.getByTestId("equipments-page-root")).toBeVisible();

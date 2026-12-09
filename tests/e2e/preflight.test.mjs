@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { combinePreflightResults, evaluateGenericPreflight, evaluatePreflight } from "../../scripts/e2e/preflight.mjs";
+import { combinePreflightResults, evaluateGenericPreflight, evaluatePreflight, matchesPreservedCodexConfigSha256 } from "../../scripts/e2e/preflight.mjs";
 import { MUTATING_QA_CAPABILITIES } from "../../scripts/e2e/mutating-capabilities.mjs";
 import { runCapabilityLifecycle } from "../../scripts/e2e/runner-core.mjs";
 
@@ -545,6 +545,41 @@ test("journey guards block dirty files outside selected scope while generic prov
   });
   assert.equal(result.status, "PREFLIGHT_BLOCKED");
   assert.equal(result.checks.workingTreePreserved, false);
+});
+
+test("Equipments preflight preserves only the exact operator Codex config snapshot and still rejects unexpected changes", async () => {
+  const spec = await readFile("tests/e2e/equipments-journey.spec.ts", "utf8");
+  const cleanup = await readFile("scripts/e2e/equipments-cleanup.mjs", "utf8");
+  const configSha256 = "c".repeat(64);
+  const base = {
+    ...valid,
+    capability: "equipments",
+    equipmentsMutationApproved: true,
+    stage: "prepare",
+    preservedCodexConfigSha256: configSha256,
+    git: { ...git, dirty: true, changedFiles: [".codex/config.toml"], codexConfigSha256: configSha256 },
+    readText: async (path) => String(path).endsWith("equipments-cleanup.mjs") ? cleanup : spec,
+  };
+  const preserved = await evaluatePreflight(base);
+  assert.equal(preserved.checks.preservedCodexConfigSnapshot, true);
+  assert.equal(preserved.checks.workingTreePreserved, true);
+  assert.equal(preserved.status, "PRECHECK_CONFIG_PASS");
+
+  const changedConfig = await evaluatePreflight({ ...base, git: { ...base.git, codexConfigSha256: "d".repeat(64) } });
+  assert.equal(changedConfig.checks.preservedCodexConfigSnapshot, false);
+  assert.equal(changedConfig.checks.workingTreePreserved, false);
+  assert.equal(changedConfig.status, "PREFLIGHT_BLOCKED");
+
+  const unexpectedFile = await evaluatePreflight({ ...base, git: { ...base.git, changedFiles: [".codex/config.toml", "AGENTS.md"] } });
+  assert.equal(unexpectedFile.checks.preservedCodexConfigSnapshot, true);
+  assert.equal(unexpectedFile.checks.workingTreePreserved, false);
+  assert.equal(unexpectedFile.status, "PREFLIGHT_BLOCKED");
+
+  const unapprovedConfig = await evaluatePreflight({ ...base, preservedCodexConfigSha256: null });
+  assert.equal(unapprovedConfig.checks.workingTreePreserved, false);
+  assert.equal(matchesPreservedCodexConfigSha256(configSha256, configSha256), true);
+  assert.equal(matchesPreservedCodexConfigSha256(configSha256, "d".repeat(64)), false);
+  assert.equal(matchesPreservedCodexConfigSha256("invalid", configSha256), false);
 });
 
 test("mutating capability contracts authorize only explicit per-capability QA opt-ins", async () => {

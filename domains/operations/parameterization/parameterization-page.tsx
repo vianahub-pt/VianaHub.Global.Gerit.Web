@@ -1,0 +1,271 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import { useAuth } from "@/platform/auth";
+import { useTranslation } from "@/platform/i18n";
+import { SUPPORTED_LANGUAGES, type Language } from "@/platform/i18n/language";
+import { useToast } from "@/shared/feedback";
+import { HubGrid, type HubGridColumn, type RowDensity } from "@/shared/hub-grid";
+import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
+import { Input } from "@/shared/ui/input";
+import { HubSwitch } from "@/shared/ui/hub-switch";
+
+type CatalogKind = "address-types" | "status-types" | "visit-status" | "file-types";
+type CatalogRow = { id: number; name: string; code?: string; mimeType?: string; extension?: string; isActive: boolean; statusDomainId?: number; displayOrder?: number; isSystem?: boolean };
+type FormValues = { name: string; description: string; mimeType: string; extension: string; displayOrder: string; isSystem: boolean; isActive: boolean };
+const languages = SUPPORTED_LANGUAGES;
+const emptyTranslations = () => Object.fromEntries(languages.map((language) => [language, { name: "", description: "" }])) as Record<Language, { name: string; description: string }>;
+const emptyForm: FormValues = { name: "", description: "", mimeType: "", extension: "", displayOrder: "0", isSystem: false, isActive: true };
+const MANAGER_ROLES = ["admin", "backoffice", "manager"];
+const resources: Record<CatalogKind, string> = {
+  "address-types": "AddressTypes",
+  "status-types": "StatusDomains",
+  "visit-status": "StatusDefinitions",
+  "file-types": "FileTypes",
+};
+const endpoints: Record<CatalogKind, string> = {
+  "address-types": "/address-types",
+  "status-types": "/status-domains",
+  "visit-status": "/status-definitions",
+  "file-types": "/file-types",
+};
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function normalizeRow(value: unknown): CatalogRow | null {
+  if (!isRecord(value) || !Number.isInteger(value.id) || typeof value.isActive !== "boolean") return null;
+  return {
+    id: Number(value.id),
+    name: typeof value.name === "string" ? value.name : typeof value.code === "string" ? value.code : "",
+    ...(typeof value.code === "string" ? { code: value.code } : {}),
+    ...(typeof value.mimeType === "string" ? { mimeType: value.mimeType } : {}),
+    ...(typeof value.extension === "string" ? { extension: value.extension } : {}),
+    isActive: value.isActive,
+    ...(Number.isInteger(value.statusDomainId) ? { statusDomainId: Number(value.statusDomainId) } : {}),
+    ...(Number.isInteger(value.displayOrder) ? { displayOrder: Number(value.displayOrder) } : {}),
+    ...(typeof value.isSystem === "boolean" ? { isSystem: value.isSystem } : {}),
+  };
+}
+
+export function ParameterizationPage({ kind, mode = "list", recordId }: { kind: CatalogKind; mode?: "list" | "form"; recordId?: number }) {
+  const { fetchWithAuth, hasPermission, isAuthenticated, isHydrating, roles } = useAuth();
+  const { t } = useTranslation();
+  const { toast } = useToast();
+  const router = useRouter();
+  const resource = resources[kind];
+  const endpoint = `/api/gerit/v1${endpoints[kind]}`;
+  const canManage = roles.some((role) => MANAGER_ROLES.includes(role.trim().toLowerCase()));
+  const canReadVisitDomain = canManage && hasPermission("StatusDomains", "Read");
+  const [items, setItems] = useState<CatalogRow[]>([]);
+  const [visitDomainId, setVisitDomainId] = useState<number | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState("all");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [totalItems, setTotalItems] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+  const [sortBy, setSortBy] = useState("Name");
+  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
+  const [density, setDensity] = useState<RowDensity>("medium");
+  const [busyId, setBusyId] = useState<number | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<CatalogRow | null>(null);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [editingId, setEditingId] = useState<number | null>(recordId ?? null);
+  const [values, setValues] = useState<FormValues>(emptyForm);
+  const [translationLanguage, setTranslationLanguage] = useState<Language>(languages[0]);
+  const [translations, setTranslations] = useState<Record<Language, { name: string; description: string }>>(emptyTranslations);
+  const can = useCallback((action: string) => canManage && hasPermission(resource, action), [canManage, hasPermission, resource]);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+        if (!can("Read")) {
+        setItems([]); setTotalItems(0); setTotalPages(1);
+        return;
+      }
+      let resolvedVisitDomainId: number | null = visitDomainId;
+      if (kind === "visit-status") {
+        if (!canReadVisitDomain) throw new Error(t("parameterization.errors.load"));
+        const domainResponse = await fetchWithAuth("/api/gerit/v1/status-domains/", { method: "GET", cache: "no-store" });
+        if (!domainResponse?.ok) throw new Error(t("parameterization.errors.load"));
+        const domainPayload = await domainResponse.json().catch(() => null) as unknown;
+        const domainList = Array.isArray(domainPayload) ? domainPayload : isRecord(domainPayload) && Array.isArray(domainPayload.items) ? domainPayload.items : [];
+        const domainDetails = await Promise.all(domainList.filter((item): item is Record<string, unknown> => isRecord(item) && Number.isInteger(item.id)).map(async (item) => {
+          const response = await fetchWithAuth(`/api/gerit/v1/status-domains/${Number(item.id)}/`, { method: "GET", cache: "no-store" });
+          const detail = await response?.json().catch(() => null) as unknown;
+          return response?.ok && isRecord(detail) ? detail : null;
+        }));
+        const matches = domainDetails.filter((item): item is Record<string, unknown> => isRecord(item) && item.code === "VISIT");
+        if (matches.length !== 1 || !Number.isInteger(matches[0].id)) throw new Error(t("parameterization.errors.visitDomain"));
+        resolvedVisitDomainId = Number(matches[0].id);
+        setVisitDomainId(resolvedVisitDomainId);
+      }
+      const query = new URLSearchParams({ Search: kind === "file-types" ? "" : search.trim(), PageNumber: String(kind === "file-types" ? 1 : page), PageSize: String(kind === "file-types" ? 100 : pageSize), SortBy: sortBy, SortDirection: sortDirection });
+      if (filter !== "all") query.set("IsActive", filter === "active" ? "true" : "false");
+      const response = kind === "visit-status"
+        ? await fetchWithAuth(`${endpoint}/`, { method: "GET", cache: "no-store" })
+        : await fetchWithAuth(`${endpoint}/paged/?${query.toString()}`, { method: "GET", cache: "no-store" });
+      if (!response) return;
+      const payload = await response.json().catch(() => null) as unknown;
+      if (!response.ok) throw new Error(t("parameterization.errors.load"));
+      const rawItems = Array.isArray(payload) ? payload : isRecord(payload) && Array.isArray(payload.items) ? payload.items : null;
+      if (!rawItems) throw new Error(t("parameterization.errors.load"));
+      let next = rawItems.map(normalizeRow).filter((item): item is CatalogRow => item !== null);
+      if (kind === "visit-status") {
+        if (resolvedVisitDomainId === null) throw new Error(t("parameterization.errors.visitDomain"));
+        next = next.filter((item) => item.statusDomainId === resolvedVisitDomainId);
+        if (search.trim()) next = next.filter((item) => `${item.name} ${item.code ?? ""}`.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));
+        if (filter !== "all") next = next.filter((item) => item.isActive === (filter === "active"));
+        next.sort((left, right) => (left.displayOrder ?? 0) - (right.displayOrder ?? 0));
+        const filteredCount = next.length;
+        setTotalItems(filteredCount); setTotalPages(Math.max(1, Math.ceil(filteredCount / pageSize)));
+        next = next.slice((page - 1) * pageSize, page * pageSize);
+      } else {
+        if (kind === "file-types" && search.trim()) {
+          const term = search.trim().toLocaleLowerCase();
+          next = next.filter((item) => `${item.name} ${item.code ?? ""} ${item.mimeType ?? ""} ${item.extension ?? ""}`.toLocaleLowerCase().includes(term));
+        }
+        if (filter !== "all") next = next.filter((item) => item.isActive === (filter === "active"));
+        if (kind === "file-types") {
+          setTotalItems(next.length);
+          setTotalPages(Math.max(1, Math.ceil(next.length / pageSize)));
+          next = next.slice((page - 1) * pageSize, page * pageSize);
+        }
+      }
+      setItems(next);
+      if (kind !== "visit-status") {
+        setTotalItems(isRecord(payload) && typeof payload.totalItems === "number" ? payload.totalItems : next.length);
+        setTotalPages(isRecord(payload) && typeof payload.totalPages === "number" ? Math.max(1, payload.totalPages) : 1);
+      }
+    } catch (error) {
+      setItems([]); setTotalItems(0); setTotalPages(1);
+      toast({ title: t("parameterization.errors.title"), description: error instanceof Error ? error.message : t("parameterization.errors.load"), variant: "destructive" });
+    } finally { setLoading(false); }
+  }, [can, canReadVisitDomain, endpoint, fetchWithAuth, filter, kind, page, pageSize, search, sortBy, sortDirection, t, toast, visitDomainId]);
+
+  useEffect(() => { if (!isHydrating && isAuthenticated) void load(); }, [isAuthenticated, isHydrating, load]);
+
+  useEffect(() => {
+    if (editingId === null || !can("Read")) return;
+    let active = true;
+    void (async () => {
+      try {
+        const response = await fetchWithAuth(`${endpoint}/${editingId}/`, { method: "GET", cache: "no-store" });
+        const payload = await response?.json().catch(() => null) as unknown;
+        if (!response?.ok || !isRecord(payload) || !active) throw new Error(t("parameterization.errors.load"));
+        setValues({ name: typeof payload.name === "string" ? payload.name : "", description: typeof payload.description === "string" ? payload.description : "", mimeType: typeof payload.mimeType === "string" ? payload.mimeType : "", extension: typeof payload.extension === "string" ? payload.extension : "", displayOrder: String(typeof payload.displayOrder === "number" ? payload.displayOrder : 0), isSystem: payload.isSystem === true, isActive: payload.isActive !== false });
+      } catch (error) {
+        if (active) toast({ title: t("parameterization.errors.title"), description: error instanceof Error ? error.message : t("parameterization.errors.load"), variant: "destructive" });
+      }
+    })();
+    return () => { active = false; };
+  }, [can, editingId, endpoint, fetchWithAuth, kind, t, toast]);
+
+  const columns = useMemo<HubGridColumn<CatalogRow>[]>(() => [
+    { key: "Name", label: t("parameterization.table.name") },
+    ...(kind === "file-types" ? [{ key: "Code", label: t("parameterization.table.code") }] : []),
+  ], [kind, t]);
+  const pageButtons = useMemo(() => Array.from({ length: Math.min(totalPages, 5) }, (_, index) => Math.max(1, Math.min(totalPages - 4, page - 2)) + index), [page, totalPages]);
+
+  const save = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const editing = editingId !== null;
+    if (!can(editing ? "Update" : "Create") || (kind === "visit-status" && !canReadVisitDomain)) return;
+    const body = editing && kind === "visit-status"
+      ? { DisplayOrder: Number(values.displayOrder), IsSystem: values.isSystem, IsActive: values.isActive }
+      : editing && kind === "file-types"
+        ? { MimeType: values.mimeType.trim(), Extension: values.extension.trim(), IsActive: values.isActive }
+        : editing
+          ? { Name: values.name.trim(), Description: values.description.trim(), IsActive: values.isActive }
+          : kind === "file-types"
+      ? { MimeType: values.mimeType.trim(), Extension: values.extension.trim(), IsActive: values.isActive }
+      : kind === "visit-status"
+        ? { StatusDomainId: visitDomainId, DisplayOrder: Number(values.displayOrder), IsSystem: values.isSystem, IsActive: values.isActive, Translations: languages.filter((language) => translations[language].name.trim()).map((LanguageCode) => ({ LanguageCode, Name: translations[LanguageCode].name.trim(), Description: translations[LanguageCode].description.trim() || null })) }
+        : { IsActive: values.isActive, Translations: languages.filter((language) => translations[language].name.trim()).map((LanguageCode) => ({ LanguageCode, Name: translations[LanguageCode].name.trim(), Description: translations[LanguageCode].description.trim() || null })) };
+    if (!editing && kind !== "file-types" && !translations["en-US"].name.trim()) {
+      toast({ title: t("parameterization.errors.title"), description: t("parameterization.errors.englishRequired"), variant: "destructive" }); return;
+    }
+    if (kind === "visit-status" && visitDomainId === null) return;
+    setBusyId(-1);
+    try {
+      const response = await fetchWithAuth(editing ? `${endpoint}/${editingId}/` : `${endpoint}/`, { method: editing ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const payload = await response?.json().catch(() => null) as unknown;
+      if (!response?.ok) throw new Error(isRecord(payload) && typeof payload.message === "string" ? payload.message : t("parameterization.errors.save"));
+      toast({ title: t("parameterization.toasts.success"), description: t(editing ? "parameterization.toasts.updated" : "parameterization.toasts.created") });
+      setEditingId(null);
+      setValues(emptyForm); setTranslations(emptyTranslations());
+      await load();
+    } catch (error) { toast({ title: t("parameterization.errors.title"), description: error instanceof Error ? error.message : t("parameterization.errors.save"), variant: "destructive" }); }
+    finally { setBusyId(null); }
+  };
+
+  const toggle = async (item: CatalogRow) => {
+    const action = item.isActive ? "Deactivate" : "Activate";
+    if (!can(action)) return;
+    setBusyId(item.id);
+    try {
+      const response = await fetchWithAuth(`${endpoint}/${item.id}/${item.isActive ? "deactivate" : "activate"}/`, { method: "PATCH" });
+      if (!response?.ok) throw new Error(t("parameterization.errors.save"));
+      toast({ title: t("parameterization.toasts.success"), description: t(`parameterization.toasts.${item.isActive ? "deactivated" : "activated"}`) });
+      await load();
+    } catch (error) { toast({ title: t("parameterization.errors.title"), description: error instanceof Error ? error.message : t("parameterization.errors.save"), variant: "destructive" }); }
+    finally { setBusyId(null); }
+  };
+  const remove = async () => {
+    if (!deleteTarget || !can("Delete")) return;
+    setBusyId(deleteTarget.id);
+    try {
+      const response = await fetchWithAuth(`${endpoint}/${deleteTarget.id}/`, { method: "DELETE" });
+      if (!response?.ok) throw new Error(t("parameterization.errors.delete"));
+      toast({ title: t("parameterization.toasts.success"), description: t("parameterization.toasts.deleted") });
+      setDeleteOpen(false); setDeleteTarget(null); await load();
+    } catch (error) { toast({ title: t("parameterization.errors.title"), description: error instanceof Error ? error.message : t("parameterization.errors.delete"), variant: "destructive" }); }
+    finally { setBusyId(null); }
+  };
+
+  const renderActions = (item: CatalogRow) => <div className="flex items-center justify-end gap-2">
+    {can("Update") && can("Read") ? <button type="button" disabled={busyId === item.id} onClick={() => mode === "list" ? router.push(`${endpoints[kind]}/${item.id}/`) : setEditingId(item.id)} className="rounded px-2 py-1 text-sm text-primary hover:bg-accent">{t("parameterization.actions.edit")}</button> : null}
+    {can(item.isActive ? "Deactivate" : "Activate") ? <button type="button" disabled={busyId === item.id} onClick={() => void toggle(item)} className="rounded px-2 py-1 text-sm text-primary hover:bg-accent">{t(item.isActive ? "parameterization.actions.deactivate" : "parameterization.actions.activate")}</button> : null}
+    {can("Delete") ? <button type="button" disabled={busyId === item.id} onClick={() => { setDeleteTarget(item); setDeleteOpen(true); }} className="rounded px-2 py-1 text-sm text-destructive hover:bg-accent">{t("parameterization.actions.delete")}</button> : null}
+  </div>;
+
+  return <div data-testid="parameterization-page-root" className="flex min-h-0 flex-1 flex-col overflow-hidden">
+    <div className="gerit-calendar-scrollbar min-h-0 flex-1 overflow-auto bg-background px-4 py-4 sm:px-6 dark:bg-background">
+      <div className="mb-5 overflow-hidden rounded-sm border border-border/80 bg-card shadow-none dark:border-border dark:bg-card dark:shadow-none"><div className="flex items-center justify-between gap-4 border-b border-border/70 bg-muted px-6 py-5 dark:border-border dark:bg-muted"><div><h1 className="text-3xl font-semibold tracking-gerit-page-title text-foreground dark:text-foreground">{t(`parameterization.${kind}.title`)}</h1><p className="mt-1 text-sm uppercase tracking-gerit-overline text-muted-foreground dark:text-muted-foreground">{t(`parameterization.${kind}.subtitle`)}</p></div>{mode === "list" && can("Create") ? <button type="button" onClick={() => router.push(`${endpoints[kind]}/new/`)} className="inline-flex h-10 items-center rounded-sm bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary-hover">{t("parameterization.actions.create")}</button> : null}</div></div>
+    {mode === "form" && can(editingId === null ? "Create" : "Update") && (kind !== "visit-status" || canReadVisitDomain) ? <section className="rounded-lg border border-border bg-card p-4">
+      <button type="button" onClick={() => router.push(`${endpoints[kind]}/`)} className="mb-4 rounded-sm border border-input bg-card px-4 py-2 text-sm font-semibold text-foreground hover:border-ring">{t("parameterization.actions.cancel")}</button>
+      <h2 className="mb-4 text-lg font-medium text-foreground">{t(editingId === null ? "parameterization.actions.create" : "parameterization.actions.edit")}</h2>
+      {editingId !== null && kind === "visit-status" ? <p className="mb-3 text-sm text-muted-foreground">{t("parameterization.translationEditUnavailable")}</p> : null}
+      <form onSubmit={(event) => void save(event)} className="space-y-4">
+        {kind === "file-types" ? <div className="grid gap-4 sm:grid-cols-2">
+          <label className="space-y-1 text-sm text-foreground">{t("parameterization.fields.mimeType")}<Input required maxLength={200} value={values.mimeType} onChange={(event) => setValues({ ...values, mimeType: event.target.value })} /></label>
+          <label className="space-y-1 text-sm text-foreground">{t("parameterization.fields.extension")}<Input required maxLength={20} value={values.extension} onChange={(event) => setValues({ ...values, extension: event.target.value })} /></label>
+        </div> : <>
+          {kind === "visit-status" ? <div className="grid gap-4 sm:grid-cols-2">
+            <label className="space-y-1 text-sm text-foreground">{t("parameterization.fields.displayOrder")}<Input type="number" min="0" value={values.displayOrder} onChange={(event) => setValues({ ...values, displayOrder: event.target.value })} /></label>
+            <HubSwitch id="visit-status-system" label={t("parameterization.fields.system")} checked={values.isSystem} onCheckedChange={(checked) => setValues({ ...values, isSystem: checked })} disabled={busyId === -1} />
+          </div> : null}
+          <div className="grid gap-4 md:grid-cols-2">
+          {editingId === null ? <fieldset className="space-y-3 rounded-md border border-border p-3 md:col-span-2">
+            <legend className="px-1 text-sm font-medium text-foreground">{t("parameterization.fields.translation")}</legend>
+            <div className="flex flex-wrap gap-2">{languages.map((language) => <button key={language} type="button" aria-pressed={translationLanguage === language} onClick={() => setTranslationLanguage(language)} className="rounded border border-border px-3 py-1 text-sm aria-pressed:bg-primary aria-pressed:text-primary-foreground">{language}{translations[language].name.trim() ? " ✓" : ""}</button>)}</div>
+            <label className="space-y-1 text-sm text-foreground">{t("parameterization.fields.name")}<Input required={translationLanguage === "en-US"} maxLength={200} value={translations[translationLanguage].name} onChange={(event) => setTranslations({ ...translations, [translationLanguage]: { ...translations[translationLanguage], name: event.target.value } })} /></label>
+            <label className="space-y-1 text-sm text-foreground">{t("parameterization.fields.description")}<Input maxLength={500} value={translations[translationLanguage].description} onChange={(event) => setTranslations({ ...translations, [translationLanguage]: { ...translations[translationLanguage], description: event.target.value } })} /></label>
+          </fieldset> : kind !== "visit-status" ? <div className="grid gap-4 sm:grid-cols-2"><label className="space-y-1 text-sm text-foreground">{t("parameterization.fields.name")}<Input required maxLength={200} value={values.name} onChange={(event) => setValues({ ...values, name: event.target.value })} /></label><label className="space-y-1 text-sm text-foreground">{t("parameterization.fields.description")}<Input maxLength={500} value={values.description} onChange={(event) => setValues({ ...values, description: event.target.value })} /></label></div> : null}
+          </div>
+        </>}
+        <HubSwitch id={`${kind}-active`} label={t("parameterization.fields.active")} checked={values.isActive} onCheckedChange={(checked) => setValues({ ...values, isActive: checked })} disabled={busyId === -1} />
+        <button type="submit" disabled={busyId === -1} className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50">{busyId === -1 ? t("parameterization.loading") : t(editingId === null ? "parameterization.actions.create" : "parameterization.actions.save")}</button>
+        {editingId !== null ? <button type="button" onClick={() => { setEditingId(null); setValues(emptyForm); }} className="ml-2 rounded-md border border-border px-4 py-2 text-sm text-foreground">{t("parameterization.actions.cancel")}</button> : null}
+      </form>
+    </section> : null}
+    {mode === "list" ? <section className="rounded-lg border border-border bg-card p-3">
+      <HubGrid columns={columns} items={items} renderRowCells={(item) => [<span key="name">{item.name}</span>, ...(kind === "file-types" ? [<span key="code">{item.extension ?? item.mimeType ?? item.code ?? "—"}</span>] : [])]} renderStatus={(item) => <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${item.isActive ? "bg-success-soft text-success-soft-foreground" : "bg-destructive-soft text-destructive-soft-foreground"}`}>{t(item.isActive ? "parameterization.fields.active" : "parameterization.fields.inactive")}</span>} statusColumnLabel={t("parameterization.table.status")} renderActions={renderActions} actionsColumnLabel={t("parameterization.table.actions")} rowDensity={density} densityOptions={[{ key: "compact", label: t("hubgrid.density.compact") }, { key: "medium", label: t("hubgrid.density.medium") }, { key: "expanded", label: t("hubgrid.density.expanded") }]} onDensityChange={setDensity} sortBy={sortBy} sortDirection={sortDirection} onSort={(column) => { setSortBy(column); setSortDirection(sortDirection === "asc" ? "desc" : "asc"); setPage(1); }} statusFilter={filter} statusFilterOptions={[{ value: "all", label: t("parameterization.filters.all") }, { value: "active", label: t("parameterization.filters.active") }, { value: "inactive", label: t("parameterization.filters.inactive") }]} onStatusFilterChange={(value) => { setFilter(value); setPage(1); }} statusFilterLabel={t("parameterization.filters.status")} searchValue={search} onSearchChange={(value) => { setSearch(value); setPage(1); }} searchPlaceholder={t("parameterization.filters.search")} loading={loading} loadingText={t("parameterization.loading")} emptyText={t("parameterization.empty")} pageCaption={t("hubgrid.itemsLabel", { count: totalItems })} page={page} totalPages={totalPages} pageButtons={pageButtons} onPageChange={setPage} pageSize={pageSize} pageSizeOptions={[10, 20, 50, 100]} onPageSizeChange={(value) => { setPageSize(value); setPage(1); }} paginationPreviousLabel={t("hubgrid.previous")} paginationNextLabel={t("hubgrid.next")} paginationPageLabel={t("hubgrid.page")} paginationPerPageLabel={t("hubgrid.perPage")} getRowKey={(item) => item.id} />
+    </section> : null}
+    <ConfirmDialog open={deleteOpen} onOpenChange={setDeleteOpen} title={t("parameterization.actions.delete")} description={t("parameterization.confirm.delete", { name: deleteTarget?.name ?? "" })} confirmLabel={t("parameterization.actions.delete")} cancelLabel={t("parameterization.actions.cancel")} onConfirm={() => void remove()} />
+    </div>
+  </div>;
+}

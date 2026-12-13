@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { dirname, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
-import { combinePreflightResults, evaluateGenericPreflight, evaluatePreflight, getCodexConfigSha256, isValidSha256, loadConfig, matchesPreservedCodexConfigSha256, portIsAvailable } from "./preflight.mjs";
+import { combinePreflightResults, evaluateGenericPreflight, evaluatePreflight, getCodexConfigSha256, getWorkingTreeSnapshotSha256, isValidSha256, loadConfig, matchesPreservedCodexConfigSha256, portIsAvailable } from "./preflight.mjs";
 import { CAPABILITIES } from "./capabilities.mjs";
 import { isValidUsersQaMutationApproval, MUTATING_QA_APPROVAL_OPTIONS, MUTATING_QA_CAPABILITIES } from "./mutating-capabilities.mjs";
 import { runCapabilityLifecycle } from "./runner-core.mjs";
@@ -16,6 +16,8 @@ const require = createRequire(import.meta.url);
 const DESIGN_SYSTEM_VISUAL_CAPABILITIES = Object.freeze([
   "actions", "roles", "resources", "equipment-types", "equipments", "teams", "user-preferences", "users", "permissions", "design-system-completion",
 ]);
+const PARAMETERIZATION_CAPABILITIES = Object.freeze(["address-types", "status-domains", "status-definitions", "file-types"]);
+const parameterizationApprovalEnvironment = (capability) => `E2E_${capability.toUpperCase().replaceAll("-", "_")}_QA_MUTATION_APPROVAL`;
 
 function fail(message) {
   console.error(`[E2E capability] ${message}`);
@@ -180,7 +182,10 @@ function parseInvocation(args) {
   let permissionsQaApproved = false;
   let equipmentsQaApproved = false;
   let equipmentsCleanupRecovery = false;
+  let parameterizationQaApproved = false;
+  let parameterizationCleanupRecovery = false;
   let preservedCodexConfigSha256 = null;
+  let preservedWorkingTreeSha256 = null;
   let resourcesCleanupRecovery = false;
   const capabilities = [];
   for (let index = 0; index < args.length; index += 1) {
@@ -219,12 +224,22 @@ function parseInvocation(args) {
     } else if (argument === MUTATING_QA_APPROVAL_OPTIONS.equipments) {
       if (equipmentsQaApproved) throw new Error("Equipments QA approval may be selected only once.");
       equipmentsQaApproved = true;
+    } else if (PARAMETERIZATION_CAPABILITIES.some((item) => argument === MUTATING_QA_APPROVAL_OPTIONS[item])) {
+      if (parameterizationQaApproved) throw new Error("Parameterization QA approval may be selected only once.");
+      parameterizationQaApproved = true;
+    } else if (argument === "--parameterization-cleanup-recovery") {
+      if (parameterizationCleanupRecovery) throw new Error("Parameterization cleanup recovery may be selected only once.");
+      parameterizationCleanupRecovery = true;
     } else if (argument === "--equipments-cleanup-recovery") {
       if (equipmentsCleanupRecovery) throw new Error("Equipments cleanup recovery may be selected only once.");
       equipmentsCleanupRecovery = true;
     } else if (argument === "--preserve-codex-config-sha256") {
       if (preservedCodexConfigSha256 !== null) throw new Error("The operator Codex config snapshot may be selected only once.");
       preservedCodexConfigSha256 = args[index + 1] ?? "";
+      index += 1;
+    } else if (argument === "--preserve-working-tree-sha256") {
+      if (preservedWorkingTreeSha256 !== null) throw new Error("The working tree snapshot may be selected only once.");
+      preservedWorkingTreeSha256 = args[index + 1] ?? "";
       index += 1;
     } else if (argument === MUTATING_QA_APPROVAL_OPTIONS.users) {
       if (usersQaApproved) throw new Error("Users QA approval may be selected only once.");
@@ -274,15 +289,19 @@ function parseInvocation(args) {
   if (resourcesQaApproved && (capabilities.length !== 1 || capabilities[0] !== "resources" || !mutatingApproved || mockedVisual || readOnlyVisual)) throw new Error("Resources QA approval requires one Resources scope, --mutating-approved, and canonical mutating mode.");
   if (resourcesCleanupRecovery && (capabilities.length !== 1 || capabilities[0] !== "resources" || !mutatingApproved || !resourcesQaApproved || mockedVisual || readOnlyVisual)) throw new Error("Resources cleanup recovery requires Resources scope and both explicit mutation approvals.");
   if (equipmentsQaApproved && (capabilities.length !== 1 || capabilities[0] !== "equipments" || !mutatingApproved || mockedVisual || readOnlyVisual)) throw new Error("Equipments QA approval requires one Equipments scope, --mutating-approved, and canonical mutating mode.");
+  if (parameterizationQaApproved && (capabilities.length !== 1 || !PARAMETERIZATION_CAPABILITIES.includes(capabilities[0]) || !mutatingApproved || mockedVisual || readOnlyVisual)) throw new Error("Parameterization QA approval requires one capability scope and --mutating-approved.");
+  if (parameterizationCleanupRecovery && (!parameterizationQaApproved || !mutatingApproved || capabilities.length !== 1 || !PARAMETERIZATION_CAPABILITIES.includes(capabilities[0]))) throw new Error("Parameterization cleanup recovery requires one scope and both mutation approvals.");
+  if (capabilities.some((item) => PARAMETERIZATION_CAPABILITIES.includes(item)) && !parameterizationQaApproved && !readOnlyVisual) throw new Error("Parameterization canonical journeys require a dedicated per-run QA approval.");
   if (equipmentsCleanupRecovery && (capabilities.length !== 1 || capabilities[0] !== "equipments" || !mutatingApproved || !equipmentsQaApproved || mockedVisual || readOnlyVisual)) throw new Error("Equipments cleanup recovery requires Equipments scope and both explicit mutation approvals.");
-  if (preservedCodexConfigSha256 !== null && (!isValidSha256(preservedCodexConfigSha256) || capabilities.length !== 1 || capabilities[0] !== "equipments" || !mutatingApproved || !equipmentsQaApproved || mockedVisual || readOnlyVisual)) {
-    throw new Error("Preserving the operator Codex config requires a valid SHA-256 and one explicitly approved Equipments mutating run.");
+  if (preservedCodexConfigSha256 !== null && (!isValidSha256(preservedCodexConfigSha256) || capabilities.length !== 1 || !mutatingApproved || !(capabilities[0] === "equipments" && equipmentsQaApproved || PARAMETERIZATION_CAPABILITIES.includes(capabilities[0]) && parameterizationQaApproved) || mockedVisual || readOnlyVisual)) {
+    throw new Error("Preserving the operator Codex config requires a valid SHA-256 and one explicitly approved mutating run.");
   }
   const readOnlyVisualCapabilities = ["clients", ...DESIGN_SYSTEM_VISUAL_CAPABILITIES];
   if (readOnlyVisual && (capabilities.length !== 1 || !readOnlyVisualCapabilities.includes(capabilities[0]) || mutatingApproved || mockedVisual)) {
     throw new Error("Read-only visual mode is limited to one explicitly supported capability and cannot include mutation approval.");
   }
-  return { capabilities, scope, scopeApproved, mutatingApproved, mockedVisual, readOnlyVisual, actionsQaApproved, actionsCleanupRecovery, rolesQaApproved, rolesCleanupRecovery, resourcesQaApproved, resourcesCleanupRecovery, teamsQaApproved, userPreferencesQaApproved, usersQaApproved, permissionsQaApproved, equipmentsQaApproved, equipmentsCleanupRecovery, preservedCodexConfigSha256 };
+  if (preservedWorkingTreeSha256 !== null && (!isValidSha256(preservedWorkingTreeSha256) || capabilities.length !== 1 || !mutatingApproved || !PARAMETERIZATION_CAPABILITIES.includes(capabilities[0]) || !parameterizationQaApproved || mockedVisual || readOnlyVisual)) throw new Error("Preserving a dirty working tree requires one explicitly approved parameterization run.");
+  return { capabilities, scope, scopeApproved, mutatingApproved, mockedVisual, readOnlyVisual, actionsQaApproved, actionsCleanupRecovery, rolesQaApproved, rolesCleanupRecovery, resourcesQaApproved, resourcesCleanupRecovery, teamsQaApproved, userPreferencesQaApproved, usersQaApproved, permissionsQaApproved, equipmentsQaApproved, equipmentsCleanupRecovery, parameterizationQaApproved, parameterizationCleanupRecovery, preservedCodexConfigSha256, preservedWorkingTreeSha256 };
 }
 
 function selfTest() {
@@ -385,7 +404,7 @@ function selfTest() {
   });
   assert.deepEqual(ciActionsEnvironment, {});
   assert.deepEqual(parseInvocation(["--scope", "users", "users"]), {
-    capabilities: ["users"], scope: ["users"], scopeApproved: false, mutatingApproved: false, mockedVisual: false, readOnlyVisual: false, actionsQaApproved: false, actionsCleanupRecovery: false, rolesQaApproved: false, rolesCleanupRecovery: false, resourcesQaApproved: false, resourcesCleanupRecovery: false, teamsQaApproved: false, userPreferencesQaApproved: false, usersQaApproved: false, permissionsQaApproved: false, equipmentsQaApproved: false, equipmentsCleanupRecovery: false, preservedCodexConfigSha256: null,
+    capabilities: ["users"], scope: ["users"], scopeApproved: false, mutatingApproved: false, mockedVisual: false, readOnlyVisual: false, actionsQaApproved: false, actionsCleanupRecovery: false, rolesQaApproved: false, rolesCleanupRecovery: false, resourcesQaApproved: false, resourcesCleanupRecovery: false, teamsQaApproved: false, userPreferencesQaApproved: false, usersQaApproved: false, permissionsQaApproved: false, equipmentsQaApproved: false, equipmentsCleanupRecovery: false, parameterizationQaApproved: false, parameterizationCleanupRecovery: false, preservedCodexConfigSha256: null, preservedWorkingTreeSha256: null,
   });
   assert.throws(() => parseInvocation(["--scope", "users", "users", "teams"]), /exactly match/);
   assert.throws(() => parseInvocation(["--scope", "users,teams", "users", "teams"]), /explicit scope approval/);
@@ -408,7 +427,7 @@ function selfTest() {
     specs: ["tests/e2e/client-address-read-only-journey.spec.ts"], projects: ["journey"], nonmutatingCapabilities: ["clients"],
   });
   assert.deepEqual(parseInvocation(["--scope", "clients", "--read-only-visual", "clients"]), {
-    capabilities: ["clients"], scope: ["clients"], scopeApproved: false, mutatingApproved: false, mockedVisual: false, readOnlyVisual: true, actionsQaApproved: false, actionsCleanupRecovery: false, rolesQaApproved: false, rolesCleanupRecovery: false, resourcesQaApproved: false, resourcesCleanupRecovery: false, teamsQaApproved: false, userPreferencesQaApproved: false, usersQaApproved: false, permissionsQaApproved: false, equipmentsQaApproved: false, equipmentsCleanupRecovery: false, preservedCodexConfigSha256: null,
+    capabilities: ["clients"], scope: ["clients"], scopeApproved: false, mutatingApproved: false, mockedVisual: false, readOnlyVisual: true, actionsQaApproved: false, actionsCleanupRecovery: false, rolesQaApproved: false, rolesCleanupRecovery: false, resourcesQaApproved: false, resourcesCleanupRecovery: false, teamsQaApproved: false, userPreferencesQaApproved: false, usersQaApproved: false, permissionsQaApproved: false, equipmentsQaApproved: false, equipmentsCleanupRecovery: false, parameterizationQaApproved: false, parameterizationCleanupRecovery: false, preservedCodexConfigSha256: null, preservedWorkingTreeSha256: null,
   });
   for (const capability of DESIGN_SYSTEM_VISUAL_CAPABILITIES) {
     if (capability === "users") continue;
@@ -445,6 +464,15 @@ function selfTest() {
   assert.throws(() => parseInvocation(["--scope", "equipments", MUTATING_QA_APPROVAL_OPTIONS.equipments, "equipments"]), /--mutating-approved/);
   assert.equal(parseInvocation(["--scope", "equipments", "--mutating-approved", MUTATING_QA_APPROVAL_OPTIONS.equipments, "--equipments-cleanup-recovery", "equipments"]).equipmentsCleanupRecovery, true);
   assert.equal(parseInvocation(["--scope", "equipments", "--mutating-approved", MUTATING_QA_APPROVAL_OPTIONS.equipments, "equipments"]).capabilities[0], "equipments");
+  for (const capability of PARAMETERIZATION_CAPABILITIES) {
+    assert.equal(parseInvocation(["--scope", capability, "--mutating-approved", MUTATING_QA_APPROVAL_OPTIONS[capability], capability]).parameterizationQaApproved, true);
+    assert.throws(() => parseInvocation(["--scope", capability, MUTATING_QA_APPROVAL_OPTIONS[capability], capability]), /--mutating-approved/);
+    assert.throws(() => parseInvocation(["--scope", capability, "--mutating-approved", capability]), /dedicated per-run/);
+    const approved = applyCapabilityQaMutationApproval({}, capability, capability, true, true, true, parameterizationApprovalEnvironment(capability));
+    assert.equal(approved[parameterizationApprovalEnvironment(capability)], "true");
+    assert.equal(applyCapabilityQaMutationApproval(approved, capability, capability, false, true, true, parameterizationApprovalEnvironment(capability))[parameterizationApprovalEnvironment(capability)], undefined);
+    assert.equal(parseInvocation(["--scope", capability, "--mutating-approved", MUTATING_QA_APPROVAL_OPTIONS[capability], "--parameterization-cleanup-recovery", capability]).parameterizationCleanupRecovery, true);
+  }
   assert.equal(applyEquipmentsMutationApproval({}, "equipments", true, true, true).E2E_EQUIPMENTS_QA_MUTATION_APPROVAL, "true");
   assert.equal(applyEquipmentsMutationApproval({ E2E_EQUIPMENTS_QA_MUTATION_APPROVAL: "true" }, "equipments", false, true, true).E2E_EQUIPMENTS_QA_MUTATION_APPROVAL, undefined);
   assert.deepEqual(getRunPlan("permissions", {}), { spec: "tests/e2e/permissions-journey.spec.ts", project: "journey", mode: "canonical-journey" });
@@ -477,6 +505,9 @@ try {
 const { capabilities, mutatingApproved } = invocation;
 if (invocation.preservedCodexConfigSha256 !== null && !matchesPreservedCodexConfigSha256(invocation.preservedCodexConfigSha256, getCodexConfigSha256())) {
   fail("The operator Codex config does not match the explicitly approved SHA-256 snapshot.");
+}
+if (invocation.preservedWorkingTreeSha256 !== null && !matchesPreservedCodexConfigSha256(invocation.preservedWorkingTreeSha256, getWorkingTreeSnapshotSha256())) {
+  fail("The preserved working tree does not match the explicitly approved SHA-256 snapshot.");
 }
 if (capabilities.includes("users") && (mutatingApproved || invocation.usersQaApproved || process.env.E2E_USERS_QA_MUTATION_APPROVAL) && !isValidUsersQaMutationApproval(process.env.E2E_USERS_QA_MUTATION_APPROVAL)) {
   fail("The canonical Users journey requires a new UUID in E2E_USERS_QA_MUTATION_APPROVAL.");
@@ -521,6 +552,8 @@ Object.assign(e2eEnvironment, applyCapabilityQaMutationApproval(e2eEnvironment, 
 Object.assign(e2eEnvironment, applyCapabilityQaMutationApproval(e2eEnvironment, capabilities[0], "permissions", localExecution, mutatingApproved, invocation.permissionsQaApproved, "E2E_PERMISSIONS_QA_MUTATION_APPROVAL"));
 Object.assign(e2eEnvironment, applyUsersQaMutationApproval(e2eEnvironment, capabilities[0], localExecution, mutatingApproved, invocation.usersQaApproved));
 Object.assign(e2eEnvironment, applyEquipmentsMutationApproval(e2eEnvironment, capabilities[0], localExecution, mutatingApproved, invocation.equipmentsQaApproved));
+for (const capability of PARAMETERIZATION_CAPABILITIES) Object.assign(e2eEnvironment, applyCapabilityQaMutationApproval(e2eEnvironment, capabilities[0], capability, localExecution, mutatingApproved, invocation.parameterizationQaApproved, parameterizationApprovalEnvironment(capability)));
+if (invocation.parameterizationCleanupRecovery) e2eEnvironment.E2E_PARAMETERIZATION_CLEANUP_RECOVERY = "true";
 if (capabilities[0] === "equipments" && invocation.equipmentsCleanupRecovery) e2eEnvironment.E2E_EQUIPMENTS_CLEANUP_RECOVERY = "true";
 const readOnlyHomologationStatusPath = invocation.readOnlyVisual
   ? resolve(repoRoot, capabilities[0] === "clients" ? "test-results/client-address-read-only" : capabilities[0] === "users" ? "test-results/users-form-header-read-only" : "test-results/design-system-read-only-visual", "homologation-status-" + Date.now() + "-" + process.pid + ".json")
@@ -565,6 +598,7 @@ if (invocation.actionsCleanupRecovery) playwrightArgs.push("--grep=Actions clean
 if (invocation.rolesCleanupRecovery) playwrightArgs.push("--grep=Roles cleanup recovery");
 if (invocation.resourcesCleanupRecovery) playwrightArgs.push("--grep=Resources cleanup recovery");
 if (invocation.equipmentsCleanupRecovery) playwrightArgs.push("--grep=Equipments cleanup recovery");
+if (invocation.parameterizationCleanupRecovery) playwrightArgs.push("--grep=cleanup recovery");
 if (localExecution) playwrightArgs.push("--headed");
 console.log(`[E2E capability] Starting one Playwright run for capabilities: ${capabilities.join(", ")}.`);
 let ownedPlaywrightChild;
@@ -662,12 +696,15 @@ if (localExecution) {
       const journey = await evaluatePreflight({
         ...options, capability: capabilities[0], runId: executionRunId, mutatingApproved,
         preservedCodexConfigSha256: invocation.preservedCodexConfigSha256,
+        preservedWorkingTreeSha256: invocation.preservedWorkingTreeSha256,
         clientMutationApproved: process.env.E2E_CLIENT_QA_MUTATION_APPROVAL === "true",
         actionsMutationApproved: invocation.actionsQaApproved, actionsCleanupRecovery: invocation.actionsCleanupRecovery,
         rolesMutationApproved: invocation.rolesQaApproved, rolesCleanupRecovery: invocation.rolesCleanupRecovery,
         resourcesMutationApproved: invocation.resourcesQaApproved, resourcesCleanupRecovery: invocation.resourcesCleanupRecovery,
         teamsMutationApproved: invocation.teamsQaApproved, userPreferencesMutationApproved: invocation.userPreferencesQaApproved, usersMutationApproved: invocation.usersQaApproved, permissionsMutationApproved: invocation.permissionsQaApproved,
         equipmentsMutationApproved: invocation.equipmentsQaApproved,
+        parameterizationMutationApproved: invocation.parameterizationQaApproved,
+        parameterizationCleanupRecovery: invocation.parameterizationCleanupRecovery,
         equipmentsCleanupRecovery: invocation.equipmentsCleanupRecovery,
         readOnlyVisual: invocation.readOnlyVisual, mockedVisual: invocation.mockedVisual, requiresCredentials: !invocation.mockedVisual,
       });
@@ -688,7 +725,9 @@ if (localExecution) {
       const processCleanupPassed = await cleanupOwnedPlaywright();
       const configIntegrityPassed = invocation.preservedCodexConfigSha256 === null || matchesPreservedCodexConfigSha256(invocation.preservedCodexConfigSha256, getCodexConfigSha256());
       if (!configIntegrityPassed) console.error("[E2E cleanup] Operator Codex config integrity changed during the run.");
-      return processCleanupPassed && configIntegrityPassed;
+      const workingTreeIntegrityPassed = invocation.preservedWorkingTreeSha256 === null || matchesPreservedCodexConfigSha256(invocation.preservedWorkingTreeSha256, getWorkingTreeSnapshotSha256());
+      if (!workingTreeIntegrityPassed) console.error("[E2E cleanup] Preserved working tree changed during the run.");
+      return processCleanupPassed && configIntegrityPassed && workingTreeIntegrityPassed;
     },
     isPortFree: portIsAvailable,
   });

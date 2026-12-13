@@ -26,6 +26,10 @@ const capabilityCodePaths = new Map([
   ["permissions", ["app/(workspace)/permissions/", "domains/operations/permissions/"]],
   ["equipment-types", ["app/(workspace)/equipment-types/", "domains/operations/equipment-types/"]],
   ["equipments", ["app/(workspace)/equipments/", "domains/operations/equipments/"]],
+  ["address-types", ["app/(workspace)/address-types/", "domains/catalogs/address-types/", "domains/operations/parameterization/"]],
+  ["status-domains", ["app/(workspace)/status-types/", "domains/catalogs/status-types/", "domains/operations/parameterization/"]],
+  ["status-definitions", ["app/(workspace)/visit-status/", "domains/catalogs/visit-status/", "domains/operations/parameterization/"]],
+  ["file-types", ["app/(workspace)/file-types/", "domains/platform-admin/file-types/", "domains/operations/parameterization/"]],
   ["clients", ["app/(workspace)/clients/", "app/(workspace)/clients-details/", "app/(workspace)/operations/clients/", "app/(workspace)/operations/clients-details/", "domains/operations/clients/"]],
 ]);
 
@@ -40,6 +44,10 @@ const capabilityTestPaths = new Map([
   ["permissions", ["tests/permissions/", "tests/e2e/permissions-journey.spec.ts"]],
   ["equipment-types", ["tests/equipment-types/", "tests/e2e/equipment-types-journey.spec.ts"]],
   ["equipments", ["tests/equipments/", "tests/e2e/equipments-journey.spec.ts"]],
+  ["address-types", ["tests/e2e/address-types-journey.spec.ts"]],
+  ["status-domains", ["tests/e2e/status-domains-journey.spec.ts"]],
+  ["status-definitions", ["tests/e2e/status-definitions-journey.spec.ts"]],
+  ["file-types", ["tests/e2e/file-types-journey.spec.ts"]],
   ["clients", ["tests/clients/", "tests/e2e/clients-journey.spec.ts", "tests/e2e/client-contact-person-journey.spec.ts", "tests/e2e/client-address-read-only-journey.spec.ts", "tests/e2e/client-address-crud-journey.spec.ts", "tests/e2e/client-address-crud-guard.test.mjs"]],
 ]);
 
@@ -62,6 +70,10 @@ const translationPrefixes = new Map([
   ["permissions.", "permissions"],
   ["equipmentTypes.", "equipment-types"],
   ["equipments.", "equipments"],
+  ["parameterization.address-types.", "address-types"],
+  ["parameterization.status-types.", "status-domains"],
+  ["parameterization.visit-status.", "status-definitions"],
+  ["parameterization.file-types.", "file-types"],
   ["clients.", "clients"],
 ]);
 const sharedTranslationPrefixes = ["hubImage.", "hubSelect."];
@@ -228,6 +240,11 @@ function selectCapabilitiesPlan(files, {
   for (const file of nonCiChanges) {
     if (localeCommonPath.test(file)) continue;
 
+    if (file === "tests/e2e/helpers/parameterization-journey.ts" || file === "tests/e2e/parameterization-cleanup.test.mjs" || file === "scripts/e2e/parameterization-cleanup.mjs" || file === "scripts/e2e/parameterization-cleanup.d.mts") {
+      supportingChanges.push(file);
+      continue;
+    }
+
     let matched = false;
     for (const [capability, paths] of capabilityCodePaths) {
       if (paths.some((path) => matchesPath(file, path))) {
@@ -271,6 +288,13 @@ function selectCapabilitiesPlan(files, {
       throw new Error("E2E scope validation failed: removed locale keys have ambiguous capability impact.");
     }
     for (const key of translationAnalysisResult.changedKeys) {
+      if (key.startsWith("parameterization.") && ![...translationPrefixes.keys()].some((prefix) => key.startsWith(prefix))) {
+        for (const capability of ["address-types", "status-domains", "status-definitions", "file-types"]) {
+          if (!scope.includes(capability)) throw new Error("E2E scope validation failed: shared parameterization translation exceeds declared scope.");
+          changedTestCapabilities.add(capability);
+        }
+        continue;
+      }
       if (key.startsWith("preferences.tabs.")) {
         presentationConsumers.add("user-preferences");
         supportingChanges.push(...localeFiles);
@@ -503,6 +527,11 @@ function selfTest() {
     "tests/e2e/run-lock.test.mjs",
   ], ["equipment-types"]).capabilities, ["equipment-types"]);
   assert.deepEqual(scoped(["domains/operations/roles/roles-page.tsx"], ["roles"]).capabilities, ["roles"]);
+  const parameterizationScope = ["address-types", "status-domains", "status-definitions", "file-types"];
+  for (const [capability, route] of [["address-types", "address-types"], ["status-domains", "status-types"], ["status-definitions", "visit-status"], ["file-types", "file-types"]]) {
+    assert.deepEqual(scoped([`app/(workspace)/${route}/page.tsx`, `tests/e2e/${capability}-journey.spec.ts`], [capability]).capabilities, [capability]);
+  }
+  assert.deepEqual(selectCapabilities(["domains/operations/parameterization/parameterization-page.tsx"], { scope: parameterizationScope, scopeApproved: true }).capabilities, parameterizationScope);
   assert.deepEqual(scoped(["domains/operations/actions/actions-page.tsx"], ["actions"]).capabilities, ["actions"]);
   assert.deepEqual(scoped(["domains/identity/preferences/use-user-preferences.ts", "domains/workspace/workspace-header-controls.tsx", "tests/e2e/workspace-header-theme-journey.spec.ts"], ["user-preferences"]).capabilities, ["user-preferences"]);
   assert.deepEqual(scoped([

@@ -4,3 +4,4 @@ export declare const USERS_QA_API_ORIGIN: string;
 export function isValidUsersQaMutationApproval(value: unknown): value is string;
 export function isExactQaApiTarget(apiBaseUrl: string | undefined, expectedOrigin?: string): boolean;
 export function authorizeCapabilityQaMutation(capability: string, config: Record<string, string | undefined>): { capability: string; apiOrigin: string };
+export function isParameterizationPageWriteAllowed(capability: string, method: string, pathname: string): boolean;

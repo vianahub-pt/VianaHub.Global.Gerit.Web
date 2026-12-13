@@ -1,2 +1,2 @@
-export const addressTypesCatalog = { route: "/catalogs/address-types" } as const;
+export const addressTypesCatalog = { route: "/address-types" } as const;
 

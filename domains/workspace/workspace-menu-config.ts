@@ -10,7 +10,6 @@ import {
   Building2,
   Truck,
   HardHat,
-  FolderKanban,
   FileText,
   Settings,
   Key,
@@ -151,22 +150,10 @@ export function useWorkspaceMenuConfig(): HubMenuSection[] {
             icon: FileText,
           },
           {
-            key: "consentTypes",
-            label: t("workspace.sidebar.consentTypes"),
-            href: "/consent-types",
-            icon: FileText,
-          },
-          {
             key: "fileTypes",
             label: t("workspace.sidebar.fileTypes"),
             href: "/file-types",
             icon: FileStack,
-          },
-          {
-            key: "attachmentCategories",
-            label: t("workspace.sidebar.attachmentCategories"),
-            href: "/attachment-categories",
-            icon: FolderKanban,
           },
           {
             key: "preferences",

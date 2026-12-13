@@ -3,6 +3,10 @@ export const MUTATING_QA_CAPABILITIES = Object.freeze([
   "clients",
   "equipment-types",
   "equipments",
+  "address-types",
+  "status-domains",
+  "status-definitions",
+  "file-types",
   "resources",
   "roles",
   "teams",
@@ -20,6 +24,10 @@ export const MUTATING_QA_APPROVAL_OPTIONS = Object.freeze({
   users: "--users-qa-approved",
   permissions: "--permissions-qa-approved",
   equipments: "--equipments-qa-approved",
+  "address-types": "--address-types-qa-approved",
+  "status-domains": "--status-domains-qa-approved",
+  "status-definitions": "--status-definitions-qa-approved",
+  "file-types": "--file-types-qa-approved",
 });
 
 export const USERS_QA_API_ORIGIN = "https://gerit-api.vianahub.pt";
@@ -46,6 +54,10 @@ const CAPABILITY_APPROVAL_ENVIRONMENTS = Object.freeze({
   "user-preferences": "E2E_USER_PREFERENCES_QA_MUTATION_APPROVAL",
   permissions: "E2E_PERMISSIONS_QA_MUTATION_APPROVAL",
   equipments: "E2E_EQUIPMENTS_QA_MUTATION_APPROVAL",
+  "address-types": "E2E_ADDRESS_TYPES_QA_MUTATION_APPROVAL",
+  "status-domains": "E2E_STATUS_DOMAINS_QA_MUTATION_APPROVAL",
+  "status-definitions": "E2E_STATUS_DEFINITIONS_QA_MUTATION_APPROVAL",
+  "file-types": "E2E_FILE_TYPES_QA_MUTATION_APPROVAL",
 });
 
 export function authorizeCapabilityQaMutation(capability, config) {
@@ -58,4 +70,13 @@ export function authorizeCapabilityQaMutation(capability, config) {
     throw new Error("Mutating journeys require the local E2E web app and exact QA API origin.");
   }
   return { capability, apiOrigin: USERS_QA_API_ORIGIN };
+}
+
+export function isParameterizationPageWriteAllowed(capability, method, pathname) {
+  if (!Object.hasOwn(CAPABILITY_APPROVAL_ENVIRONMENTS, capability) || !["address-types", "status-domains", "status-definitions", "file-types"].includes(capability)) return false;
+  const root = `/api/gerit/v1/${capability}/`;
+  if (method === "POST") return pathname === root;
+  if (method === "PUT" || method === "DELETE") return new RegExp(`^${root}[1-9][0-9]*/$`).test(pathname);
+  if (method === "PATCH") return new RegExp(`^${root}[1-9][0-9]*/(?:activate|deactivate)/$`).test(pathname);
+  return false;
 }

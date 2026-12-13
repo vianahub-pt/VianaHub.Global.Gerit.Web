@@ -1,4 +1,4 @@
 export const platformFileTypesModule = {
-  route: "/platform-admin/file-types",
+  route: "/file-types",
 } as const;
 

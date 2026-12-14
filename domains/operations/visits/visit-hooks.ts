@@ -15,8 +15,18 @@ export interface VisitItem {
   id: number;
   clientId: number;
   clientName: string;
-  visitDate: string;
-  status: string;
+  statusDefinitionId?: number;
+  statusDefinitionName?: string;
+  statusDomainId?: number;
+  statusDomainName?: string;
+  currencyCode: string;
+  title: string | null;
+  description: string | null;
+  startDateTime: string;
+  endDateTime: string | null;
+  estimatedValue: number;
+  realValue: number | null;
+  isActive: boolean;
   createdAt: string;
   updatedAt?: string;
 }

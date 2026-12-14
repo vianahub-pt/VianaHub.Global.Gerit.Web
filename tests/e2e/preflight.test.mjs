@@ -6,13 +6,13 @@ import { MUTATING_QA_CAPABILITIES } from "../../scripts/e2e/mutating-capabilitie
 import { runCapabilityLifecycle } from "../../scripts/e2e/runner-core.mjs";
 
 const git = {
-  root: "C:\\git\\VianaHub.Global.Gerit.Web",
+  root: "C:\\git\\Gerit\\VianaHub.Global.Gerit.Web",
   branch: "feature/equipment-types-crud",
   worktreeCount: 2,
   headSha: "a".repeat(40),
   worktrees: [
-    `worktree C:\\git\\VianaHub.Global.Gerit.Web\nHEAD ${"a".repeat(40)}\nbranch refs/heads/feature/equipment-types-crud`,
-    `worktree C:\\git\\VianaHub.Global.Gerit.Web-client-address-layout\nHEAD ${"b".repeat(40)}\nbranch refs/heads/feature/client-address-form-layout`,
+    `worktree C:\\git\\Gerit\\VianaHub.Global.Gerit.Web\nHEAD ${"a".repeat(40)}\nbranch refs/heads/feature/equipment-types-crud`,
+    `worktree C:\\git\\Gerit\\VianaHub.Global.Gerit.Web-client-address-layout\nHEAD ${"b".repeat(40)}\nbranch refs/heads/feature/client-address-form-layout`,
   ],
   dirty: false,
   changedFiles: [],
@@ -583,7 +583,7 @@ test("Equipments preflight preserves only the exact operator Codex config snapsh
 });
 
 test("mutating capability contracts authorize only explicit per-capability QA opt-ins", async () => {
-  assert.deepEqual(new Set(MUTATING_QA_CAPABILITIES), new Set(["actions", "clients", "equipment-types", "equipments", "permissions", "resources", "roles", "teams", "user-preferences", "users"]));
+  assert.deepEqual(new Set(MUTATING_QA_CAPABILITIES), new Set(["actions", "clients", "equipment-types", "equipments", "address-types", "status-domains", "status-definitions", "file-types", "permissions", "resources", "roles", "teams", "user-preferences", "users"]));
   const specs = {
     teams: await readFile("tests/e2e/teams-journey.spec.ts", "utf8"),
     "user-preferences": await readFile("tests/e2e/user-preferences-journey.spec.ts", "utf8"),
@@ -744,6 +744,40 @@ test("mutating capability contracts authorize only explicit per-capability QA op
   const unknown = await evaluatePreflight({ ...valid, capability: "unknown", mutatingApproved: true });
   assert.equal(unknown.checks.capabilityAllowed, false);
   assert.equal(unknown.authorization, "MUTATING_AUTHORIZATION_PENDING");
+});
+
+test("parameterization preflight binds each journey to its own opt-in, manifest and exact QA target", async () => {
+  for (const capability of ["address-types", "status-domains", "status-definitions", "file-types"]) {
+    const options = { ...valid, capability, mutatingApproved: true, parameterizationMutationApproved: false,
+      readText: async (path) => readFile(String(path), "utf8") };
+    const pending = await evaluatePreflight(options);
+    assert.equal(pending.authorization, "MUTATING_AUTHORIZATION_PENDING", capability);
+    const approved = await evaluatePreflight({ ...options, parameterizationMutationApproved: true });
+    assert.equal(approved.authorization, "MUTATING_AUTHORIZATION_CONFIRMED", capability);
+    assert.equal(approved.checks.cleanupPlan, true, capability);
+    assert.equal((await evaluatePreflight({ ...options, parameterizationMutationApproved: true, config: { ...config, GERIT_API_BASE_URL: "https://example.invalid" } })).authorization, "MUTATING_AUTHORIZATION_PENDING", capability);
+    const dirty = await evaluatePreflight({ ...options, parameterizationMutationApproved: true,
+      git: { ...git, dirty: true, changedFiles: ["domains/workspace/dashboard/gerit-dashboard-home.tsx"] } });
+    assert.equal(dirty.checks.workingTreePreserved, false, capability);
+    const snapshot = "b".repeat(64);
+    const preserved = await evaluatePreflight({ ...options, parameterizationMutationApproved: true,
+      preservedCodexConfigSha256: snapshot,
+      git: { ...git, dirty: true, codexConfigSha256: snapshot, changedFiles: [".codex/config.toml", "tests/e2e/helpers/parameterization-journey.ts"] } });
+    assert.equal(preserved.checks.preservedCodexConfigSnapshot, true, capability);
+    assert.equal(preserved.checks.workingTreePreserved, true, capability);
+    const changed = await evaluatePreflight({ ...options, parameterizationMutationApproved: true,
+      preservedCodexConfigSha256: snapshot,
+      git: { ...git, dirty: true, codexConfigSha256: "c".repeat(64), changedFiles: [".codex/config.toml", "tests/e2e/helpers/parameterization-journey.ts"] } });
+    assert.equal(changed.checks.preservedCodexConfigSnapshot, false, capability);
+    assert.equal(changed.checks.workingTreePreserved, false, capability);
+    const pendingState = { status: "pending", manifest: { records: [{ status: "pending" }] } };
+    const ordinaryWithPending = await evaluatePreflight({ ...options, parameterizationMutationApproved: true, readParameterizationCleanupState: async () => pendingState });
+    assert.equal(ordinaryWithPending.authorization, "MUTATING_AUTHORIZATION_PENDING", capability);
+    const recovery = await evaluatePreflight({ ...options, parameterizationMutationApproved: true, parameterizationCleanupRecovery: true, readParameterizationCleanupState: async () => pendingState });
+    assert.equal(recovery.authorization, "MUTATING_AUTHORIZATION_CONFIRMED", capability);
+    const recoveryWithoutPending = await evaluatePreflight({ ...options, parameterizationMutationApproved: true, parameterizationCleanupRecovery: true });
+    assert.equal(recoveryWithoutPending.authorization, "MUTATING_AUTHORIZATION_PENDING", capability);
+  }
 });
 
 test("preflight separates read-only authorization from pending mutating authorization", async () => {

@@ -74,6 +74,22 @@ Todos os exemplos usam o runner oficial. Em Windows local, o runner prepara o bu
 
 Use um UUID novo em cada execução. Não reutilize nem grave o UUID em .env.e2e.local.
 
+### Parametrização
+
+AddressTypes (`address-types`), StatusDomain (`status-domains`), StatusDefinition (`status-definitions`) e FileTypes (`file-types`) usam uma execução separada por capability. No Windows Host autorizado, escolher um slug e passar o respetivo opt-in:
+
+    $env:E2E_VISUAL = "true"
+    npm run test:e2e:capability -- --scope address-types --mutating-approved --address-types-qa-approved address-types
+    npm run test:e2e:capability -- --scope status-domains --mutating-approved --status-domains-qa-approved status-domains
+    npm run test:e2e:capability -- --scope status-definitions --mutating-approved --status-definitions-qa-approved status-definitions
+    npm run test:e2e:capability -- --scope file-types --mutating-approved --file-types-qa-approved file-types
+
+Cada execução exige a origem QA exata, identidade e grants próprios, e um manifest limpo em `.e2e-debug/<slug>-journey/cleanup-manifest.json`. O POST fica registado antes do envio; o DELETE da UI fica registado antes da confirmação. O cleanup verifica ID, marcador e tenant quando o DTO o expõe, lista autenticada, HTTP 200 no DELETE e HTTP 410 na leitura posterior. Um DELETE ambíguo nunca é repetido automaticamente.
+
+Se um manifest válido ficar pendente, a recuperação usa o mesmo comando com `--parameterization-cleanup-recovery` antes do slug final. Esta opção só tenta reconciliar o registo da execução anterior; não cria dados. Uma ausência ou ambiguidade do marcador bloqueia a recuperação e exige análise manual.
+
+Se `.codex/config.toml` estiver alterado, acrescentar `--preserve-codex-config-sha256 <SHA-256>` ao comando aprovado. O runner compara o snapshot antes, durante e depois da execução. O preflight continua a rejeitar alterações fora da allowlist da capability selecionada.
+
 Para verificar apenas os pré-requisitos mutativos antes do build, o preflight aceita --stage prepare, por exemplo:
 
     node scripts/e2e/preflight.mjs teams --mode mutating --stage prepare --mutating-approved --teams-qa-approved

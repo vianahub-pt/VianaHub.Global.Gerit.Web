@@ -61,7 +61,7 @@ export function ResourceFormPage({ resourceId }: ResourceFormPageProps) {
   const requestSequence = useRef(0);
   const normalizedRoles = roles.map((role) => role.trim().toLowerCase());
   const canManage = normalizedRoles.some((role) => ["admin", "backoffice", "manager"].includes(role));
-  const canRead = ["admin", "backoffice", "manager"].some((role) => normalizedRoles.includes(role)) && hasPermission("Resources", "GetBy");
+  const canRead = ["admin", "backoffice", "manager"].some((role) => normalizedRoles.includes(role)) && hasPermission("Resources", "Read");
   const canCreate = canManage && hasPermission("Resources", "Create");
   const canUpdate = canManage && hasPermission("Resources", "Update");
   const canDelete = canManage && hasPermission("Resources", "Delete");

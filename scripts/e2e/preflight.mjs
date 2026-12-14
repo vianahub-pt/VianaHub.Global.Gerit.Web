@@ -19,7 +19,7 @@ import { readParameterizationManifest } from "./parameterization-cleanup.mjs";
 const PARAMETERIZATION_CAPABILITIES = new Set(["address-types", "status-domains", "status-definitions", "file-types"]);
 const PARAMETERIZATION_WORKING_FILES = new Set([
   "docs/e2e-preflight.md", "docs/governance/workspace/AGENTS.md", "docs/governance/workspace/PLAYWRIGHT_AGENTS.md",
-  "domains/catalogs/address-types/index.ts", "domains/catalogs/attachment-categories/index.ts", "domains/catalogs/index.ts", "domains/catalogs/status-types/index.ts", "domains/catalogs/visit-status/index.ts",
+  "domains/catalogs/address-types/index.ts", "domains/catalogs/index.ts", "domains/catalogs/status-types/index.ts", "domains/catalogs/visit-status/index.ts",
   "domains/operations/clients/client-models.ts", "domains/operations/clients/client-utils.ts", "domains/operations/clients/clients-create.tsx", "domains/operations/clients/clients-details.tsx", "domains/operations/parameterization/parameterization-page.tsx", "domains/operations/visits/visit-hooks.ts", "domains/platform-admin/file-types/index.ts", "domains/workspace/workspace-menu-config.ts",
   "src/domains/catalogs/catalog-models.ts", "src/domains/operations/visits/visit-models.ts", "src/domains/operations/visits/visit-utils.ts",
   ...["address-types", "file-types", "status-types", "visit-status"].map((item) => `app/(workspace)/${item}/page.tsx`),

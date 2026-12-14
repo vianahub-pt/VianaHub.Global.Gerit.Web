@@ -58,7 +58,9 @@ export function normalizeVisit(payload: unknown): VisitItem | null {
         : 0;
 
   const visitDate =
-    typeof candidate.visitDate === "string"
+    typeof candidate.startDateTime === "string"
+      ? candidate.startDateTime
+      : typeof candidate.visitDate === "string"
       ? candidate.visitDate
       : typeof candidate.visit_date === "string"
         ? candidate.visit_date
@@ -66,16 +68,10 @@ export function normalizeVisit(payload: unknown): VisitItem | null {
           ? candidate.date
           : "";
 
-  const visitStatusRaw = typeof candidate.visitStatus === "string"
-    ? candidate.visitStatus
-    : typeof candidate.status === "string"
-      ? candidate.status
-      : "Scheduled";
-
-  const visitStatus: VisitItem["visitStatus"] =
-    ["Scheduled", "InProgress", "Completed", "Cancelled"].includes(visitStatusRaw)
-      ? (visitStatusRaw as VisitItem["visitStatus"])
-      : "Scheduled";
+  const statusDefinitionId = typeof candidate.statusDefinitionId === "number" ? candidate.statusDefinitionId : undefined;
+  const statusDomainId = typeof candidate.statusDomainId === "number" ? candidate.statusDomainId : undefined;
+  const statusDefinitionName = typeof candidate.statusDefinitionName === "string" ? candidate.statusDefinitionName : undefined;
+  const statusDomainName = typeof candidate.statusDomainName === "string" ? candidate.statusDomainName : undefined;
 
   const notes =
     typeof candidate.notes === "string" ? candidate.notes : null;
@@ -114,7 +110,10 @@ export function normalizeVisit(payload: unknown): VisitItem | null {
     employeeId,
     teamId,
     visitDate,
-    visitStatus,
+    ...(statusDefinitionId !== undefined ? { statusDefinitionId } : {}),
+    ...(statusDefinitionName !== undefined ? { statusDefinitionName } : {}),
+    ...(statusDomainId !== undefined ? { statusDomainId } : {}),
+    ...(statusDomainName !== undefined ? { statusDomainName } : {}),
     notes,
     isActive: Boolean(isActiveValue),
     active: Boolean(isActiveValue),

@@ -2,15 +2,6 @@
 
 /* ---------- Visit Types ---------- */
 
-export type VisitStatus = "Scheduled" | "InProgress" | "Completed" | "Cancelled";
-
-export const VisitStatus = {
-  Scheduled: "Scheduled" as VisitStatus,
-  InProgress: "InProgress" as VisitStatus,
-  Completed: "Completed" as VisitStatus,
-  Cancelled: "Cancelled" as VisitStatus,
-} as const;
-
 export interface VisitItem {
   id: number;
   visitId?: number;
@@ -20,7 +11,10 @@ export interface VisitItem {
   employeeId: number;
   teamId: number;
   visitDate: string;
-  visitStatus: VisitStatus;
+  statusDefinitionId?: number;
+  statusDefinitionName?: string;
+  statusDomainId?: number;
+  statusDomainName?: string;
   notes?: string | null;
   isActive: boolean;
   active?: boolean;
@@ -34,7 +28,8 @@ export interface VisitFormState {
   employeeId: number;
   teamId: number;
   visitDate: string;
-  visitStatus: VisitStatus;
+  statusDefinitionId: number;
+  statusDomainId: number;
   notes: string;
   isActive: boolean;
 }
@@ -45,7 +40,8 @@ export const initialVisitFormState: VisitFormState = {
   employeeId: 0,
   teamId: 0,
   visitDate: "",
-  visitStatus: "Scheduled",
+  statusDefinitionId: 0,
+  statusDomainId: 0,
   notes: "",
   isActive: true,
 };
@@ -56,7 +52,7 @@ export type VisitSortColumn =
   | "employeeId"
   | "teamId"
   | "visitDate"
-  | "visitStatus"
+  | "statusDefinitionName"
   | "isActive"
   | "createdAt";
 

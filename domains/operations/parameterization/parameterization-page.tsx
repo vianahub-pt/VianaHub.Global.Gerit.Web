@@ -1,20 +1,20 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/platform/auth";
 import { useTranslation } from "@/platform/i18n";
 import { SUPPORTED_LANGUAGES, type Language } from "@/platform/i18n/language";
 import { useToast } from "@/shared/feedback";
 import { HubGrid, type HubGridColumn, type RowDensity } from "@/shared/hub-grid";
-import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
-import { Input } from "@/shared/ui/input";
-import { HubSwitch } from "@/shared/ui/hub-switch";
+import { Button, ConfirmDialog, HubSelect, HubSwitch, Input, Textarea } from "@/shared/ui";
+import { ArrowLeft, FileUp, Loader2, Power, PowerOff, Save, SquarePen, Trash2, UserRoundPlus } from "lucide-react";
 
 type CatalogKind = "address-types" | "status-types" | "visit-status" | "file-types";
 type CatalogRow = { id: number; name: string; code?: string; mimeType?: string; extension?: string; isActive: boolean; statusDomainId?: number; displayOrder?: number; isSystem?: boolean };
 type FormValues = { name: string; description: string; mimeType: string; extension: string; displayOrder: string; isSystem: boolean; isActive: boolean };
 const languages = SUPPORTED_LANGUAGES;
+const languageOptions = languages.map((language) => ({ value: language, label: language }));
 const emptyTranslations = () => Object.fromEntries(languages.map((language) => [language, { name: "", description: "" }])) as Record<Language, { name: string; description: string }>;
 const emptyForm: FormValues = { name: "", description: "", mimeType: "", extension: "", displayOrder: "0", isSystem: false, isActive: true };
 const MANAGER_ROLES = ["admin", "backoffice", "manager"];
@@ -77,6 +77,8 @@ export function ParameterizationPage({ kind, mode = "list", recordId }: { kind: 
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
   const [density, setDensity] = useState<RowDensity>("medium");
   const [busyId, setBusyId] = useState<number | null>(null);
+  const [bulkUploading, setBulkUploading] = useState(false);
+  const bulkInputRef = useRef<HTMLInputElement>(null);
   const [deleteTarget, setDeleteTarget] = useState<CatalogRow | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(recordId ?? null);
@@ -109,7 +111,7 @@ export function ParameterizationPage({ kind, mode = "list", recordId }: { kind: 
         resolvedVisitDomainId = Number(matches[0].id);
         setVisitDomainId(resolvedVisitDomainId);
       }
-      const query = new URLSearchParams({ Search: kind === "file-types" ? "" : search.trim(), PageNumber: String(kind === "file-types" ? 1 : page), PageSize: String(kind === "file-types" ? 100 : pageSize), SortBy: sortBy, SortDirection: sortDirection });
+      const query = new URLSearchParams({ Search: search.trim(), PageNumber: String(page), PageSize: String(pageSize), SortBy: sortBy, SortDirection: sortDirection });
       if (filter !== "all") query.set("IsActive", filter === "active" ? "true" : "false");
       const response = kind === "visit-status"
         ? await fetchWithAuth(`${endpoint}/`, { method: "GET", cache: "no-store" })
@@ -130,16 +132,7 @@ export function ParameterizationPage({ kind, mode = "list", recordId }: { kind: 
         setTotalItems(filteredCount); setTotalPages(Math.max(1, Math.ceil(filteredCount / pageSize)));
         next = next.slice((page - 1) * pageSize, page * pageSize);
       } else {
-        if (kind === "file-types" && search.trim()) {
-          const term = search.trim().toLocaleLowerCase();
-          next = next.filter((item) => `${item.name} ${item.code ?? ""} ${item.mimeType ?? ""} ${item.extension ?? ""}`.toLocaleLowerCase().includes(term));
-        }
-        if (filter !== "all") next = next.filter((item) => item.isActive === (filter === "active"));
-        if (kind === "file-types") {
-          setTotalItems(next.length);
-          setTotalPages(Math.max(1, Math.ceil(next.length / pageSize)));
-          next = next.slice((page - 1) * pageSize, page * pageSize);
-        }
+        if (filter !== "all" && !isRecord(payload)) next = next.filter((item) => item.isActive === (filter === "active"));
       }
       setItems(next);
       if (kind !== "visit-status") {
@@ -151,6 +144,26 @@ export function ParameterizationPage({ kind, mode = "list", recordId }: { kind: 
       toast({ title: t("parameterization.errors.title"), description: error instanceof Error ? error.message : t("parameterization.errors.load"), variant: "destructive" });
     } finally { setLoading(false); }
   }, [can, canReadVisitDomain, endpoint, fetchWithAuth, filter, kind, page, pageSize, search, sortBy, sortDirection, t, toast, visitDomainId]);
+
+  const bulkUpload = async (file: File | null) => {
+    if (!file || bulkUploading || (kind !== "address-types" && kind !== "file-types") || !can("Import")) return;
+    if (!file.name.toLowerCase().endsWith(".csv") || file.size === 0) {
+      toast({ title: t("parameterization.errors.title"), description: t("parameterization.bulk.csvOnly"), variant: "destructive" });
+      return;
+    }
+    setBulkUploading(true);
+    try {
+      const body = new FormData();
+      body.append("file", file);
+      const response = await fetchWithAuth(`${endpoint}/bulk-upload/`, { method: "POST", body });
+      const payload = await response?.json().catch(() => null) as unknown;
+      if (!response?.ok || payload !== true) throw new Error(t("parameterization.bulk.error"));
+      toast({ title: t("parameterization.toasts.success"), description: t("parameterization.bulk.success") });
+      await load();
+    } catch (error) {
+      toast({ title: t("parameterization.errors.title"), description: error instanceof Error ? error.message : t("parameterization.bulk.error"), variant: "destructive" });
+    } finally { setBulkUploading(false); }
+  };
 
   useEffect(() => { if (!isHydrating && isAuthenticated) void load(); }, [isAuthenticated, isHydrating, load]);
 
@@ -232,18 +245,17 @@ export function ParameterizationPage({ kind, mode = "list", recordId }: { kind: 
     finally { setBusyId(null); }
   };
 
-  const renderActions = (item: CatalogRow) => <div className="flex items-center justify-end gap-2">
-    {can("Update") && can("Read") ? <button type="button" disabled={busyId === item.id} onClick={() => mode === "list" ? router.push(`${routes[kind]}/${item.id}/`) : setEditingId(item.id)} className="rounded px-2 py-1 text-sm text-primary hover:bg-accent">{t("parameterization.actions.edit")}</button> : null}
-    {can(item.isActive ? "Deactivate" : "Activate") ? <button type="button" disabled={busyId === item.id} onClick={() => void toggle(item)} className="rounded px-2 py-1 text-sm text-primary hover:bg-accent">{t(item.isActive ? "parameterization.actions.deactivate" : "parameterization.actions.activate")}</button> : null}
-    {can("Delete") ? <button type="button" disabled={busyId === item.id} onClick={() => { setDeleteTarget(item); setDeleteOpen(true); }} className="rounded px-2 py-1 text-sm text-destructive hover:bg-accent">{t("parameterization.actions.delete")}</button> : null}
+  const renderActions = (item: CatalogRow) => <div className="flex items-center justify-end gap-1">
+    {can("Update") && can("Read") ? <Button type="button" variant="ghost" size="icon" disabled={busyId === item.id} onClick={(event) => { event.stopPropagation(); router.push(`${routes[kind]}/${item.id}/`); }} title={t("parameterization.actions.edit")} aria-label={t("parameterization.actions.edit")}><SquarePen className="h-4 w-4" aria-hidden="true" /></Button> : null}
+    {can(item.isActive ? "Deactivate" : "Activate") ? <Button type="button" variant="ghost" size="icon" disabled={busyId === item.id} onClick={(event) => { event.stopPropagation(); void toggle(item); }} title={t(item.isActive ? "parameterization.actions.deactivate" : "parameterization.actions.activate")} aria-label={t(item.isActive ? "parameterization.actions.deactivate" : "parameterization.actions.activate")}>{busyId === item.id ? <Loader2 className="h-4 w-4 animate-spin" /> : item.isActive ? <PowerOff className="h-4 w-4 text-destructive" /> : <Power className="h-4 w-4 text-success" />}</Button> : null}
+    {can("Delete") ? <Button type="button" variant="ghost" size="icon" disabled={busyId === item.id} onClick={(event) => { event.stopPropagation(); setDeleteTarget(item); setDeleteOpen(true); }} title={t("parameterization.actions.delete")} aria-label={t("parameterization.actions.delete")}><Trash2 className="h-4 w-4 text-destructive" aria-hidden="true" /></Button> : null}
   </div>;
 
   return <div data-testid="parameterization-page-root" className="flex min-h-0 flex-1 flex-col overflow-hidden">
     <div className="gerit-calendar-scrollbar min-h-0 flex-1 overflow-auto bg-background px-4 py-4 sm:px-6 dark:bg-background">
-      <div className="mb-5 overflow-hidden rounded-sm border border-border/80 bg-card shadow-none dark:border-border dark:bg-card dark:shadow-none"><div className="flex items-center justify-between gap-4 border-b border-border/70 bg-muted px-6 py-5 dark:border-border dark:bg-muted"><div><h1 className="text-3xl font-semibold tracking-gerit-page-title text-foreground dark:text-foreground">{t(`parameterization.${kind}.title`)}</h1><p className="mt-1 text-sm uppercase tracking-gerit-overline text-muted-foreground dark:text-muted-foreground">{t(`parameterization.${kind}.subtitle`)}</p></div>{mode === "list" && can("Create") ? <button type="button" onClick={() => router.push(`${routes[kind]}/new/`)} className="inline-flex h-10 items-center rounded-sm bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary-hover">{t("parameterization.actions.create")}</button> : null}</div></div>
+    <div className="mb-5 overflow-hidden rounded-sm border border-border/80 bg-card shadow-none dark:border-border dark:bg-card dark:shadow-none"><div className="flex flex-wrap items-center justify-between gap-4 border-b border-border/70 bg-muted px-6 py-5 dark:border-border dark:bg-muted"><div><h1 className="text-3xl font-semibold tracking-gerit-page-title text-foreground dark:text-foreground">{t(`parameterization.${kind}.title`)}</h1><p className="mt-1 text-sm uppercase tracking-gerit-overline text-muted-foreground dark:text-muted-foreground">{t(`parameterization.${kind}.subtitle`)}</p></div>{mode === "list" ? <div className="flex flex-wrap gap-2">{can("Import") && (kind === "address-types" || kind === "file-types") ? <><Button type="button" variant="outline" disabled={bulkUploading} onClick={() => bulkInputRef.current?.click()}>{bulkUploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileUp className="h-4 w-4" aria-hidden="true" />}{t("parameterization.bulk.label")}</Button><input ref={bulkInputRef} type="file" accept=".csv,text/csv" className="sr-only" aria-label={t("parameterization.bulk.label")} disabled={bulkUploading} onChange={(event) => { void bulkUpload(event.currentTarget.files?.[0] ?? null); event.currentTarget.value = ""; }} /></> : null}{can("Create") ? <Button type="button" onClick={() => router.push(`${routes[kind]}/new/`)}><UserRoundPlus className="h-4 w-4" aria-hidden="true" />{t("parameterization.actions.add")}</Button> : null}</div> : null}</div></div>
     {mode === "form" && can(editingId === null ? "Create" : "Update") && (kind !== "visit-status" || canReadVisitDomain) ? <section className="rounded-lg border border-border bg-card p-4">
-      <button type="button" onClick={() => router.push(`${routes[kind]}/`)} className="mb-4 rounded-sm border border-input bg-card px-4 py-2 text-sm font-semibold text-foreground hover:border-ring">{t("parameterization.actions.cancel")}</button>
-      <h2 className="mb-4 text-lg font-medium text-foreground">{t(editingId === null ? "parameterization.actions.create" : "parameterization.actions.edit")}</h2>
+      <h2 className="mb-4 text-lg font-medium text-foreground">{t(editingId === null ? "parameterization.actions.create" : "parameterization.actions.edit")} — {t(`parameterization.${kind}.title`)}</h2>
       {editingId !== null && kind === "visit-status" ? <p className="mb-3 text-sm text-muted-foreground">{t("parameterization.translationEditUnavailable")}</p> : null}
       <form onSubmit={(event) => void save(event)} className="space-y-4">
         {kind === "file-types" ? <div className="grid gap-4 sm:grid-cols-2">
@@ -257,19 +269,21 @@ export function ParameterizationPage({ kind, mode = "list", recordId }: { kind: 
           <div className="grid gap-4 md:grid-cols-2">
           {editingId === null ? <fieldset className="space-y-3 rounded-md border border-border p-3 md:col-span-2">
             <legend className="px-1 text-sm font-medium text-foreground">{t("parameterization.fields.translation")}</legend>
-            <div className="flex flex-wrap gap-2">{languages.map((language) => <button key={language} type="button" aria-pressed={translationLanguage === language} onClick={() => setTranslationLanguage(language)} className="rounded border border-border px-3 py-1 text-sm aria-pressed:bg-primary aria-pressed:text-primary-foreground">{language}{translations[language].name.trim() ? " ✓" : ""}</button>)}</div>
+            <HubSelect id={`${kind}-translation-language`} label={t("parameterization.fields.language")} options={languageOptions} value={translationLanguage} onValueChange={(value) => setTranslationLanguage(value as Language)} searchable />
             <label className="space-y-1 text-sm text-foreground">{t("parameterization.fields.name")}<Input required={translationLanguage === "en-US"} maxLength={200} value={translations[translationLanguage].name} onChange={(event) => setTranslations({ ...translations, [translationLanguage]: { ...translations[translationLanguage], name: event.target.value } })} /></label>
-            <label className="space-y-1 text-sm text-foreground">{t("parameterization.fields.description")}<Input maxLength={500} value={translations[translationLanguage].description} onChange={(event) => setTranslations({ ...translations, [translationLanguage]: { ...translations[translationLanguage], description: event.target.value } })} /></label>
-          </fieldset> : kind !== "visit-status" ? <div className="grid gap-4 sm:grid-cols-2"><label className="space-y-1 text-sm text-foreground">{t("parameterization.fields.name")}<Input required maxLength={200} value={values.name} onChange={(event) => setValues({ ...values, name: event.target.value })} /></label><label className="space-y-1 text-sm text-foreground">{t("parameterization.fields.description")}<Input maxLength={500} value={values.description} onChange={(event) => setValues({ ...values, description: event.target.value })} /></label></div> : null}
+            <label className="space-y-1 text-sm text-foreground">{t("parameterization.fields.description")}<Textarea maxLength={500} rows={3} value={translations[translationLanguage].description} onChange={(event) => setTranslations({ ...translations, [translationLanguage]: { ...translations[translationLanguage], description: event.target.value } })} /></label>
+          </fieldset> : kind !== "visit-status" ? <div className="grid gap-4 sm:grid-cols-12"><label className="space-y-1 text-sm text-foreground sm:col-span-8">{t("parameterization.fields.name")}<Input required maxLength={200} value={values.name} onChange={(event) => setValues({ ...values, name: event.target.value })} /></label><HubSwitch id={`${kind}-active-inline`} label={t("parameterization.fields.active")} checked={values.isActive} onCheckedChange={(checked) => setValues({ ...values, isActive: checked })} disabled={busyId === -1} /><label className="space-y-1 text-sm text-foreground sm:col-span-12">{t("parameterization.fields.description")}<Textarea maxLength={500} rows={3} value={values.description} onChange={(event) => setValues({ ...values, description: event.target.value })} /></label></div> : null}
           </div>
         </>}
         <HubSwitch id={`${kind}-active`} label={t("parameterization.fields.active")} checked={values.isActive} onCheckedChange={(checked) => setValues({ ...values, isActive: checked })} disabled={busyId === -1} />
-        <button type="submit" disabled={busyId === -1} className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50">{busyId === -1 ? t("parameterization.loading") : t(editingId === null ? "parameterization.actions.create" : "parameterization.actions.save")}</button>
-        {editingId !== null ? <button type="button" onClick={() => { setEditingId(null); setValues(emptyForm); }} className="ml-2 rounded-md border border-border px-4 py-2 text-sm text-foreground">{t("parameterization.actions.cancel")}</button> : null}
+        <div className="flex flex-wrap gap-3">
+          <Button type="button" variant="outline" onClick={() => router.push(`${routes[kind]}/`)} disabled={busyId === -1}><ArrowLeft className="h-4 w-4" aria-hidden="true" />{t("parameterization.actions.back")}</Button>
+          <Button type="submit" disabled={busyId === -1}><Save className="h-4 w-4" aria-hidden="true" />{busyId === -1 ? t("parameterization.loading") : t("parameterization.actions.save")}</Button>
+        </div>
       </form>
     </section> : null}
-    {mode === "list" ? <section className="rounded-lg border border-border bg-card p-3">
-      <HubGrid columns={columns} items={items} renderRowCells={(item) => [<span key="name">{item.name}</span>, ...(kind === "file-types" ? [<span key="code">{item.extension ?? item.mimeType ?? item.code ?? "—"}</span>] : [])]} renderStatus={(item) => <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${item.isActive ? "bg-success-soft text-success-soft-foreground" : "bg-destructive-soft text-destructive-soft-foreground"}`}>{t(item.isActive ? "parameterization.fields.active" : "parameterization.fields.inactive")}</span>} statusColumnLabel={t("parameterization.table.status")} renderActions={renderActions} actionsColumnLabel={t("parameterization.table.actions")} rowDensity={density} densityOptions={[{ key: "compact", label: t("hubgrid.density.compact") }, { key: "medium", label: t("hubgrid.density.medium") }, { key: "expanded", label: t("hubgrid.density.expanded") }]} onDensityChange={setDensity} sortBy={sortBy} sortDirection={sortDirection} onSort={(column) => { setSortBy(column); setSortDirection(sortDirection === "asc" ? "desc" : "asc"); setPage(1); }} statusFilter={filter} statusFilterOptions={[{ value: "all", label: t("parameterization.filters.all") }, { value: "active", label: t("parameterization.filters.active") }, { value: "inactive", label: t("parameterization.filters.inactive") }]} onStatusFilterChange={(value) => { setFilter(value); setPage(1); }} statusFilterLabel={t("parameterization.filters.status")} searchValue={search} onSearchChange={(value) => { setSearch(value); setPage(1); }} searchPlaceholder={t("parameterization.filters.search")} loading={loading} loadingText={t("parameterization.loading")} emptyText={t("parameterization.empty")} pageCaption={t("hubgrid.itemsLabel", { count: totalItems })} page={page} totalPages={totalPages} pageButtons={pageButtons} onPageChange={setPage} pageSize={pageSize} pageSizeOptions={[10, 20, 50, 100]} onPageSizeChange={(value) => { setPageSize(value); setPage(1); }} paginationPreviousLabel={t("hubgrid.previous")} paginationNextLabel={t("hubgrid.next")} paginationPageLabel={t("hubgrid.page")} paginationPerPageLabel={t("hubgrid.perPage")} getRowKey={(item) => item.id} />
+    {mode === "list" ? <section>
+      <HubGrid columns={columns} items={items} renderRowCells={(item) => [<span key="name">{item.name}</span>, ...(kind === "file-types" ? [<span key="code">{item.extension ?? item.mimeType ?? item.code ?? "—"}</span>] : [])]} renderStatus={(item) => <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${item.isActive ? "bg-success-soft text-success-soft-foreground" : "bg-destructive-soft text-destructive-soft-foreground"}`}>{t(item.isActive ? "parameterization.fields.active" : "parameterization.fields.inactive")}</span>} statusColumnLabel={t("parameterization.table.status")} renderActions={renderActions} actionsColumnLabel={t("parameterization.table.actions")} rowDensity={density} densityOptions={[{ key: "compact", label: t("hubgrid.density.compact") }, { key: "medium", label: t("hubgrid.density.medium") }, { key: "expanded", label: t("hubgrid.density.expanded") }]} onDensityChange={setDensity} sortBy={sortBy} sortDirection={sortDirection} onSort={(column) => { setSortBy(column); setSortDirection(sortDirection === "asc" ? "desc" : "asc"); setPage(1); }} statusFilter={filter} statusFilterOptions={[{ value: "all", label: t("parameterization.filters.all") }, { value: "active", label: t("parameterization.filters.active") }, { value: "inactive", label: t("parameterization.filters.inactive") }]} onStatusFilterChange={(value) => { setFilter(value); setPage(1); }} statusFilterLabel={t("parameterization.filters.status")} searchValue={search} onSearchChange={(value) => { setSearch(value); setPage(1); }} searchPlaceholder={t("parameterization.filters.search")} loading={loading} loadingText={t("parameterization.loading")} emptyText={t("parameterization.empty")} pageCaption={t("hubgrid.itemsLabel", { count: totalItems })} page={page} totalPages={totalPages} pageButtons={pageButtons} onPageChange={setPage} pageSize={pageSize} pageSizeOptions={[10, 20, 50, 100]} onPageSizeChange={(value) => { setPageSize(value); setPage(1); }} paginationPreviousLabel={t("hubgrid.previous")} paginationNextLabel={t("hubgrid.next")} paginationPageLabel={t("hubgrid.page")} paginationPerPageLabel={t("hubgrid.perPage")} getRowKey={(item) => item.id} onRowClick={(item) => router.push(`${routes[kind]}/${item.id}/`)} />
     </section> : null}
     <ConfirmDialog open={deleteOpen} onOpenChange={setDeleteOpen} title={t("parameterization.actions.delete")} description={t("parameterization.confirm.delete", { name: deleteTarget?.name ?? "" })} confirmLabel={t("parameterization.actions.delete")} cancelLabel={t("parameterization.actions.cancel")} onConfirm={() => void remove()} />
     </div>

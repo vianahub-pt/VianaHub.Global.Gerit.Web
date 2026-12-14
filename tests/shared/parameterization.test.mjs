@@ -44,3 +44,16 @@ test("parameterization CRUD uses existing grants and REST resources", async () =
   assert.match(page, /useToast/);
   assert.match(page, /router\.push\(`\$\{routes\[kind\]\}\/`\)/);
 });
+
+test("parameterization follows the consolidated list and form design system", async () => {
+  const page = await read("../../domains/operations/parameterization/parameterization-page.tsx");
+  assert.match(page, /onRowClick=\{\(item\) => router\.push/);
+  assert.match(page, /<HubSelect[^>]+translation-language/);
+  assert.match(page, /<Textarea/);
+  assert.match(page, /<Button type="button" variant="outline"/);
+  assert.match(page, /event\.stopPropagation\(\)/);
+  assert.match(page, /bulk-upload\//);
+  assert.match(page, /kind === "address-types" \|\| kind === "file-types"/);
+  assert.doesNotMatch(page, /PageSize: String\(kind === "file-types" \? 100/);
+  assert.doesNotMatch(page, /translations\.map\(\(language\)/);
+});

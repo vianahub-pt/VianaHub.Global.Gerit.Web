@@ -203,15 +203,16 @@ export function defineParameterizationJourney(capability: Capability) {
       await expect(page).toHaveURL(new RegExp(`/${routes[capability]}/$`));
       await expect(page.getByTestId("parameterization-page-root")).toBeVisible();
       await expect(page.getByRole("table")).toBeVisible();
-      await page.getByRole("button", { name: /create|criar|crear/i }).click();
+      await page.getByRole("button", { name: /add|adicionar|añadir|criar/i }).click();
       await expect(page).toHaveURL(new RegExp(`/${routes[capability]}/new/$`));
       const form = page.locator("form");
       if (capability === "file-types") {
         await form.getByLabel(/mime/i).fill(mimeType);
         await form.getByLabel(/extension|extensão|extensión/i).fill(extension);
       } else {
-        for (const language of ["pt-PT", "pt-BR", "en-US", "es-ES"]) {
-          await form.getByRole("button", { name: new RegExp(`^${language}(?: ✓)?$`) }).click();
+        for (const language of [/Portugu[eê]s$/i, /Portugu[eê]s \(Brasil\)/i, /English/i, /Español/i]) {
+          await form.getByRole("combobox", { name: /language|idioma/i }).click();
+          await page.getByRole("option", { name: language }).click();
           await form.getByRole("textbox").first().fill(marker);
         }
         if (capability === "status-definitions") await form.getByLabel(/display order|ordem|orden/i).fill("9000");
@@ -219,7 +220,7 @@ export function defineParameterizationJourney(capability: Capability) {
       await beginParameterizationCreate(manifestPath, { capability, executionId, marker, userId: owner.userId, tenantId: owner.tenantId });
       createAttempted = true;
       const createdResponse = page.waitForResponse((response) => response.request().method() === "POST" && new URL(response.url()).pathname.replace(/\/$/, "") === path);
-      await form.getByRole("button", { name: /create|criar|crear/i }).click();
+      await form.getByRole("button", { name: /save|guardar|salvar/i }).click();
       const created = await createdResponse;
       evidence.create = created.status();
       expect(created.status()).toBe(201);

@@ -14,7 +14,6 @@ type CatalogKind = "address-types" | "status-types" | "visit-status" | "file-typ
 type CatalogRow = { id: number; name: string; code?: string; mimeType?: string; extension?: string; isActive: boolean; statusDomainId?: number; displayOrder?: number; isSystem?: boolean };
 type FormValues = { name: string; description: string; mimeType: string; extension: string; displayOrder: string; isSystem: boolean; isActive: boolean };
 const languages = SUPPORTED_LANGUAGES;
-const languageOptions = languages.map((language) => ({ value: language, label: language }));
 const emptyTranslations = () => Object.fromEntries(languages.map((language) => [language, { name: "", description: "" }])) as Record<Language, { name: string; description: string }>;
 const emptyForm: FormValues = { name: "", description: "", mimeType: "", extension: "", displayOrder: "0", isSystem: false, isActive: true };
 const MANAGER_ROLES = ["admin", "backoffice", "manager"];
@@ -85,6 +84,7 @@ export function ParameterizationPage({ kind, mode = "list", recordId }: { kind: 
   const [values, setValues] = useState<FormValues>(emptyForm);
   const [translationLanguage, setTranslationLanguage] = useState<Language>(languages[0]);
   const [translations, setTranslations] = useState<Record<Language, { name: string; description: string }>>(emptyTranslations);
+  const languageOptions = useMemo(() => languages.map((language) => ({ value: language, label: t(`language.name.${language}`) })), [t]);
   const can = useCallback((action: string) => canManage && hasPermission(resource, action), [canManage, hasPermission, resource]);
 
   const load = useCallback(async () => {

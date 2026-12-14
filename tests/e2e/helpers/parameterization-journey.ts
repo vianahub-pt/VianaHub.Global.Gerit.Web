@@ -264,7 +264,7 @@ export function defineParameterizationJourney(capability: Capability) {
       expect((await updatedResponse).status()).toBe(200);
       evidence.update = 200;
       await expect(page).toHaveURL(new RegExp(`/${routes[capability]}/$`));
-      const updatedSearchTerm = capability === "file-types" ? `${mimeType}-updated` : marker;
+      const updatedSearchTerm = capability === "file-types" ? `${mimeType}-updated` : `${marker}-updated`;
       await search.fill(updatedSearchTerm);
       const activeRow = page.getByRole("row").filter({ hasText: capability === "file-types" ? updatedSearchTerm : marker });
       await expect(activeRow).toBeVisible();

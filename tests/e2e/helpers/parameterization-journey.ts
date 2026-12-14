@@ -216,8 +216,20 @@ export function defineParameterizationJourney(capability: Capability) {
           await page.getByRole("option", { name: language }).click();
           await form.getByRole("textbox").first().fill(marker);
         }
+        await form.getByRole("combobox", { name: /language|idioma/i }).click();
+        await page.getByRole("option", { name: /Ingl[eê]s|English|Inglés/i }).click();
+        await expect(form.getByRole("textbox").first()).toHaveValue(marker);
         if (capability === "status-definitions") await form.getByLabel(/display order|ordem|orden/i).fill("9000");
       }
+      const nativeFormState = await form.evaluate((node) => ({
+        valid: (node as HTMLFormElement).checkValidity(),
+        requiredFields: [...node.querySelectorAll("[required]")].map((field) => ({
+          name: field.getAttribute("name"),
+          testId: field.getAttribute("data-testid"),
+          valueLength: (field as HTMLInputElement).value?.length ?? 0,
+        })),
+      }));
+      expect(nativeFormState.valid, JSON.stringify(nativeFormState.requiredFields)).toBe(true);
       await beginParameterizationCreate(manifestPath, { capability, executionId, marker, userId: owner.userId, tenantId: owner.tenantId });
       createAttempted = true;
       const [created] = await Promise.all([
@@ -255,7 +267,7 @@ export function defineParameterizationJourney(capability: Capability) {
       const editingDetail = page.waitForResponse((response) => response.request().method() === "GET" && new URL(response.url()).pathname.endsWith(`/${capability}/${payload.id}/`));
       await row.getByRole("button", { name: /edit|editar/i }).click();
       expect((await editingDetail).status()).toBe(200);
-      await expect(form.getByRole("button", { name: /save|guardar|salvar/i })).toBeVisible();
+      await expect(page.getByRole("button", { name: /save|guardar|salvar/i })).toBeVisible();
       if (capability !== "status-definitions" && capability !== "file-types") await expect(form.getByRole("textbox").first()).toHaveValue(marker);
       if (capability === "file-types") await expect(form.getByLabel(/mime/i)).toHaveValue(mimeType);
       if (capability === "status-definitions") await expect(form.getByLabel(/display order|ordem|orden/i)).toHaveValue("9000");

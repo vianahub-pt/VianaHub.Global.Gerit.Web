@@ -197,7 +197,7 @@ export function ParameterizationPage({ kind, mode = "list", recordId }: { kind: 
       toast({ title: t("parameterization.toasts.success"), description: t(editing ? "parameterization.toasts.updated" : "parameterization.toasts.created") });
       setEditingId(null);
       setValues(emptyForm); setTranslations(emptyTranslations());
-      await load();
+      router.push(`${endpoints[kind]}/`);
     } catch (error) { toast({ title: t("parameterization.errors.title"), description: error instanceof Error ? error.message : t("parameterization.errors.save"), variant: "destructive" }); }
     finally { setBusyId(null); }
   };

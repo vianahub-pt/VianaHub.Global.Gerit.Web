@@ -39,4 +39,5 @@ test("parameterization CRUD uses existing grants and REST resources", async () =
   assert.match(page, /<HubGrid/);
   assert.match(page, /ConfirmDialog/);
   assert.match(page, /useToast/);
+  assert.match(page, /router\.push\(`\$\{endpoints\[kind\]\}\/`\)/);
 });

@@ -209,7 +209,8 @@ export function defineParameterizationJourney(capability: Capability) {
         await form.getByLabel(/extension|extensão|extensión/i).fill(extension);
       } else {
         for (const language of ["pt-PT", "pt-BR", "en-US", "es-ES"]) {
-          await form.locator("fieldset").filter({ has: page.locator("legend", { hasText: language }) }).getByRole("textbox").first().fill(marker);
+          await form.getByRole("button", { name: new RegExp(`^${language}(?: ✓)?$`) }).click();
+          await form.getByRole("textbox").first().fill(marker);
         }
         if (capability === "status-definitions") await form.getByLabel(/display order|ordem|orden/i).fill("9000");
       }

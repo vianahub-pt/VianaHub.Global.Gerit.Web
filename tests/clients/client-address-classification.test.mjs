@@ -20,7 +20,7 @@ test("ClientAddress implementation and mocked journey classify as functional Cli
 test("ClientAddress keeps grants independent and blocks child requests before a persisted Client", () => {
   const panel = readFileSync(resolve(panelPath), "utf8");
   const page = readFileSync(resolve("domains/operations/clients/clients-v1.tsx"), "utf8");
-  for (const grant of ["GetPaged", "GetBy", "Create", "Update", "Activate", "Deactivate", "Delete", "BulkUpload"]) {
+  for (const grant of ["Read", "Create", "Update", "Activate", "Deactivate", "Delete", "Import"]) {
     assert.ok(panel.includes(`hasPermission("ClientAddresses", "${grant}")`), `missing ${grant} grant`);
   }
   assert.match(panel, /clientId === null \|\| !canRead/);

@@ -138,7 +138,7 @@ export function UserFormPage({ userId }: UserFormPageProps) {
   }, [editing, isAuthenticated, isHydrating, loadUser]);
 
   const currentUser = editing && user?.id === parsedId ? user : null;
-  const canReadPermissionData = hasPermission("UserRoles", "GetBy") && hasPermission("Roles", "GetAll") && hasPermission("RolePermissions", "GetBy");
+  const canReadPermissionData = hasPermission("UserRoles", "Read") && hasPermission("Roles", "Read") && hasPermission("RolePermissions", "Read");
   const canAssignRole = hasPermission("UserRoles", "Create");
   const canUpdateRole = hasPermission("UserRoles", "Update");
   const canDeleteRole = hasPermission("UserRoles", "Delete");

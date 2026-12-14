@@ -62,7 +62,7 @@ export function ActionFormPage({ actionId }: ActionFormPageProps) {
   const requestSequence = useRef(0);
   const normalizedRoles = roles.map((role) => role.trim().toLowerCase());
   const canManage = normalizedRoles.some((role) => ["admin", "backoffice"].includes(role));
-  const canRead = ["admin", "backoffice", "manager", "operator"].some((role) => normalizedRoles.includes(role)) && hasPermission("Actions", "GetBy");
+  const canRead = ["admin", "backoffice", "manager", "operator"].some((role) => normalizedRoles.includes(role)) && hasPermission("Actions", "Read");
   const canCreate = canManage && hasPermission("Actions", "Create");
   const canUpdate = canManage && hasPermission("Actions", "Update");
   const canDelete = canManage && hasPermission("Actions", "Delete");

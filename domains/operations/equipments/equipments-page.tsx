@@ -34,7 +34,7 @@ export function EquipmentsPage() {
   const canActivate = canManage && hasPermission("Equipments", "Activate");
   const canDeactivate = canManage && hasPermission("Equipments", "Deactivate");
   const canDelete = canManage && hasPermission("Equipments", "Delete");
-  const canBulkUpload = canManage && hasPermission("Equipments", "BulkUpload");
+  const canBulkUpload = canManage && hasPermission("Equipments", "Import");
   const [items, setItems] = useState<EquipmentRecord[]>([]);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<EquipmentStatusFilter>("all");

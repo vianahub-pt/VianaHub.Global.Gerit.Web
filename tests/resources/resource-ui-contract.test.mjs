@@ -26,7 +26,7 @@ test("Resources list uses the API paged, lifecycle, delete and CSV endpoints", (
   assert.match(page, /method: "DELETE"/);
   assert.match(page, /\/api\/gerit\/v1\/resources\/bulk-upload/);
   assert.match(page, /body\.append\("file", file\)/);
-  for (const action of ["GetPaged", "GetBy", "Create", "Activate", "Deactivate", "Delete", "BulkUpload"]) {
+  for (const action of ["Read", "Create", "Activate", "Deactivate", "Delete", "Import"]) {
     assert.match(page, new RegExp(`hasPermission\\("Resources", "${action}"\\)`));
   }
   assert.match(page, /!loading && !access\.getPaged/);

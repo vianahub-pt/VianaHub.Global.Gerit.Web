@@ -55,11 +55,11 @@ test("validates required role fields and API limits", () => {
 
 test("Role access requires both an authorized base role and each operation grant", () => {
   const grant = (allowed) => (_resource, action) => allowed.includes(action);
-  const full = buildRoleAccess(["Manager"], grant(["GetPaged", "GetBy", "Create", "Update", "Activate", "Deactivate", "Delete", "BulkUpload"]));
+  const full = buildRoleAccess(["Manager"], grant(["Read", "Create", "Update", "Activate", "Deactivate", "Delete", "Import"]));
   assert.equal(full.getPaged && full.getBy && full.create && full.update && full.activate && full.deactivate && full.delete && full.bulkUpload, true);
-  const noRole = buildRoleAccess(["User"], grant(["GetPaged", "Create", "Delete"]));
+  const noRole = buildRoleAccess(["User"], grant(["Read", "Create", "Delete"]));
   assert.equal(noRole.getPaged || noRole.create || noRole.delete, false);
-  const partial = buildRoleAccess(["Admin"], grant(["GetPaged", "GetBy"]));
+  const partial = buildRoleAccess(["Admin"], grant(["Read"]));
   assert.equal(partial.getPaged, true);
   assert.equal(partial.getBy, true);
   assert.equal(partial.create || partial.update || partial.delete || partial.bulkUpload, false);

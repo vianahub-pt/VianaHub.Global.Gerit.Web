@@ -36,10 +36,10 @@ export function PermissionsPage() {
   const { toast } = useToast();
   const manager = actorRoles.some((role) => ["admin", "backoffice", "manager"].includes(role.trim().toLowerCase()));
   const access = {
-    roles: manager && hasPermission("Roles", "GetPaged"),
-    resources: manager && hasPermission("Resources", "GetPaged"),
-    actions: manager && hasPermission("Actions", "GetPaged"),
-    read: manager && hasPermission("RolePermissions", "GetBy"),
+    roles: manager && hasPermission("Roles", "Read"),
+    resources: manager && hasPermission("Resources", "Read"),
+    actions: manager && hasPermission("Actions", "Read"),
+    read: manager && hasPermission("RolePermissions", "Read"),
     create: manager && hasPermission("RolePermissions", "Create"),
     delete: manager && hasPermission("RolePermissions", "Delete"),
   };

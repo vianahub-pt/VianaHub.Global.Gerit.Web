@@ -26,7 +26,7 @@ test("Teams form uses the confirmed POST/PUT status contract and 12-column layou
 });
 
 test("Teams list keeps independent lifecycle PATCH and checks each grant", () => {
-  for (const grant of ["GetPaged", "GetBy", "Create", "Update", "Delete", "Activate", "Deactivate", "BulkUpload"]) {
+  for (const grant of ["Read", "Create", "Update", "Delete", "Activate", "Deactivate", "Import"]) {
     assert.ok(page.includes('hasPermission("Teams", "' + grant + '")'), "missing grant " + grant);
   }
   assert.match(page, /method: "PATCH"/);

@@ -34,7 +34,7 @@ test("Client list exposes disabled CSV import, State, and only edit/lifecycle/de
 });
 
 test("Client detail is directly editable and denies routes unless both read and update grants exist", () => {
-  assert.match(component, /hasPermission\("Clients", "GetBy"\)/);
+  assert.match(component, /hasPermission\("Clients", "Read"\)/);
   assert.match(component, /hasPermission\("Clients", "Update"\)/);
   assert.match(component, /isEditingRoute \? \(!canRead \|\| !canUpdate\) : !canCreate/);
   assert.doesNotMatch(component, /actionAllowed|const \[editing|readOnly|client-edit|clients\.v1\.edit\.requiredPermission/);
@@ -85,11 +85,11 @@ test("WhatsApp remains an accessible boolean with an immediate localized Yes/No 
 
 test("Client authorization comes from grants and keeps HubImage shared", () => {
   const adminRoleWithoutClientClaims = { role: ["Admin"], permissions: { Clients: [] } };
-  const partialClientClaims = { Clients: ["GetPaged", "GetBy", "Create"] };
+  const partialClientClaims = { Clients: ["Read", "Create"] };
   assert.equal(hasClaimPermission(adminRoleWithoutClientClaims.permissions, "Clients", "Delete"), false);
   assert.equal(hasClaimPermission(partialClientClaims, "Clients", "Update"), false);
   assert.equal(hasClaimPermission(partialClientClaims, "Clients", "Create"), true);
-  assert.match(component, /hasPermission\("Clients", "(GetPaged|GetBy|Create|Update|Activate|Deactivate|Delete)"\)/);
+  assert.match(component, /hasPermission\("Clients", "(Read|Create|Update|Activate|Deactivate|Delete)"\)/);
   assert.match(component, /CLIENT_STATUS_DOMAIN_ID/);
   assert.match(component, /clients\.form\.observation/);
   assert.match(component, /data-testid="client-cancel"[\s\S]*?onClick=\{cancelForm\}/);

@@ -6,7 +6,7 @@ export interface RoleRecord {
 }
 
 export type RoleStatusFilter = "active" | "inactive" | "all";
-export type RoleGrant = "GetPaged" | "GetBy" | "GetAll" | "Create" | "Update" | "Activate" | "Deactivate" | "Delete" | "BulkUpload";
+export type RoleGrant = "Read" | "Create" | "Update" | "Activate" | "Deactivate" | "Delete" | "Import";
 export type RolePermissionCheck = (resource: string, action: string) => boolean;
 
 const ROLE_MANAGER_ROLES = new Set(["admin", "backoffice", "manager"]);
@@ -16,15 +16,15 @@ export function buildRoleAccess(roles: string[], hasPermission: RolePermissionCh
   const hasGrant = (grant: RoleGrant) => canManage && hasPermission("Roles", grant);
   return {
     canManage,
-    getPaged: hasGrant("GetPaged"),
-    getBy: hasGrant("GetBy"),
-    getAll: hasGrant("GetAll"),
+    getPaged: hasGrant("Read"),
+    getBy: hasGrant("Read"),
+    getAll: hasGrant("Read"),
     create: hasGrant("Create"),
     update: hasGrant("Update"),
     activate: hasGrant("Activate"),
     deactivate: hasGrant("Deactivate"),
     delete: hasGrant("Delete"),
-    bulkUpload: hasGrant("BulkUpload"),
+    bulkUpload: hasGrant("Import"),
   };
 }
 

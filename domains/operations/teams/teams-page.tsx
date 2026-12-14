@@ -38,14 +38,14 @@ export function TeamsPage() {
   const { fetchWithAuth, isAuthenticated, isHydrating, hasPermission, roles } = useAuth();
   const allowedRoles = roles.map((role) => role.trim().toLowerCase());
   const canManage = ["admin", "backoffice", "manager"].some((role) => allowedRoles.includes(role));
-  const canRead = canManage && hasPermission("Teams", "GetPaged");
-  const canGetBy = canManage && hasPermission("Teams", "GetBy");
+  const canRead = canManage && hasPermission("Teams", "Read");
+  const canGetBy = canRead;
   const canUpdate = canManage && hasPermission("Teams", "Update");
   const canCreate = canManage && hasPermission("Teams", "Create");
   const canDelete = canManage && hasPermission("Teams", "Delete");
   const canActivate = canManage && hasPermission("Teams", "Activate");
   const canDeactivate = canManage && hasPermission("Teams", "Deactivate");
-  const canBulkUpload = canManage && hasPermission("Teams", "BulkUpload");
+  const canBulkUpload = canManage && hasPermission("Teams", "Import");
   const { t } = useTranslation();
   const { toast } = useToast();
   const router = useRouter();

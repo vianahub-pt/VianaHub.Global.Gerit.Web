@@ -96,8 +96,8 @@ export function ClientListPage() {
   const [deleteTarget, setDeleteTarget] = useState<ClientRecord | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
   const requestSequence = useRef(0);
-  const canRead = hasPermission("Clients", "GetPaged");
-  const canGetBy = hasPermission("Clients", "GetBy");
+  const canRead = hasPermission("Clients", "Read");
+  const canGetBy = canRead;
   const canCreate = hasPermission("Clients", "Create");
   const canUpdate = hasPermission("Clients", "Update");
   const canActivate = hasPermission("Clients", "Activate");
@@ -242,7 +242,7 @@ export function ClientFormPage({ clientId }: { clientId?: string }) {
   const [tab, setTab] = useState<ClientTab>("client");
   const requestSequence = useRef(0);
   const canCreate = hasPermission("Clients", "Create");
-  const canRead = hasPermission("Clients", "GetBy");
+  const canRead = hasPermission("Clients", "Read");
   const canUpdate = hasPermission("Clients", "Update");
   const canActivate = hasPermission("Clients", "Activate");
   const canDeactivate = hasPermission("Clients", "Deactivate");

@@ -70,7 +70,7 @@ test("mocked visual harness rejects unexpected preference writes immediately", (
 });
 test("ClientContactPerson read and mutation grants remain independently scoped", () => {
   const source = readFileSync(resolve("domains/operations/clients/clients-v1-contacts.tsx"), "utf8");
-  for (const action of ["GetPaged", "GetBy", "Create", "Update", "Activate", "Deactivate", "Delete"]) {
+  for (const action of ["Read", "Create", "Update", "Activate", "Deactivate", "Delete"]) {
     assert.ok(source.includes(`hasPermission("ClientContactPersons", "${action}")`));
   }
   assert.match(source, /clientId === null \|\| !canRead/);

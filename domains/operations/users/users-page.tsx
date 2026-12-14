@@ -51,7 +51,7 @@ export function UsersPage() {
   const canActivate = canManageUsers && hasPermission("Users", "Activate");
   const canDeactivate = canManageUsers && hasPermission("Users", "Deactivate");
   const canDelete = canDeleteUsers && hasPermission("Users", "Delete");
-  const canBulkUpload = canDeleteUsers && hasPermission("Users", "BulkUpload");
+  const canBulkUpload = canDeleteUsers && hasPermission("Users", "Import");
   const [users, setUsers] = useState<UserRecord[]>([]);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<UserStatusFilter>("all");

@@ -64,14 +64,14 @@ export function ResourcesPage() {
   const normalizedRoles = authRoles.map((role) => role.trim().toLowerCase());
   const resourceManager = ["admin", "backoffice", "manager"].some((role) => normalizedRoles.includes(role));
   const access = {
-    getPaged: resourceManager && hasPermission("Resources", "GetPaged"),
-    getBy: resourceManager && hasPermission("Resources", "GetBy"),
+    getPaged: resourceManager && hasPermission("Resources", "Read"),
+    getBy: resourceManager && hasPermission("Resources", "Read"),
     create: resourceManager && hasPermission("Resources", "Create"),
     update: resourceManager && hasPermission("Resources", "Update"),
     activate: resourceManager && hasPermission("Resources", "Activate"),
     deactivate: resourceManager && hasPermission("Resources", "Deactivate"),
     delete: resourceManager && hasPermission("Resources", "Delete"),
-    bulkUpload: resourceManager && hasPermission("Resources", "BulkUpload"),
+    bulkUpload: resourceManager && hasPermission("Resources", "Import"),
   };
   const { t } = useTranslation();
   const { toast } = useToast();

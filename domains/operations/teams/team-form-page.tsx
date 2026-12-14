@@ -36,7 +36,7 @@ export function TeamFormPage({ teamId }: TeamFormPageProps) {
   const router = useRouter();
   const allowedRoles = roles.map((role) => role.trim().toLowerCase());
   const canManage = ["admin", "backoffice", "manager"].some((role) => allowedRoles.includes(role));
-  const canRead = canManage && hasPermission("Teams", "GetBy");
+  const canRead = canManage && hasPermission("Teams", "Read");
   const canCreate = canManage && hasPermission("Teams", "Create");
   const canUpdate = canManage && hasPermission("Teams", "Update");
   const canDelete = canManage && hasPermission("Teams", "Delete");

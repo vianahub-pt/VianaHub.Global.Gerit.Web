@@ -24,7 +24,13 @@ const resources: Record<CatalogKind, string> = {
   "visit-status": "StatusDefinitions",
   "file-types": "FileTypes",
 };
-const endpoints: Record<CatalogKind, string> = {
+const routes: Record<CatalogKind, string> = {
+  "address-types": "/address-types",
+  "status-types": "/status-types",
+  "visit-status": "/visit-status",
+  "file-types": "/file-types",
+};
+const apiEndpoints: Record<CatalogKind, string> = {
   "address-types": "/address-types",
   "status-types": "/status-domains",
   "visit-status": "/status-definitions",
@@ -55,7 +61,7 @@ export function ParameterizationPage({ kind, mode = "list", recordId }: { kind: 
   const { toast } = useToast();
   const router = useRouter();
   const resource = resources[kind];
-  const endpoint = `/api/gerit/v1${endpoints[kind]}`;
+  const endpoint = `/api/gerit/v1${apiEndpoints[kind]}`;
   const canManage = roles.some((role) => MANAGER_ROLES.includes(role.trim().toLowerCase()));
   const canReadVisitDomain = canManage && hasPermission("StatusDomains", "Read");
   const [items, setItems] = useState<CatalogRow[]>([]);
@@ -197,7 +203,7 @@ export function ParameterizationPage({ kind, mode = "list", recordId }: { kind: 
       toast({ title: t("parameterization.toasts.success"), description: t(editing ? "parameterization.toasts.updated" : "parameterization.toasts.created") });
       setEditingId(null);
       setValues(emptyForm); setTranslations(emptyTranslations());
-      router.push(`${endpoints[kind]}/`);
+      router.push(`${routes[kind]}/`);
     } catch (error) { toast({ title: t("parameterization.errors.title"), description: error instanceof Error ? error.message : t("parameterization.errors.save"), variant: "destructive" }); }
     finally { setBusyId(null); }
   };
@@ -227,16 +233,16 @@ export function ParameterizationPage({ kind, mode = "list", recordId }: { kind: 
   };
 
   const renderActions = (item: CatalogRow) => <div className="flex items-center justify-end gap-2">
-    {can("Update") && can("Read") ? <button type="button" disabled={busyId === item.id} onClick={() => mode === "list" ? router.push(`${endpoints[kind]}/${item.id}/`) : setEditingId(item.id)} className="rounded px-2 py-1 text-sm text-primary hover:bg-accent">{t("parameterization.actions.edit")}</button> : null}
+    {can("Update") && can("Read") ? <button type="button" disabled={busyId === item.id} onClick={() => mode === "list" ? router.push(`${routes[kind]}/${item.id}/`) : setEditingId(item.id)} className="rounded px-2 py-1 text-sm text-primary hover:bg-accent">{t("parameterization.actions.edit")}</button> : null}
     {can(item.isActive ? "Deactivate" : "Activate") ? <button type="button" disabled={busyId === item.id} onClick={() => void toggle(item)} className="rounded px-2 py-1 text-sm text-primary hover:bg-accent">{t(item.isActive ? "parameterization.actions.deactivate" : "parameterization.actions.activate")}</button> : null}
     {can("Delete") ? <button type="button" disabled={busyId === item.id} onClick={() => { setDeleteTarget(item); setDeleteOpen(true); }} className="rounded px-2 py-1 text-sm text-destructive hover:bg-accent">{t("parameterization.actions.delete")}</button> : null}
   </div>;
 
   return <div data-testid="parameterization-page-root" className="flex min-h-0 flex-1 flex-col overflow-hidden">
     <div className="gerit-calendar-scrollbar min-h-0 flex-1 overflow-auto bg-background px-4 py-4 sm:px-6 dark:bg-background">
-      <div className="mb-5 overflow-hidden rounded-sm border border-border/80 bg-card shadow-none dark:border-border dark:bg-card dark:shadow-none"><div className="flex items-center justify-between gap-4 border-b border-border/70 bg-muted px-6 py-5 dark:border-border dark:bg-muted"><div><h1 className="text-3xl font-semibold tracking-gerit-page-title text-foreground dark:text-foreground">{t(`parameterization.${kind}.title`)}</h1><p className="mt-1 text-sm uppercase tracking-gerit-overline text-muted-foreground dark:text-muted-foreground">{t(`parameterization.${kind}.subtitle`)}</p></div>{mode === "list" && can("Create") ? <button type="button" onClick={() => router.push(`${endpoints[kind]}/new/`)} className="inline-flex h-10 items-center rounded-sm bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary-hover">{t("parameterization.actions.create")}</button> : null}</div></div>
+      <div className="mb-5 overflow-hidden rounded-sm border border-border/80 bg-card shadow-none dark:border-border dark:bg-card dark:shadow-none"><div className="flex items-center justify-between gap-4 border-b border-border/70 bg-muted px-6 py-5 dark:border-border dark:bg-muted"><div><h1 className="text-3xl font-semibold tracking-gerit-page-title text-foreground dark:text-foreground">{t(`parameterization.${kind}.title`)}</h1><p className="mt-1 text-sm uppercase tracking-gerit-overline text-muted-foreground dark:text-muted-foreground">{t(`parameterization.${kind}.subtitle`)}</p></div>{mode === "list" && can("Create") ? <button type="button" onClick={() => router.push(`${routes[kind]}/new/`)} className="inline-flex h-10 items-center rounded-sm bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary-hover">{t("parameterization.actions.create")}</button> : null}</div></div>
     {mode === "form" && can(editingId === null ? "Create" : "Update") && (kind !== "visit-status" || canReadVisitDomain) ? <section className="rounded-lg border border-border bg-card p-4">
-      <button type="button" onClick={() => router.push(`${endpoints[kind]}/`)} className="mb-4 rounded-sm border border-input bg-card px-4 py-2 text-sm font-semibold text-foreground hover:border-ring">{t("parameterization.actions.cancel")}</button>
+      <button type="button" onClick={() => router.push(`${routes[kind]}/`)} className="mb-4 rounded-sm border border-input bg-card px-4 py-2 text-sm font-semibold text-foreground hover:border-ring">{t("parameterization.actions.cancel")}</button>
       <h2 className="mb-4 text-lg font-medium text-foreground">{t(editingId === null ? "parameterization.actions.create" : "parameterization.actions.edit")}</h2>
       {editingId !== null && kind === "visit-status" ? <p className="mb-3 text-sm text-muted-foreground">{t("parameterization.translationEditUnavailable")}</p> : null}
       <form onSubmit={(event) => void save(event)} className="space-y-4">

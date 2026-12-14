@@ -34,10 +34,13 @@ test("parameterization CRUD uses existing grants and REST resources", async () =
   const page = await read("../../domains/operations/parameterization/parameterization-page.tsx");
   for (const resource of ["AddressTypes", "StatusDomains", "StatusDefinitions", "FileTypes"]) assert.ok(page.includes(resource));
   for (const endpoint of ["/address-types", "/status-domains", "/status-definitions", "/file-types"]) assert.ok(page.includes(endpoint));
+  for (const route of ["/address-types", "/status-types", "/visit-status", "/file-types"]) assert.ok(page.includes(`"${route}"`));
+  assert.match(page, /const routes:/);
+  assert.match(page, /const apiEndpoints:/);
   assert.match(page, /hasPermission\(resource, action\)/);
   assert.match(page, /can\("Update"\) && can\("Read"\)/);
   assert.match(page, /<HubGrid/);
   assert.match(page, /ConfirmDialog/);
   assert.match(page, /useToast/);
-  assert.match(page, /router\.push\(`\$\{endpoints\[kind\]\}\/`\)/);
+  assert.match(page, /router\.push\(`\$\{routes\[kind\]\}\/`\)/);
 });

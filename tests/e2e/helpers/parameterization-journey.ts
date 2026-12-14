@@ -220,9 +220,10 @@ export function defineParameterizationJourney(capability: Capability) {
       }
       await beginParameterizationCreate(manifestPath, { capability, executionId, marker, userId: owner.userId, tenantId: owner.tenantId });
       createAttempted = true;
-      const createdResponse = page.waitForResponse((response) => response.request().method() === "POST" && new URL(response.url()).pathname.replace(/\/$/, "") === path);
-      await form.getByRole("button", { name: /save|guardar|salvar/i }).click();
-      const created = await createdResponse;
+      const [created] = await Promise.all([
+        page.waitForResponse((response) => response.request().method() === "POST" && new URL(response.url()).pathname.replace(/\/$/, "") === path),
+        page.getByRole("button", { name: /save|guardar|salvar/i }).click(),
+      ]);
       evidence.create = created.status();
       expect(created.status()).toBe(201);
       const payload = await created.json() as { id?: number };
@@ -261,9 +262,11 @@ export function defineParameterizationJourney(capability: Capability) {
       if (capability === "status-definitions") await form.getByLabel(/display order|ordem|orden/i).fill("9001");
       else if (capability === "file-types") await form.getByLabel(/mime/i).fill(`${mimeType}-updated`);
       else await form.getByRole("textbox").first().fill(`${marker}-updated`);
-      const updatedResponse = page.waitForResponse((response) => response.request().method() === "PUT" && new URL(response.url()).pathname.endsWith(`/${capability}/${payload.id}/`));
-      await form.getByRole("button", { name: /save|guardar|salvar/i }).click();
-      expect((await updatedResponse).status()).toBe(200);
+      const [updatedResponse] = await Promise.all([
+        page.waitForResponse((response) => response.request().method() === "PUT" && new URL(response.url()).pathname.endsWith(`/${capability}/${payload.id}/`)),
+        page.getByRole("button", { name: /save|guardar|salvar/i }).click(),
+      ]);
+      expect(updatedResponse.status()).toBe(200);
       evidence.update = 200;
       await expect(page).toHaveURL(new RegExp(`/${routes[capability]}/$`));
       const updatedSearchTerm = capability === "file-types" ? `${mimeType}-updated` : `${marker}-updated`;

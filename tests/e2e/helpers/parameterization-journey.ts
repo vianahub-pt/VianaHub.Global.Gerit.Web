@@ -203,6 +203,8 @@ export function defineParameterizationJourney(capability: Capability) {
       await expect(page).toHaveURL(new RegExp(`/${routes[capability]}/$`));
       await expect(page.getByTestId("parameterization-page-root")).toBeVisible();
       await expect(page.getByRole("table")).toBeVisible();
+      await page.getByRole("button", { name: /create|criar|crear/i }).click();
+      await expect(page).toHaveURL(new RegExp(`/${routes[capability]}/new/$`));
       const form = page.locator("form");
       if (capability === "file-types") {
         await form.getByLabel(/mime/i).fill(mimeType);

@@ -210,7 +210,8 @@ export function defineParameterizationJourney(capability: Capability) {
         await form.getByLabel(/mime/i).fill(mimeType);
         await form.getByLabel(/extension|extensão|extensión/i).fill(extension);
       } else {
-        for (const language of [/Portugu[eê]s$/i, /Portugu[eê]s \(Brasil\)/i, /English/i, /Español/i]) {
+        await form.getByRole("textbox").first().fill(marker);
+        for (const language of [/Portugu[eê]s \(Brasil\)/i, /Ingl[eê]s|English|Inglés/i, /Espanhol|Español|Spanish/i]) {
           await form.getByRole("combobox", { name: /language|idioma/i }).click();
           await page.getByRole("option", { name: language }).click();
           await form.getByRole("textbox").first().fill(marker);

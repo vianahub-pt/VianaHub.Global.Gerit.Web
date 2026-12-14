@@ -52,6 +52,12 @@ test("parameterization follows the consolidated list and form design system", as
   assert.match(page, /<Textarea/);
   assert.match(page, /<Button type="button" variant="outline"/);
   assert.match(page, /event\.stopPropagation\(\)/);
+  assert.match(page, /className="h-8 w-8"/);
+  assert.match(page, /editingId === null \|\| kind === "visit-status"/);
+  assert.doesNotMatch(page, /rounded-lg border border-border bg-card p-4/);
+  assert.match(page, /rounded-sm border border-border\/80 bg-surface p-6/);
+  assert.match(page, /form=\{`\$\{kind\}-form`\}/);
+  assert.doesNotMatch(page, /actions\.create\}\} —/);
   assert.match(page, /bulk-upload\//);
   assert.match(page, /kind === "address-types" \|\| kind === "file-types"/);
   assert.doesNotMatch(page, /PageSize: String\(kind === "file-types" \? 100/);

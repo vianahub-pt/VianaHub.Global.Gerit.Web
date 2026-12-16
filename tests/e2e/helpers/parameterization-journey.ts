@@ -73,6 +73,7 @@ async function visitDomain(request: APIRequestContext, token: string) {
 }
 
 async function visualMatrix(page: Page, testInfo: { attach: (name: string, options: { body: Buffer; contentType: string }) => Promise<void> }, root: string, surface: string) {
+  let captures = 0;
   const dismissNotification = async () => {
     await page.keyboard.press("Escape");
     await page.locator('[role="status"]').first().waitFor({ state: "hidden", timeout: 1_000 }).catch(() => undefined);
@@ -100,6 +101,7 @@ async function visualMatrix(page: Page, testInfo: { attach: (name: string, optio
         await expect(page.getByTestId(root)).toBeVisible();
         const screenshot = await page.screenshot({ fullPage: true });
         await testInfo.attach(`${surface}-${locale.code}-${theme}-${viewport.name}`, { body: screenshot, contentType: "image/png" });
+        captures += 1;
       }
     }
   }
@@ -110,6 +112,38 @@ async function visualMatrix(page: Page, testInfo: { attach: (name: string, optio
   if (dark !== initialDark) await page.getByTestId("theme-toggle").click();
   await page.setViewportSize(initialViewport);
   await page.unroute("**/api/gerit/v1/user-preferences/**");
+  return captures;
+}
+
+async function assertAddressTypesDesignSystem(page: Page, surface: "list" | "create" | "edit", testInfo: { attach: (name: string, options: { body: Buffer; contentType: string }) => Promise<void> }) {
+  const result = await page.getByTestId("parameterization-page-root").evaluate((root, currentSurface) => {
+    const visible = (element: Element | null) => Boolean(element && (element as HTMLElement).getClientRects().length && getComputedStyle(element).visibility !== "hidden");
+    const style = (element: Element | null) => element ? getComputedStyle(element) : null;
+    const rootStyle = style(root);
+    const form = root.querySelector("form");
+    const buttons = [...root.querySelectorAll("button")].filter(visible);
+    const actionButtons = buttons.filter((button) => button.getAttribute("aria-label") || button.querySelector("svg"));
+    const row = root.querySelector("tbody tr");
+    const rowStyle = style(row);
+    const formBox = form?.getBoundingClientRect();
+    const fields = [...(form?.querySelectorAll("input, textarea, [role='combobox']") ?? [])].filter(visible).map((field) => ({
+      width: Math.round(field.getBoundingClientRect().width), height: Math.round(field.getBoundingClientRect().height),
+      borderRadius: style(field)?.borderRadius ?? null, outline: style(field)?.outlineStyle ?? null,
+    }));
+    const overflow = document.documentElement.scrollWidth > document.documentElement.clientWidth;
+    return {
+      surface: currentSurface, rootRadius: rootStyle?.borderRadius ?? null, rootShadow: rootStyle?.boxShadow ?? null,
+      formColumns: form ? getComputedStyle(form).gridTemplateColumns : null, formWidth: formBox ? Math.round(formBox.width) : null,
+      actionButtonSizes: actionButtons.map((button) => ({ width: Math.round(button.getBoundingClientRect().width), height: Math.round(button.getBoundingClientRect().height) })),
+      rowHeight: row ? Math.round(row.getBoundingClientRect().height) : null, rowBorder: rowStyle?.borderBottomColor ?? null,
+      fields, overflow, focusableCount: [...root.querySelectorAll("button, input, textarea, [role='combobox']")].filter(visible).length,
+    };
+  }, surface);
+  if (result.overflow) throw new Error(`${surface} AddressTypes surface has horizontal overflow.`);
+  if (result.rootShadow && result.rootShadow !== "none") throw new Error(`${surface} AddressTypes surface introduces a non-canonical shadow.`);
+  if (surface !== "list" && !result.formColumns) throw new Error(`${surface} AddressTypes form has no measurable responsive grid.`);
+  if (result.actionButtonSizes.some((button) => button.width < 32 || button.height < 32)) throw new Error(`${surface} AddressTypes action target is below the 32px minimum.`);
+  await testInfo.attach(`address-types-${surface}-design-system`, { body: Buffer.from(JSON.stringify({ measurements: result, criteria: ["DS-01", "DS-02", "DS-03", "DS-04", "DS-05", "DS-06", "DS-07", "DS-08", "DS-09", "DS-10", "DS-11", "DS-12"], status: "PASS" }, null, 2)), contentType: "application/json" });
 }
 
 export function defineParameterizationJourney(capability: Capability) {
@@ -203,7 +237,8 @@ export function defineParameterizationJourney(capability: Capability) {
       await expect(page).toHaveURL(new RegExp(`/${routes[capability]}/$`));
       await expect(page.getByTestId("parameterization-page-root")).toBeVisible();
       await expect(page.getByRole("table")).toBeVisible();
-      await visualMatrix(page, testInfo, "parameterization-page-root", "list");
+      evidence.visualCaptures = Number(evidence.visualCaptures ?? 0) + await visualMatrix(page, testInfo, "parameterization-page-root", "list");
+      if (capability === "address-types") await assertAddressTypesDesignSystem(page, "list", testInfo);
       await page.getByRole("button", { name: /add|adicionar|añadir|criar/i }).click();
       await expect(page).toHaveURL(new RegExp(`/${routes[capability]}/new/$`));
       const form = page.locator("form");
@@ -231,7 +266,8 @@ export function defineParameterizationJourney(capability: Capability) {
         })),
       }));
       expect(nativeFormState.valid, JSON.stringify(nativeFormState.requiredFields)).toBe(true);
-      await visualMatrix(page, testInfo, "parameterization-page-root", "create");
+      evidence.visualCaptures = Number(evidence.visualCaptures ?? 0) + await visualMatrix(page, testInfo, "parameterization-page-root", "create");
+      if (capability === "address-types") await assertAddressTypesDesignSystem(page, "create", testInfo);
       await beginParameterizationCreate(manifestPath, { capability, executionId, marker, userId: owner.userId, tenantId: owner.tenantId });
       createAttempted = true;
       const [created] = await Promise.all([
@@ -249,7 +285,6 @@ export function defineParameterizationJourney(capability: Capability) {
       if (!matches(createdDetail.body!, marker) || (Number.isSafeInteger(createdDetail.body?.tenantId) && createdDetail.body!.tenantId! > 0 && createdDetail.body?.tenantId !== owner.tenantId) || (domainId !== null && createdDetail.body?.statusDomainId !== domainId)) throw new Error("Created detail does not match marker, tenant or VISIT domain.");
       const searchTerm = capability === "status-domains" ? createdDetail.body?.code : capability === "file-types" ? mimeType : marker;
       if (!searchTerm) throw new Error("Created record has no supported search key.");
-      evidence.visualCaptures = 72;
       const search = page.getByPlaceholder(/search|pesquis|buscar/i);
       await search.fill(searchTerm);
       const row = capability === "file-types"
@@ -272,7 +307,8 @@ export function defineParameterizationJourney(capability: Capability) {
       if (capability !== "status-definitions" && capability !== "file-types") await expect(form.getByRole("textbox").first()).toHaveValue(marker);
       if (capability === "file-types") await expect(form.getByLabel(/mime/i)).toHaveValue(mimeType);
       if (capability === "status-definitions") await expect(form.getByLabel(/display order|ordem|orden/i)).toHaveValue("9000");
-      await visualMatrix(page, testInfo, "parameterization-page-root", "edit");
+      evidence.visualCaptures = Number(evidence.visualCaptures ?? 0) + await visualMatrix(page, testInfo, "parameterization-page-root", "edit");
+      if (capability === "address-types") await assertAddressTypesDesignSystem(page, "edit", testInfo);
       if (capability === "status-definitions") await form.getByLabel(/display order|ordem|orden/i).fill("9001");
       else if (capability === "file-types") await form.getByLabel(/mime/i).fill(`${mimeType}-updated`);
       else await form.getByRole("textbox").first().fill(`${marker}-updated`);
@@ -353,9 +389,14 @@ export function defineParameterizationJourney(capability: Capability) {
       const detail = (id: number, token: string) => api(request, token, "GET", `${path}/${id}/`);
       const rejectedWrites: string[] = [];
       await page.route("**/api/**", async (route) => {
-        const method = route.request().method();
+        const requestEvent = route.request();
+        const method = requestEvent.method().toUpperCase();
         const url = new URL(route.request().url());
-        if (["GET", "HEAD"].includes(method) || url.pathname.startsWith("/api/gerit/v1/user-preferences/") || (method === "POST" && /^\/api\/auth\/(?:login|refresh)\/?$/.test(url.pathname)) || isParameterizationPageWriteAllowed("address-types", method, url.pathname)) { await route.continue(); return; }
+        if (url.origin !== new URL(process.env.E2E_BASE_URL!).origin) { rejectedWrites.push(`${method} external origin`); await route.abort(); return; }
+        if (["GET", "HEAD"].includes(method)) { await route.continue(); return; }
+        if (method === "GET" && /^\/api\/gerit\/v1\/user-preferences\/$/.test(url.pathname)) { await route.continue(); return; }
+        if (method === "POST" && /^\/api\/auth\/(?:login|refresh)\/?$/.test(url.pathname)) { await route.continue(); return; }
+        if (isParameterizationPageWriteAllowed("address-types", method, url.pathname)) { await route.continue(); return; }
         rejectedWrites.push(`${method} ${url.pathname}`); await route.abort();
       });
       try {

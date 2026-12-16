@@ -131,19 +131,41 @@ async function assertAddressTypesDesignSystem(page: Page, surface: "list" | "cre
       borderRadius: style(field)?.borderRadius ?? null, outline: style(field)?.outlineStyle ?? null,
     }));
     const overflow = document.documentElement.scrollWidth > document.documentElement.clientWidth;
+    const focusIndicators = [...root.querySelectorAll("button, input, textarea, [role='combobox']")].filter(visible).every((element) => {
+      const current = getComputedStyle(element); return current.outlineStyle !== "none" || current.boxShadow !== "none";
+    });
+    const formColumnCount = form ? getComputedStyle(form).gridTemplateColumns.split(" ").filter(Boolean).length : 0;
+    const accessibleControls = [...root.querySelectorAll("button, input, textarea, [role='combobox']")].filter(visible).every((element) => Boolean(element.getAttribute("aria-label") || element.getAttribute("aria-labelledby") || (element as HTMLInputElement).labels?.length || element.textContent?.trim()));
     return {
       surface: currentSurface, rootRadius: rootStyle?.borderRadius ?? null, rootShadow: rootStyle?.boxShadow ?? null,
       formColumns: form ? getComputedStyle(form).gridTemplateColumns : null, formWidth: formBox ? Math.round(formBox.width) : null,
       actionButtonSizes: actionButtons.map((button) => ({ width: Math.round(button.getBoundingClientRect().width), height: Math.round(button.getBoundingClientRect().height) })),
       rowHeight: row ? Math.round(row.getBoundingClientRect().height) : null, rowBorder: rowStyle?.borderBottomColor ?? null,
       fields, overflow, focusableCount: [...root.querySelectorAll("button, input, textarea, [role='combobox']")].filter(visible).length,
+      formColumnCount, focusIndicators, accessibleControls,
     };
   }, surface);
   if (result.overflow) throw new Error(`${surface} AddressTypes surface has horizontal overflow.`);
   if (result.rootShadow && result.rootShadow !== "none") throw new Error(`${surface} AddressTypes surface introduces a non-canonical shadow.`);
-  if (surface !== "list" && !result.formColumns) throw new Error(`${surface} AddressTypes form has no measurable responsive grid.`);
+  if (surface !== "list" && result.formColumnCount !== 12) throw new Error(`${surface} AddressTypes form must render a 12-column grid; observed ${result.formColumnCount}.`);
   if (result.actionButtonSizes.some((button) => button.width < 32 || button.height < 32)) throw new Error(`${surface} AddressTypes action target is below the 32px minimum.`);
-  await testInfo.attach(`address-types-${surface}-design-system`, { body: Buffer.from(JSON.stringify({ measurements: result, criteria: ["DS-01", "DS-02", "DS-03", "DS-04", "DS-05", "DS-06", "DS-07", "DS-08", "DS-09", "DS-10", "DS-11", "DS-12"], status: "PASS" }, null, 2)), contentType: "application/json" });
+  const criteria = [
+    { id: "DS-01", status: result.rootRadius ? "PASS" : "NOT_VERIFIED", evidence: "surface radius" },
+    { id: "DS-02", status: result.rootShadow === "none" ? "PASS" : "FAIL", evidence: "surface elevation" },
+    { id: "DS-03", status: result.rowBorder ? "PASS" : "NOT_VERIFIED", evidence: "row border token" },
+    { id: "DS-04", status: result.formColumnCount === 12 || surface === "list" ? "PASS" : "FAIL", evidence: "responsive grid columns" },
+    { id: "DS-05", status: result.fields.every((field) => field.height >= 32) ? "PASS" : "FAIL", evidence: "control geometry" },
+    { id: "DS-06", status: result.actionButtonSizes.every((button) => button.width >= 32 && button.height >= 32) ? "PASS" : "FAIL", evidence: "action targets" },
+    { id: "DS-07", status: result.overflow === false ? "PASS" : "FAIL", evidence: "horizontal overflow" },
+    { id: "DS-08", status: result.focusIndicators ? "PASS" : "NOT_VERIFIED", evidence: "focus indicators" },
+    { id: "DS-09", status: result.accessibleControls ? "PASS" : "FAIL", evidence: "accessible names" },
+    { id: "DS-10", status: "NOT_VERIFIED", evidence: "requires comparison with canonical Actions and Users captures" },
+    { id: "DS-11", status: "NOT_VERIFIED", evidence: "requires visual inspection of hover and density states" },
+    { id: "DS-12", status: "NOT_VERIFIED", evidence: "requires human visual review of typography, spacing and alignment" },
+  ];
+  const status = criteria.some((criterion) => criterion.status === "FAIL") ? "FAIL" : criteria.every((criterion) => criterion.status === "PASS") ? "PASS" : "NOT_VERIFIED";
+  await testInfo.attach(`address-types-${surface}-design-system`, { body: Buffer.from(JSON.stringify({ measurements: result, criteria, status }, null, 2)), contentType: "application/json" });
+  if (status !== "PASS") throw new Error(`${surface} AddressTypes Design System criteria are ${status}; no incomplete matrix may be certified.`);
 }
 
 export function defineParameterizationJourney(capability: Capability) {

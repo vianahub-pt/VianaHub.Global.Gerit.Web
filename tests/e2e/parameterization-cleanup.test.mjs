@@ -27,6 +27,11 @@ test("each parameterization allowlist permits only its exact CRUD and lifecycle 
       assert.equal(isParameterizationPageWriteAllowed(capability, method, path), false);
     }
   }
+  assert.equal(isParameterizationPageWriteAllowed("address-types", "POST", "/api/gerit/v1/address-types/bulk-upload/"), true);
+  for (const capability of ["status-domains", "status-definitions", "file-types"]) {
+    assert.equal(isParameterizationPageWriteAllowed(capability, "POST", `/api/gerit/v1/${capability}/bulk-upload/`), false);
+  }
+  assert.equal(isParameterizationPageWriteAllowed("address-types", "POST", "/api/gerit/v1/address-types/bulk-upload"), false);
 });
 
 for (const capability of ["address-types", "status-domains", "status-definitions", "file-types"]) {

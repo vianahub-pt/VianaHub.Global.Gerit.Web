@@ -75,7 +75,9 @@ export function authorizeCapabilityQaMutation(capability, config) {
 export function isParameterizationPageWriteAllowed(capability, method, pathname) {
   if (!Object.hasOwn(CAPABILITY_APPROVAL_ENVIRONMENTS, capability) || !["address-types", "status-domains", "status-definitions", "file-types"].includes(capability)) return false;
   const root = `/api/gerit/v1/${capability}/`;
-  if (method === "POST") return pathname === root;
+  if (method === "POST") {
+    return pathname === root || (capability === "address-types" && pathname === `${root}bulk-upload/`);
+  }
   if (method === "PUT" || method === "DELETE") return new RegExp(`^${root}[1-9][0-9]*/$`).test(pathname);
   if (method === "PATCH") return new RegExp(`^${root}[1-9][0-9]*/(?:activate|deactivate)/$`).test(pathname);
   return false;

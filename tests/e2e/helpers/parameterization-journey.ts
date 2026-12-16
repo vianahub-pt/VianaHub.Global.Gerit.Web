@@ -72,7 +72,7 @@ async function visitDomain(request: APIRequestContext, token: string) {
   return matches[0].body!.id;
 }
 
-async function visualMatrix(page: Page, testInfo: { attach: (name: string, options: { body: Buffer; contentType: string }) => Promise<void> }, root: string) {
+async function visualMatrix(page: Page, testInfo: { attach: (name: string, options: { body: Buffer; contentType: string }) => Promise<void> }, root: string, surface: string) {
   const dismissNotification = async () => {
     await page.keyboard.press("Escape");
     await page.locator('[role="status"]').first().waitFor({ state: "hidden", timeout: 1_000 }).catch(() => undefined);
@@ -99,7 +99,7 @@ async function visualMatrix(page: Page, testInfo: { attach: (name: string, optio
         await page.setViewportSize(viewport);
         await expect(page.getByTestId(root)).toBeVisible();
         const screenshot = await page.screenshot({ fullPage: true });
-        await testInfo.attach(`${locale.code}-${theme}-${viewport.name}`, { body: screenshot, contentType: "image/png" });
+        await testInfo.attach(`${surface}-${locale.code}-${theme}-${viewport.name}`, { body: screenshot, contentType: "image/png" });
       }
     }
   }
@@ -203,6 +203,7 @@ export function defineParameterizationJourney(capability: Capability) {
       await expect(page).toHaveURL(new RegExp(`/${routes[capability]}/$`));
       await expect(page.getByTestId("parameterization-page-root")).toBeVisible();
       await expect(page.getByRole("table")).toBeVisible();
+      await visualMatrix(page, testInfo, "parameterization-page-root", "list");
       await page.getByRole("button", { name: /add|adicionar|añadir|criar/i }).click();
       await expect(page).toHaveURL(new RegExp(`/${routes[capability]}/new/$`));
       const form = page.locator("form");
@@ -230,6 +231,7 @@ export function defineParameterizationJourney(capability: Capability) {
         })),
       }));
       expect(nativeFormState.valid, JSON.stringify(nativeFormState.requiredFields)).toBe(true);
+      await visualMatrix(page, testInfo, "parameterization-page-root", "create");
       await beginParameterizationCreate(manifestPath, { capability, executionId, marker, userId: owner.userId, tenantId: owner.tenantId });
       createAttempted = true;
       const [created] = await Promise.all([
@@ -247,8 +249,7 @@ export function defineParameterizationJourney(capability: Capability) {
       if (!matches(createdDetail.body!, marker) || (Number.isSafeInteger(createdDetail.body?.tenantId) && createdDetail.body!.tenantId! > 0 && createdDetail.body?.tenantId !== owner.tenantId) || (domainId !== null && createdDetail.body?.statusDomainId !== domainId)) throw new Error("Created detail does not match marker, tenant or VISIT domain.");
       const searchTerm = capability === "status-domains" ? createdDetail.body?.code : capability === "file-types" ? mimeType : marker;
       if (!searchTerm) throw new Error("Created record has no supported search key.");
-      await visualMatrix(page, testInfo, "parameterization-page-root");
-      evidence.visualCaptures = 24;
+      evidence.visualCaptures = 72;
       const search = page.getByPlaceholder(/search|pesquis|buscar/i);
       await search.fill(searchTerm);
       const row = capability === "file-types"
@@ -271,6 +272,7 @@ export function defineParameterizationJourney(capability: Capability) {
       if (capability !== "status-definitions" && capability !== "file-types") await expect(form.getByRole("textbox").first()).toHaveValue(marker);
       if (capability === "file-types") await expect(form.getByLabel(/mime/i)).toHaveValue(mimeType);
       if (capability === "status-definitions") await expect(form.getByLabel(/display order|ordem|orden/i)).toHaveValue("9000");
+      await visualMatrix(page, testInfo, "parameterization-page-root", "edit");
       if (capability === "status-definitions") await form.getByLabel(/display order|ordem|orden/i).fill("9001");
       else if (capability === "file-types") await form.getByLabel(/mime/i).fill(`${mimeType}-updated`);
       else await form.getByRole("textbox").first().fill(`${marker}-updated`);
@@ -331,4 +333,66 @@ export function defineParameterizationJourney(capability: Capability) {
       await writeFile(resolve(directory, "http-evidence.json"), JSON.stringify(evidence, null, 2) + "\n", "utf8");
     }
   });
+  if (capability === "address-types") {
+    test("AddressTypes CSV import through UI with deterministic cleanup", async ({ page, request }, testInfo) => {
+      test.setTimeout(180_000);
+      const approval = "E2E_ADDRESS_TYPES_QA_MUTATION_APPROVAL";
+      if (process.env.CI === "true" || process.env.E2E_MUTATING_APPROVED !== "true" || process.env[approval] !== "true") throw new Error("address-types CSV import requires dedicated local mutation approvals.");
+      authorizeCapabilityQaMutation("address-types", process.env);
+      const directory = resolve(".e2e-debug/address-types-csv-journey");
+      const manifestPath = resolve(directory, "cleanup-manifest.json");
+      if ((await readParameterizationManifest(manifestPath, "address-types")).status !== "clear") throw new Error("Pending or invalid CSV cleanup blocks this journey.");
+      const executionId = randomUUID();
+      const marker = `E2E-PARAM-${executionId}`;
+      const matches = (item: Detail, value: string) => [item.name, item.code].includes(value);
+      const path = "/api/gerit/v1/address-types";
+      let owner: Awaited<ReturnType<typeof identity>> = null;
+      let attempted = false;
+      const evidence: Record<string, unknown> = { capability: "address-types", executionId, operation: "bulk-upload", cleanup: "PENDING" };
+      const list = (token: string) => listDetails(request, token, "address-types", marker);
+      const detail = (id: number, token: string) => api(request, token, "GET", `${path}/${id}/`);
+      const rejectedWrites: string[] = [];
+      await page.route("**/api/**", async (route) => {
+        const method = route.request().method();
+        const url = new URL(route.request().url());
+        if (["GET", "HEAD"].includes(method) || url.pathname.startsWith("/api/gerit/v1/user-preferences/") || (method === "POST" && /^\/api\/auth\/(?:login|refresh)\/?$/.test(url.pathname)) || isParameterizationPageWriteAllowed("address-types", method, url.pathname)) { await route.continue(); return; }
+        rejectedWrites.push(`${method} ${url.pathname}`); await route.abort();
+      });
+      try {
+        await installVisualPointer(page);
+        await authenticateFromLogin(page);
+        owner = await identity(page, process.env.E2E_USER_EMAIL ?? "", "address-types");
+        if (!owner || !["read", "import", "delete"].every((grant) => owner!.grants.includes(grant))) throw new Error("AddressTypes Read/Import/Delete grants were not verified.");
+        if ((await list(owner.token)).some((item) => matches(item, marker))) throw new Error("Synthetic CSV marker already exists.");
+        const sidebar = page.getByTestId("desktop-sidebar");
+        await expect(sidebar).toBeVisible();
+        const settings = sidebar.locator('button[data-sidebar-section="settings"]');
+        if (await settings.getAttribute("aria-expanded") === "false") await settings.click();
+        await sidebar.locator('a[href^="/address-types"]').click();
+        await expect(page).toHaveURL(/\/address-types\/$/);
+        await expect(page.getByTestId("parameterization-page-root")).toBeVisible();
+        await beginParameterizationCreate(manifestPath, { capability: "address-types", executionId, marker, userId: owner.userId, tenantId: owner.tenantId });
+        attempted = true;
+        const csv = `EnglishName;EnglishDescription;Name;Description\n${marker};CSV E2E description;${marker};Descrição CSV E2E\n`;
+        const [uploaded] = await Promise.all([
+          page.waitForResponse((response) => response.request().method() === "POST" && new URL(response.url()).pathname === "/api/gerit/v1/address-types/bulk-upload/"),
+          page.locator('input[type="file"]').setInputFiles({ name: `${executionId}.csv`, mimeType: "text/csv", buffer: Buffer.from(csv, "utf8") }),
+        ]);
+        evidence.importHttp = uploaded.status();
+        expect(uploaded.status()).toBe(200);
+        await expect(page.getByTestId("parameterization-page-root")).toBeVisible();
+        await reconcileParameterizationCreate(manifestPath, { capability: "address-types", executionId, marker, userId: owner.userId, tenantId: owner.tenantId, list: () => list(owner!.token), get: (id: number) => detail(id, owner!.token), matches });
+        await cleanupParameterizationRecord(manifestPath, { capability: "address-types", executionId, marker, userId: owner.userId, tenantId: owner.tenantId, get: (id: number) => detail(id, owner!.token), list: () => list(owner!.token), remove: (id: number) => api(request, owner!.token, "DELETE", `${path}/${id}/`), matches });
+        evidence.cleanup = "PASS";
+        expect(rejectedWrites).toEqual([]);
+        await testInfo.attach("address-types-csv-http-evidence", { body: Buffer.from(JSON.stringify(evidence, null, 2)), contentType: "application/json" });
+      } finally {
+        if (attempted && owner) {
+          const current = await readParameterizationManifest(manifestPath, "address-types");
+          if (current.status !== "clear") await cleanupParameterizationRecord(manifestPath, { capability: "address-types", executionId, marker, userId: owner.userId, tenantId: owner.tenantId, get: (id: number) => detail(id, owner!.token), list: () => list(owner!.token), remove: (id: number) => api(request, owner!.token, "DELETE", `${path}/${id}/`), matches });
+        }
+        await writeFile(resolve(directory, "http-evidence.json"), JSON.stringify(evidence, null, 2) + "\n", "utf8");
+      }
+    });
+  }
 }

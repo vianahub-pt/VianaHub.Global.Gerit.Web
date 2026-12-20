@@ -29,19 +29,155 @@
 - Planejamento, inventário ou relatório parcial não são execução completa. Continuar enquanto existirem atividades pendentes tecnicamente viáveis dentro do escopo autorizado. Um critério pendente não é por si só bloqueio técnico. Resolver falhas recuperáveis; limitar impedimentos à parte afetada. Declarar conclusão somente com critérios de aceitação comprovados. Não inventar PASS nem reprovação; distinguir falha, pendência, não executado e não aplicável com fundamento.
 - Bloqueio definitivo exige ação pendente específica, causa comprovada, evidência, alternativas autorizadas consideradas e intervenção mínima necessária. Em interrupção inevitável (contexto, quota, runtime, permissão), preservar o progresso, branch/diff, evidências e ponto exato de retomada. Não prometer execução ilimitada, contornar segurança, inventar reset de quota ou fazer sondagem contínua.
 
-## Processo operacional Gerit — nove fases
+## Processo operacional Gerit — dez fases
 
-Executar na ordem e no ponto de continuidade aplicáveis; tarefas isoladas realizam somente as fases necessárias ao escopo. Não criar processos adicionais de desenvolvimento/certificação nem repetir fases comprovadas sem necessidade. Lotes de capabilities só quando compatibilidade de contratos, dependências, escopo, critérios e capacidade de homologação estiver comprovada; manter rastreabilidade individual e gates próprios.
+O processo operacional é comum ao Gerit API e ao Gerit Web, respeitando as particularidades técnicas, funcionais e arquiteturais de cada aplicação.
 
-1. **Análise técnica e funcional** — capability, contratos REST, modelo de dados, regras de negócio, autorização, dependências, implementação Web relacionada e evidências da versão servida quando relevante.
-2. **Definição da implementação** — requisitos, componentes oficiais do Design System quando houver Web, reutilização, impacto, dependências e critérios de aceitação; eliminar ambiguidades materiais.
-3. **Desenvolvimento** — branch isolada autorizada, arquitetura existente, AGENTS.md e Playbook aplicável; preservar contratos, segurança e trabalho alheio.
-4. **Quality Gates** — testes, análise estática, build, segurança, lint/typecheck e validações aplicáveis por repositório; registrar evidências do SHA avaliado.
-5. **Homologação funcional e visual** — homologar contratos e jornadas afetadas pelos mecanismos existentes, conforme a seção abaixo e os requisitos específicos.
-6. **Integração em develop** — revisar diff e escopo, executar gates, stage explícito, commit, push da branch de trabalho, PR para develop, acompanhar CI obrigatório e disponibilizar para merge humano.
-7. **Release em main** — após merge humano em develop, validar estado e diff, abrir PR develop → main, acompanhar checks e aguardar merge humano; confirmar workflow oficial, publicação, SHA/digest quando disponíveis e comportamento em QA/HML.
-8. **Encerramento** — sincronizar main → develop pelo processo protegido, confirmar ancestralidade, merge-base, árvores e diff; verificar integridade e consolidar evidências/pendências. Encerrar capability somente com critérios obrigatórios comprovados e atualizar roadmap pelo mecanismo existente.
-9. **Cleanup** — executar a política Git abaixo; não declarar encerramento integral enquanto cleanup obrigatório estiver parcial.
+### Regras de execução e continuidade
+
+- Executar as fases na ordem e no ponto de continuidade aplicáveis. Tarefas isoladas realizam somente as fases necessárias ao escopo.
+- Não criar processos adicionais de desenvolvimento, certificação ou orquestração, nem repetir fases comprovadas sem necessidade.
+- Quando uma fase não for aplicável, registrar N/A com justificativa objetiva. Uma fase não aplicável não constitui impedimento à continuidade.
+- Lotes de capabilities somente quando a compatibilidade de contratos, dependências, escopo, critérios de aceitação e capacidade de homologação estiver comprovada. Manter rastreabilidade individual e Quality Gates próprios.
+- O Codex deve avançar autonomamente entre as fases aplicáveis e autorizadas, sem solicitar confirmações intermediárias para decisões técnicas dentro do escopo.
+- Investigar e resolver impedimentos técnicos utilizando evidências verificáveis e os mecanismos existentes, respeitando a arquitetura, a segurança, as permissões e a governança vigente.
+- Não interromper a execução por dificuldades intermediárias tecnicamente solucionáveis dentro do escopo autorizado.
+- Não trabalhar por tentativa e erro. Fundamentar decisões em código, contratos, documentação, testes e evidências verificáveis, distinguindo fatos, hipóteses e lacunas.
+- A intervenção humana fica reservada aos gates obrigatórios de revisão, aprovação e merge, às decisões que extrapolem o escopo autorizado e aos impedimentos efetivamente comprovados que não possam ser resolvidos autonomamente.
+- Informar a fase atual, o progresso, as evidências relevantes, as pendências e a próxima fase aplicável.
+- Não declarar PASS, conclusão ou certificação sem evidências suficientes do cumprimento dos critérios obrigatórios.
+- Uma nova sessão deve retomar o trabalho a partir do último estado comprovado, preservando as entregas anteriores e evitando reiniciar desnecessariamente o processo.
+
+### 1. Análise técnica e funcional
+
+- Identificar a capability, os requisitos funcionais e não funcionais, o contexto de negócio e o escopo autorizado.
+- Analisar contratos REST, modelo de dados, regras de negócio, validações, autorização, isolamento de tenant, dependências e integrações aplicáveis.
+- Identificar a implementação existente na API e no Web, conforme o escopo.
+- Verificar as evidências da versão efetivamente servida em QA/HML quando relevante.
+- Identificar impactos técnicos, funcionais, arquiteturais, de segurança e de persistência.
+- Registrar riscos, dependências, lacunas e incompatibilidades comprovadas.
+- Não iniciar o desenvolvimento enquanto existirem ambiguidades materiais que comprometam a implementação.
+
+### 2. Definição da implementação
+
+- Definir os requisitos, o escopo, a abordagem técnica, as dependências, os impactos e os critérios de aceitação.
+- Identificar componentes, serviços, contratos e mecanismos existentes que possam ser reutilizados.
+- Quando houver impacto Web, identificar os componentes oficiais e os padrões do Design System Gerit aplicáveis.
+- Definir os testes, Quality Gates e mecanismos de homologação necessários.
+- Considerar compatibilidade, segurança, integridade de dados, regressões e estratégia de rollback quando aplicável.
+- Preservar a arquitetura existente e evitar abstrações, dependências ou complexidade desnecessárias.
+- Eliminar ambiguidades materiais antes de iniciar o desenvolvimento.
+- Avançar autonomamente quando a implementação estiver suficientemente fundamentada e dentro do escopo autorizado.
+
+### 3. Desenvolvimento
+
+- Executar o desenvolvimento em branch isolada autorizada, baseada na referência Git adequada e atualizada.
+- Respeitar a arquitetura existente, os AGENTS.md aplicáveis e o Playbook Gerit vigente.
+- Implementar os requisitos e critérios de aceitação definidos na fase anterior.
+- Preservar contratos, segurança, autorização, isolamento de tenant, integridade de dados e trabalho preexistente.
+- Quando houver impacto Web, utilizar os componentes oficiais e os padrões do Design System Gerit.
+- Implementar ou atualizar os testes necessários conforme o impacto da alteração.
+- Não ampliar o escopo sem fundamentação e autorização quando necessária.
+- Não criar infraestrutura, mecanismos de orquestração ou frameworks adicionais sem necessidade comprovada e autorização aplicável.
+
+### 4. Quality Gates
+
+- Executar os Quality Gates obrigatórios e aplicáveis de cada repositório, utilizando os mecanismos existentes.
+- Incluir testes unitários, testes de integração, testes de regressão, análise estática, build, segurança, lint e typecheck, conforme o impacto e a tecnologia.
+- Na API, validar adicionalmente persistência, integridade referencial, transações, autorização e isolamento de tenant quando afetados.
+- No Web, validar adicionalmente contratos, componentes, comportamento, acessibilidade e conformidade técnica com o Design System quando afetados.
+- Investigar e corrigir autonomamente as falhas relacionadas com o escopo autorizado.
+- Não desativar, enfraquecer, ignorar ou contornar Quality Gates para obter aprovação.
+- Registrar os comandos executados, resultados e SHA efetivamente avaliado.
+- Não avançar enquanto existirem falhas obrigatórias relacionadas com a entrega.
+- Quality Gates aprovados não substituem a homologação funcional nem a homologação visual.
+
+### 5. Homologação funcional
+
+- Homologar os contratos, requisitos, regras de negócio e jornadas afetadas utilizando os mecanismos oficiais existentes.
+- Validar cenários positivos, negativos, limites, permissões, autorização, isolamento de tenant e tratamento de erros, conforme aplicável.
+- Na API, validar o comportamento efetivo dos endpoints, serviços e operações de persistência afetados.
+- No Web, validar as jornadas funcionais, integração com a API, formulários, operações, validações, estados e respostas efetivas.
+- Realizar homologação em QA/HML quando aplicável, utilizando a versão correspondente ao escopo avaliado.
+- Garantir que as evidências correspondam à versão efetivamente homologada. Não atribuir à implementação candidata resultados obtidos exclusivamente sobre uma versão anterior.
+- Executar as mutações necessárias em QA/HML conforme a autorização funcional vigente, respeitando os preflights, opt-ins técnicos e mecanismos de cleanup determinístico existentes.
+- Registrar os cenários executados, resultados, evidências e limitações.
+- Não considerar testes automatizados aprovados como substituição da homologação funcional exigida.
+- Não declarar homologação funcional concluída enquanto existirem critérios obrigatórios sem comprovação.
+
+### 6. Homologação visual
+
+- Aplicável exclusivamente ao Gerit Web quando houver impacto em interfaces, componentes visuais ou jornadas de utilizador.
+- Quando não aplicável, registrar N/A com justificativa objetiva e avançar para a próxima fase.
+- Executar smoke E2E visual através do Playwright Test, utilizando os runners e mecanismos oficiais existentes.
+- Executar no Windows Host autorizado, utilizando Chromium em modo headed, janela maximizada, cursor visível e slow motion.
+- Realizar autenticação real pela interface e navegação pelas jornadas efetivamente afetadas.
+- Validar listagens, pesquisas, filtros, ordenação, paginação, formulários, ações, mensagens e estados aplicáveis.
+- Validar aderência ao Design System Gerit, incluindo utilização dos componentes oficiais, tokens, espaçamentos, tipografia, alinhamentos e comportamento visual.
+- Validar os temas light e dark, responsividade desktop, tablet e mobile, internacionalização, acessibilidade, hover, foco e navegação por teclado, conforme o impacto e os critérios aplicáveis.
+- Validar estados de carregamento, vazio, sucesso, erro e indisponibilidade quando pertinentes.
+- Respeitar os preflights, opt-ins técnicos, autorização funcional, ambiente QA/HML e cleanup determinístico previstos na governança.
+- Recolher evidências visuais e resultados verificáveis dos cenários executados.
+- Não substituir a homologação visual obrigatória por análise estática, testes unitários, execução exclusivamente headless ou capturas isoladas sem validação das jornadas.
+- Não utilizar Computer Control como substituição dos mecanismos oficiais de homologação visual.
+- Não declarar homologação visual concluída enquanto existirem critérios obrigatórios sem comprovação.
+
+### 7. Integração em develop
+
+- Confirmar o repositório, branch base, branch de trabalho, HEAD, working tree e escopo autorizado.
+- Revisar o diff efetivo, os ficheiros alterados, os contratos, os riscos, as regressões e os critérios de aceitação.
+- Confirmar a aprovação dos Quality Gates e homologações aplicáveis. Quando uma validação depender da publicação oficial, registrar previamente essa dependência e executá-la na fase de release, sem declarar antecipadamente a sua aprovação.
+- Executar stage explícito exclusivamente dos ficheiros pertencentes ao escopo autorizado.
+- Criar o commit e publicar a branch de trabalho através dos mecanismos Git/GitHub autorizados.
+- Criar o Pull Request da branch de trabalho para develop.
+- Acompanhar todos os checks obrigatórios, findings, comentários e review threads aplicáveis ao SHA atual do Pull Request.
+- Investigar e corrigir autonomamente as pendências técnicas relacionadas com o escopo.
+- Reexecutar as validações impactadas após correções e confirmar os resultados no novo SHA.
+- Confirmar o estado de mergeability, as proteções aplicáveis e a ausência de impedimentos acionáveis.
+- Disponibilizar o Pull Request para revisão, aprovação e merge humano.
+- Não executar merge automaticamente.
+
+### 8. Release em main
+
+- Após o merge humano em develop, confirmar o estado efetivo da integração.
+- Validar as referências Git, ancestralidade, diff, escopo e compatibilidade das alterações destinadas ao release.
+- Criar o Pull Request de develop para main.
+- Acompanhar os checks obrigatórios, findings, comentários e review threads aplicáveis ao SHA atual.
+- Resolver autonomamente impedimentos técnicos dentro do escopo autorizado, através do fluxo de integração protegido, sem efetuar alterações diretas em main.
+- Disponibilizar o Pull Request para revisão, aprovação e merge humano.
+- Após o merge humano, acompanhar o workflow oficial de build, publicação e deploy.
+- Confirmar os resultados dos workflows, versão publicada, SHA e digest quando disponíveis.
+- Validar o comportamento efetivo da versão publicada em QA/HML e completar as homologações ou validações que dependam dessa publicação.
+- Registrar as evidências pós-publicação e eventuais pendências.
+- Não considerar a aprovação do Pull Request como comprovação de publicação bem-sucedida.
+- O ambiente operacional Gerit é exclusivamente QA/HML. Nomes técnicos de workflows, GitHub Environments ou configurações históricas não alteram essa classificação.
+- Não executar merge ou deploy manual automaticamente.
+
+### 9. Sincronização e consolidação
+
+- Após a publicação e validação bem-sucedidas, sincronizar main para develop através do processo Git protegido existente.
+- Criar e acompanhar o Pull Request de sincronização quando aplicável, disponibilizando-o para merge humano.
+- Confirmar ancestralidade, merge-base, referências Git, árvores e diff entre main e develop.
+- Garantir que eventuais divergências estejam identificadas, justificadas e devidamente tratadas.
+- Confirmar a integridade da versão publicada, dos repositórios e das alterações entregues.
+- Consolidar as evidências de desenvolvimento, Quality Gates, homologações, integração, release e sincronização.
+- Identificar e registrar eventuais pendências, riscos e limitações remanescentes.
+- Atualizar o roadmap e os registros de acompanhamento pelo mecanismo existente, refletindo exclusivamente o estado efetivamente comprovado.
+- Não declarar a entrega integralmente encerrada antes da execução do cleanup obrigatório aplicável.
+
+### 10. Cleanup e encerramento final
+
+- Executar a política Git vigente após a confirmação da integração, publicação, homologação e sincronização aplicáveis.
+- Inventariar branches, worktrees, alterações locais e artefatos temporários relacionados com a entrega.
+- Remover branches de trabalho locais e remotas comprovadamente integradas e elegíveis para eliminação, conforme a política Git vigente.
+- Remover worktrees temporárias e artefatos descartáveis criados durante a execução, quando elegíveis.
+- Preservar integralmente branches protegidas, alterações preexistentes, trabalho não integrado, evidências obrigatórias e artefatos necessários à continuidade.
+- Não utilizar operações destrutivas ou forçadas para eliminar trabalho não integrado ou contornar impedimentos.
+- Manter somente main e develop quando não existirem outras branches autorizadas ou trabalhos pendentes que devam ser preservados.
+- Confirmar o estado final dos repositórios, branches, worktrees, referências Git e working trees.
+- Consolidar o resultado final e atualizar o roadmap com o estado efetivo da entrega.
+- Declarar a capability integralmente concluída somente quando todas as fases obrigatórias aplicáveis estiverem certificadas e o cleanup obrigatório estiver concluído.
+- Quando existirem impedimentos reais ou validações obrigatórias pendentes, registrar objetivamente as evidências, o impacto e a próxima ação necessária, sem emitir certificação de conclusão indevida.
 
 ## Git, GitHub, quality gates e release
 

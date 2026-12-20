@@ -1,8 +1,8 @@
 # GERIT — Playbook único de execução e entrega
 
-**Versão candidata:** 2.0 — 17/12/2026
+**Versão:** 2.1
 **Âmbito:** Gerit API e Gerit Web, projeto unificado Codex Desktop.
-**Local canónico proposto:** `VianaHub.Global.Gerit.Web/docs/governance/workspace/GERIT_PLAYBOOK.md`, relativo a `C:\git\Gerit`.
+**Local canónico:** `VianaHub.Global.Gerit.Web/docs/governance/workspace/GERIT_PLAYBOOK.md`, relativo a `C:\git\Gerit`.
 
 ## 1. Finalidade e documentos de autoridade
 
@@ -31,23 +31,24 @@ Usar o Chat do Codex Desktop como único mecanismo de execução do projeto. As 
 
 O ciclo normal é: decisão do mantenedor e análise ChatGPT → prompt objetivo → execução Codex → evidências → análise do resultado e continuação. O próximo prompt deve usar os resultados anteriores, sem pedir repetição nem reabrir etapas comprovadas sem mudança relevante. Manter o mesmo chat de trabalho enquanto o contexto for suficiente; ao trocar de chat, transportar decisões, escopo, baseline, resultados, riscos, pendências e próximo passo.
 
-## 3. Processo operacional — nove fases
+## 3. Processo operacional — dez fases
 
-A ordem e os nomes abaixo são os estabelecidos pelo AGENTS.md comum. Uma tarefa isolada executa as fases aplicáveis; não se inventam fases de certificação. A sequência especial de dez etapas de consolidação de governança de dezembro de 2026 é um plano temporário e não modifica este processo.
+A ordem, os critérios e as regras de continuidade são os estabelecidos pelo AGENTS.md comum. Uma tarefa isolada executa as fases aplicáveis e registra N/A com justificativa objetiva para as demais. A portabilidade documental não autoriza execução Cloud.
 
 | Fase | Entrega esperada e evidência |
 |---|---|
-| 1 — Análise técnica e funcional | Matriz dos contratos e regras reais, autorização, modelo de dados, dependências, impacto e testes existentes. |
-| 2 — Definição da implementação | Escopo delimitado, solução aderente à arquitetura, componentes oficiais quando houver UI, critérios de aceitação e plano de gates/homologação. |
-| 3 — Desenvolvimento | Alteração funcional completa na branch de trabalho autorizada, sem misturar trabalho alheio ou capabilities não relacionadas. |
-| 4 — Quality Gates | Gates de cada repositório conforme impacto, revisão técnica e segurança, falhas corrigidas e evidência vinculada ao SHA/conteúdo avaliado. |
-| 5 — Homologação funcional e visual | Contratos e jornadas afetadas comprovados no ambiente autorizado pelos mecanismos existentes, com cleanup e aderência DS quando houver Web. |
-| 6 — Integração em develop | PR da branch de trabalho para develop, diff revisado, checks obrigatórios do HEAD aprovados; disponibilizar para revisão/merge humano. |
-| 7 — Release em main | Após merge humano em develop, PR develop → main quando houver diff, checks e revisão/merge humano; confirmar workflow oficial, publicação e versão/comportamento em QA/HML. |
-| 8 — Encerramento | Sincronização main → develop pelo procedimento protegido, merge-base e árvores verificadas, evidências e roadmap atualizados. |
-| 9 — Cleanup | Branches locais integradas removidas conforme política comum, main/develop sincronizadas; preservar trabalho ativo, registrar bloqueios específicos. |
+| 1 — Análise técnica e funcional | Escopo, contratos, regras, autorização, tenant, dados, dependências, impactos e evidências da versão servida quando relevante. |
+| 2 — Definição da implementação | Requisitos, abordagem, reutilização, critérios de aceitação, Design System quando aplicável, gates e homologação. |
+| 3 — Desenvolvimento | Alteração autorizada em branch isolada, preservando arquitetura, segurança, contratos e trabalho preexistente. |
+| 4 — Quality Gates | Testes, build, análise estática e segurança conforme impacto, com resultados e SHA. Corrigir falhas antes de avançar. |
+| 5 — Homologação funcional | Validar contratos e jornadas afetadas, cenários e permissões pelos mecanismos oficiais. Em QA/HML, preservar preflight, opt-ins, isolamento e cleanup. Evidências devem corresponder à versão avaliada. |
+| 6 — Homologação visual | Exclusiva do Web com impacto visual. Usar Playwright Test headed no Windows Host autorizado e validar Design System conforme impacto. Sem impacto aplicável, registrar N/A fundamentado. |
+| 7 — Integração em develop | Revisar diff e segurança, executar gates e homologações aplicáveis, publicar branch e acompanhar PR, checks e findings para revisão e merge humano. |
+| 8 — Release em main | Após merge humano em develop, validar diff, abrir PR para main e acompanhar checks e revisão. Após merge humano, confirmar workflow, publicação e versão em QA/HML e concluir validações dependentes. |
+| 9 — Sincronização e consolidação | Após publicação e validação, sincronizar main → develop pelo processo protegido. Verificar ancestralidade, árvores e diff, consolidar evidências, pendências e roadmap. |
+| 10 — Cleanup e encerramento final | Aplicar a política Git vigente após as fases aplicáveis. Inventariar e remover apenas itens elegíveis, preservar trabalho e evidências, verificar estado final e atualizar o roadmap. |
 
-A passagem entre fases depende de evidência, não do tamanho do relatório. Continuar autonomamente nas fases autorizadas mesmo que existam outras lacunas independentes. A intervenção humana é reservada a decisões que não estão autorizadas, aprovações efetivas da plataforma e revisão/merge humano.
+O Codex avança autonomamente nas fases autorizadas, resolve impedimentos técnicos comprovados e retoma do último estado verificado. Revisões e merges permanecem humanos. Gates não substituem homologação funcional ou visual obrigatória. Não declarar conclusão integral com critérios ou cleanup obrigatórios pendentes.
 
 ## 4. Discovery compartilhado: contrato antes da implementação
 
@@ -125,9 +126,9 @@ Reconciliação com a governança de 17/12/2026:
 - Remover a opção de supervisor Agentic; as cinco Skills são consultas técnicas, sem orquestração.
 - Substituir referências históricas ao ambiente de produção por QA/HML na orientação vigente, sem reinterpretar retroativamente execuções antigas.
 - Substituir aprovações funcionais repetitivas de smoke pela autorização permanente de QA/HML e manter preflight/opt-ins/cleanup.
-- Adotar as nove fases oficiais, com homologação antes da integração e verificação da versão publicada em QA/HML dentro do release, seguida de sincronização e cleanup.
+- Adotar as dez fases oficiais do AGENTS.md comum, com homologação funcional e visual separadas, verificação em QA/HML no release, sincronização e cleanup.
 - Não congelar seletores, checks, versões, endpoints ou prioridades históricas; consultar fontes vigentes.
 - Manter princípios comprovados de discovery, revisão, isolamento tenant, testes comportamentais, DS, evidência de persistência e cleanup.
 - Manter um único Playbook canónico dentro do workspace, no diretório versionável de governança Web, sem criar um segundo exemplar no pai não versionado.
 
-A versão inicial desta consolidação é um candidato para aplicação manual e verificação no Windows Host. Sua preparação não certifica integração, descoberta na sessão Codex, aplicação da configuração de aprovações ou migração SQL Server → PostgreSQL.
+A versão inicial foi preparada para aplicação manual e verificação no Windows Host. A versão 2.1 alinha o Playbook ao processo de dez fases do AGENTS.md comum. A atualização documental não certifica execução de gates, homologação, publicação ou migração de banco de dados.

@@ -1,6 +1,6 @@
 # Gerit Web — Instruções técnicas
 
-Aplicar integralmente a governança comum em `C:\git\Gerit\AGENTS.md` (leitura explícita). Este documento contém somente particularidades técnicas do Web. Confirmar versões e comandos nos manifests e scripts vigentes.
+Aplicar integralmente a [governança comum](docs/governance/workspace/AGENTS.md) e o [Playbook Gerit](docs/governance/workspace/GERIT_PLAYBOOK.md), inclusive em checkouts isolados. No workspace unificado, conferir a cópia operacional e a fonte canônica no Web. Se uma instrução obrigatória estiver ausente, identificar a lacuna e impedir apenas a operação dependente. A portabilidade documental não autoriza execução Cloud. Este documento contém somente as particularidades do Web.
 
 ## Aderência obrigatória ao Design System Gerit Web
 

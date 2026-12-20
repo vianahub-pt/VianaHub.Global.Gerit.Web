@@ -1,8 +1,6 @@
 # Gerit — Contexto operacional Playwright
 
-**Processo atual:** 8/10 — Consolidação da governança comum e separação operacional do Playwright.
-
-**Próximo processo:** 9/10 — Instalação, configuração e integração do CodeGraph, com telemetria desativada.
+Aplicar as dez fases do [AGENTS.md comum](AGENTS.md) e do [Playbook Gerit](GERIT_PLAYBOOK.md), conforme o impacto e a autorização.
 
 ## Responsabilidade e instruções aplicáveis
 

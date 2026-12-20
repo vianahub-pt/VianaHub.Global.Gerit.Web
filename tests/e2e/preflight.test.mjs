@@ -1,17 +1,18 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { combinePreflightResults, evaluateGenericPreflight, evaluatePreflight, matchesPreservedCodexConfigSha256 } from "../../scripts/e2e/preflight.mjs";
+import { createHash } from "node:crypto";
+import { combinePreflightResults, evaluateGenericPreflight, evaluatePreflight, getCodexConfigSha256, matchesPreservedCodexConfigSha256 } from "../../scripts/e2e/preflight.mjs";
 import { MUTATING_QA_CAPABILITIES } from "../../scripts/e2e/mutating-capabilities.mjs";
 import { runCapabilityLifecycle } from "../../scripts/e2e/runner-core.mjs";
 
 const git = {
-  root: "C:\\git\\VianaHub.Global.Gerit.Web",
+  root: "C:\\git\\Gerit\\VianaHub.Global.Gerit.Web",
   branch: "feature/equipment-types-crud",
   worktreeCount: 2,
   headSha: "a".repeat(40),
   worktrees: [
-    `worktree C:\\git\\VianaHub.Global.Gerit.Web\nHEAD ${"a".repeat(40)}\nbranch refs/heads/feature/equipment-types-crud`,
+    `worktree C:\\git\\Gerit\\VianaHub.Global.Gerit.Web\nHEAD ${"a".repeat(40)}\nbranch refs/heads/feature/equipment-types-crud`,
     `worktree C:\\git\\VianaHub.Global.Gerit.Web-client-address-layout\nHEAD ${"b".repeat(40)}\nbranch refs/heads/feature/client-address-form-layout`,
   ],
   dirty: false,
@@ -48,6 +49,29 @@ const withBranch = (branch) => ({
   ...git,
   branch,
   worktrees: [git.worktrees[0].replace(`refs/heads/${git.branch}`, `refs/heads/${branch}`), git.worktrees[1]],
+});
+
+test("Codex snapshot uses only the central workspace config and handles absence", () => {
+  const contents = Buffer.from("test configuration");
+  let requestedPath;
+  const options = {
+    repoRoot: "C:\\git\\Gerit\\VianaHub.Global.Gerit.Web",
+    readConfig: (path) => { requestedPath = path; return contents; },
+  };
+  assert.equal(getCodexConfigSha256(options), createHash("sha256").update(contents).digest("hex"));
+  assert.equal(requestedPath, "C:\\git\\Gerit\\.codex\\config.toml");
+  assert.equal(getCodexConfigSha256({ ...options, repoRoot: "C:\\git\\other" }), null);
+  assert.equal(getCodexConfigSha256({ ...options, readConfig: () => { throw Object.assign(new Error("missing"), { code: "ENOENT" }); } }), null);
+  assert.throws(() => getCodexConfigSha256({ ...options, readConfig: () => { throw Object.assign(new Error("denied"), { code: "EACCES" }); } }), /denied/);
+});
+
+test("workspace validation accepts only the unified Web path in both preflights", async () => {
+  const legacyRoot = "C:\\git\\VianaHub.Global.Gerit.Web";
+  const base = { mode: "read-only", platform: "win32", git, config, portAvailable: async () => true, buildCurrent: async () => true };
+  assert.equal((await evaluateGenericPreflight(base)).checks.workspace, true);
+  assert.equal((await evaluatePreflight(valid)).checks.workspace, true);
+  assert.equal((await evaluateGenericPreflight({ ...base, git: { ...git, root: legacyRoot } })).checks.workspace, false);
+  assert.equal((await evaluatePreflight({ ...valid, git: { ...git, root: legacyRoot } })).checks.workspace, false);
 });
 
 test("generic preflight accepts main, develop and feature with published or unpublished SHAs", async () => {
@@ -547,7 +571,7 @@ test("journey guards block dirty files outside selected scope while generic prov
   assert.equal(result.checks.workingTreePreserved, false);
 });
 
-test("Equipments preflight preserves only the exact operator Codex config snapshot and still rejects unexpected changes", async () => {
+test("Equipments preflight requires the exact central snapshot when requested and rejects local config changes", async () => {
   const spec = await readFile("tests/e2e/equipments-journey.spec.ts", "utf8");
   const cleanup = await readFile("scripts/e2e/equipments-cleanup.mjs", "utf8");
   const configSha256 = "c".repeat(64);
@@ -557,7 +581,7 @@ test("Equipments preflight preserves only the exact operator Codex config snapsh
     equipmentsMutationApproved: true,
     stage: "prepare",
     preservedCodexConfigSha256: configSha256,
-    git: { ...git, dirty: true, changedFiles: [".codex/config.toml"], codexConfigSha256: configSha256 },
+    git: { ...git, codexConfigSha256: configSha256 },
     readText: async (path) => String(path).endsWith("equipments-cleanup.mjs") ? cleanup : spec,
   };
   const preserved = await evaluatePreflight(base);
@@ -567,15 +591,19 @@ test("Equipments preflight preserves only the exact operator Codex config snapsh
 
   const changedConfig = await evaluatePreflight({ ...base, git: { ...base.git, codexConfigSha256: "d".repeat(64) } });
   assert.equal(changedConfig.checks.preservedCodexConfigSnapshot, false);
-  assert.equal(changedConfig.checks.workingTreePreserved, false);
+  assert.equal(changedConfig.checks.workingTreePreserved, true);
   assert.equal(changedConfig.status, "PREFLIGHT_BLOCKED");
 
-  const unexpectedFile = await evaluatePreflight({ ...base, git: { ...base.git, changedFiles: [".codex/config.toml", "AGENTS.md"] } });
-  assert.equal(unexpectedFile.checks.preservedCodexConfigSnapshot, true);
+  const missingConfig = await evaluatePreflight({ ...base, git: { ...base.git, codexConfigSha256: null } });
+  assert.equal(missingConfig.checks.preservedCodexConfigSnapshot, false);
+  assert.equal(missingConfig.status, "PREFLIGHT_BLOCKED");
+
+  const unexpectedFile = await evaluatePreflight({ ...base, git: { ...base.git, dirty: true, changedFiles: [".codex/config.toml", "AGENTS.md"] } });
+  assert.equal(unexpectedFile.checks.preservedCodexConfigSnapshot, false);
   assert.equal(unexpectedFile.checks.workingTreePreserved, false);
   assert.equal(unexpectedFile.status, "PREFLIGHT_BLOCKED");
 
-  const unapprovedConfig = await evaluatePreflight({ ...base, preservedCodexConfigSha256: null });
+  const unapprovedConfig = await evaluatePreflight({ ...base, preservedCodexConfigSha256: null, git: { ...base.git, dirty: true, changedFiles: [".codex/config.toml"] } });
   assert.equal(unapprovedConfig.checks.workingTreePreserved, false);
   assert.equal(matchesPreservedCodexConfigSha256(configSha256, configSha256), true);
   assert.equal(matchesPreservedCodexConfigSha256(configSha256, "d".repeat(64)), false);

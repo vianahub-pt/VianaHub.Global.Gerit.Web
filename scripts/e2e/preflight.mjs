@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { createServer } from "node:net";
-import { dirname, resolve } from "node:path";
+import { dirname, resolve, win32 } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { validateE2EBuild } from "./build-fingerprint.mjs";
 import { CAPABILITIES } from "./capabilities.mjs";
@@ -17,7 +17,8 @@ import { readEquipmentsCleanupManifest } from "./equipments-cleanup.mjs";
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(scriptDir, "../..");
-const expectedRepo = "C:\\git\\VianaHub.Global.Gerit.Web";
+const expectedRepo = "C:\\git\\Gerit\\VianaHub.Global.Gerit.Web";
+const centralCodexConfigPath = win32.join(win32.dirname(expectedRepo), ".codex", "config.toml");
 const policy = JSON.parse(await readFile(resolve(scriptDir, "environment-policy.json"), "utf8"));
 const DESIGN_SYSTEM_VISUAL_CAPABILITIES = new Set([
   "actions", "roles", "resources", "equipment-types", "equipments", "teams", "user-preferences", "users", "permissions", "design-system-completion",
@@ -158,9 +159,14 @@ export function isValidSha256(value) {
   return typeof value === "string" && /^[a-f0-9]{64}$/i.test(value);
 }
 
-export function getCodexConfigSha256() {
-  const configPath = resolve(repoRoot, PRESERVED_OPERATOR_CONFIG_PATH);
-  return createHash("sha256").update(readFileSync(configPath)).digest("hex");
+export function getCodexConfigSha256({ repoRoot: candidateRoot = repoRoot, readConfig = readFileSync } = {}) {
+  if (normalizePath(candidateRoot) !== normalizePath(expectedRepo)) return null;
+  try {
+    return createHash("sha256").update(readConfig(centralCodexConfigPath)).digest("hex");
+  } catch (error) {
+    if (error?.code === "ENOENT") return null;
+    throw error;
+  }
 }
 
 export function matchesPreservedCodexConfigSha256(expectedSha256, actualSha256) {
@@ -579,9 +585,9 @@ export async function evaluatePreflight({
     ? git.changedFiles.map((file) => String(file).replaceAll("\\", "/"))
     : [];
   const codexConfigChanged = normalizedChangedFiles.includes(PRESERVED_OPERATOR_CONFIG_PATH);
-  checks.preservedCodexConfigSnapshot = preservedCodexConfigSha256 === null || preservedCodexConfigSha256 === undefined
-    ? !codexConfigChanged
-    : matchesPreservedCodexConfigSha256(preservedCodexConfigSha256, git.codexConfigSha256);
+  checks.preservedCodexConfigSnapshot = !codexConfigChanged &&
+    (preservedCodexConfigSha256 === null || preservedCodexConfigSha256 === undefined ||
+      matchesPreservedCodexConfigSha256(preservedCodexConfigSha256, git.codexConfigSha256));
   const scopedClientVisualChanges = capability === "clients" && mode === "read-only" && normalizedChangedFiles.length > 0 &&
     normalizedChangedFiles.every((file) => CLIENT_E2E_WORKING_FILES.has(file));
   const scopedTeamsVisualChanges = capability === "teams" && mode === "read-only" && mockedVisual && normalizedChangedFiles.length > 0 &&
@@ -594,16 +600,12 @@ export async function evaluatePreflight({
     normalizedChangedFiles.every((file) => ACTIONS_WORKING_FILES.has(file));
   const scopedResourcesMutationChanges = capability === "resources" && mode === "mutating" && normalizedChangedFiles.length > 0 &&
     normalizedChangedFiles.every((file) => RESOURCES_WORKING_FILES.has(file));
-  const equipmentChangedFiles = normalizedChangedFiles.filter((file) => file !== PRESERVED_OPERATOR_CONFIG_PATH);
-  const scopedEquipmentsMutationChanges = capability === "equipments" && mode === "mutating" && equipmentChangedFiles.length > 0 &&
-    equipmentChangedFiles.every((file) => EQUIPMENTS_WORKING_FILES.has(file)) &&
-    (!codexConfigChanged || checks.preservedCodexConfigSnapshot);
-  const preservedCodexConfigMutationChanges = capability === "equipments" && mode === "mutating" && codexConfigChanged &&
-    checks.preservedCodexConfigSnapshot && equipmentChangedFiles.every((file) => EQUIPMENTS_WORKING_FILES.has(file));
+  const scopedEquipmentsMutationChanges = capability === "equipments" && mode === "mutating" && normalizedChangedFiles.length > 0 &&
+    normalizedChangedFiles.every((file) => EQUIPMENTS_WORKING_FILES.has(file)) && !codexConfigChanged;
   const scopedPermissionsMutationChanges = capability === "permissions" && mode === "mutating" && normalizedChangedFiles.length > 0 && normalizedChangedFiles.every((file) => PERMISSIONS_MUTATING_WORKING_FILES.has(file));
   const scopedAuthorizationMutationChanges = ["teams", "user-preferences", "users"].includes(capability) && mode === "mutating" && normalizedChangedFiles.length > 0 &&
     normalizedChangedFiles.every((file) => (capability === "users" ? USERS_MUTATING_WORKING_FILES : MUTATING_AUTHORIZATION_WORKING_FILES).has(file));
-  checks.workingTreePreserved = !git.dirty || scopedClientVisualChanges || scopedTeamsVisualChanges || scopedDesignSystemVisualChanges || scopedActionsMutationChanges || scopedResourcesMutationChanges || scopedEquipmentsMutationChanges || preservedCodexConfigMutationChanges || scopedPermissionsMutationChanges || scopedAuthorizationMutationChanges;
+  checks.workingTreePreserved = !git.dirty || scopedClientVisualChanges || scopedTeamsVisualChanges || scopedDesignSystemVisualChanges || scopedActionsMutationChanges || scopedResourcesMutationChanges || scopedEquipmentsMutationChanges || scopedPermissionsMutationChanges || scopedAuthorizationMutationChanges;
   const equipmentTypesManifestPath = resolve(repoRoot, ".e2e-debug/equipment-types-journey/cleanup-manifest.json");
   if (capability === "equipment-types" && mode === "mutating" && fileExists(equipmentTypesManifestPath)) {
     try {

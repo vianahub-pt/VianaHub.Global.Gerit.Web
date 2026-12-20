@@ -1,107 +1,66 @@
-# Gerit — Governança do workspace unificado
+# Gerit — Governança comum do workspace
 
-**Processo atual:** 8/10 — Consolidação da governança comum e separação operacional do Playwright.
+## Âmbito, autoridade e contexto
 
-**Próximo processo:** 9/10 — Instalação, configuração e integração do CodeGraph, com telemetria desativada.
+- O único mecanismo oficial de execução é o Chat do Codex Desktop no projeto unificado Gerit, `C:\git\Gerit`. Não criar ou reintroduzir frameworks de orquestração, supervisores externos ou agentes personalizados. O foco é entregar funcionalidades de negócio; infraestrutura só pode ser alterada mediante autorização humana explícita.
+- O diretório pai não é um repositório Git. Não inicializar Git nele. `VianaHub.Global.Gerit.Api` e `VianaHub.Global.Gerit.Web` são repositórios independentes (históricos, branches, worktrees, CI, gates, PRs e releases). `Playwright` é apenas contexto documental de homologação, não repositório nem runner independente.
+- Antes de agir, ler integralmente este documento, o AGENTS.md específico do repositório efetivamente trabalhado e o Playbook Gerit aplicável em `VianaHub.Global.Gerit.Web/docs/governance/workspace/GERIT_PLAYBOOK.md` (caminho canônico relativo a `C:\git\Gerit`), identificados no workspace. Em tarefas cross-repository, ler os dois específicos; para homologação visual, ler também `Playwright/AGENTS.md`. Registrar versões/hashes dos documentos utilizados. Não presumir que a descoberta automática do Codex inclui o diretório pai ou repositórios irmãos. Não procurar documentos fora do workspace sem autorização explícita. Se faltar uma instrução obrigatória, identificar a lacuna e impedir apenas a operação que dela depende.
+- A governança comum define regras operacionais permanentes; os AGENTS.md específicos definem apenas requisitos técnicos do respectivo contexto. Requisitos técnicos não revogam a governança comum. O prompt delimita objetivo, tarefas, ambientes e autorizações; não cria exceções implícitas. Restrições da plataforma e permissões efetivas são sempre vinculativas. Em caso de conflito material, indicar a divergência e continuar as atividades independentes autorizadas.
+- Não alterar AGENTS.md, Playbooks ou padrões oficiais de governança sem autorização humana explícita. As exceções operacionais históricas de Teams CRUD e Roles CRUD expiraram e não constituem autorizações vigentes. Comunicação em português (pt-BR no Web).
 
-## Âmbito e estrutura
+## Regra Zero — execução e segurança
 
-Este ficheiro governa o workspace `C:\git\Gerit`. O diretório pai é um contentor de workspace, não um repositório Git. Não inicializar Git no diretório pai.
+- Utilizar o Windows Host original, autenticado e autorizado para as operações Gerit. Não iniciar trabalho num ambiente restrito como alternativa automática ao host. A execução em contexto restrito só é admitida quando expressamente autorizada e tecnicamente compatível, sem ampliar permissões. Se uma operação exige o host e ele não está disponível, reportar `HOST_EXECUTION_BLOCKED` para essa operação; continuar as atividades independentes executáveis no contexto autorizado.
+- Perímetro de arquivos: `C:\git\Gerit`. Não procurar, enumerar, ler ou modificar arquivos externos sem autorização humana explícita. Não solicitar Full Access, administrador, elevação ou alteração de ACL; não usar Computer Control, Computer Use, automação genérica de desktop, controle de janelas, rato ou teclado do usuário. Não contornar controles de acesso, gates ou políticas da plataforma.
+- Não criar cópias de repositórios ou worktrees temporárias para contornar bloqueios. Worktrees e branches existentes são preservadas; uma worktree de isolamento Git só pode ser criada quando autorizada para o trabalho, não como substituto de uma permissão ausente. Não alterar configurações globais do mantenedor.
+- Não procurar, instalar, configurar, investigar ou executar Playwright MCP; usar exclusivamente os runners Playwright Test existentes para smoke visual. Não criar infraestrutura paralela de homologação.
+- Nunca imprimir, copiar, gravar, anexar, commitar ou versionar segredos: passwords, tokens/JWT, cookies, chaves privadas, connection strings, variáveis sensíveis ou dados pessoais desnecessários; sanitizar logs, screenshots, traces, relatórios e evidências. Não renovar, extrair ou substituir credenciais funcionais sem necessidade e autorização.
+- O único ambiente publicado existente é QA/HML; não existe ambiente de produção Gerit. Nome técnico legado como `production-vianahub` não altera a classificação funcional. Não alterar VPS, Cloudflare, Traefik, Docker, schema, GitHub Environments, secrets ou configuração de ambiente fora de escopo e autorização explícita; não realizar deploy manual sem autorização específica.
+- Mutações funcionais de teste necessárias em QA/HML têm autorização permanente, independentemente da capability. Não pedir nova autorização funcional. Não substituir opt-ins técnicos, preflights, validação de destino/identidade/grants, isolamento tenant, propriedade de fixtures, manifests ou cleanup determinístico. Usar exclusivamente dados de teste da própria execução ou fixtures autorizadas, nunca dados reais compartilhados por inferência. Nunca executar mutações em produção. Uma tarefa que restrinja expressamente mutações prevalece nessa tarefa. Acesso direto ou mudança de dados/schema por SQL exige escopo e autorização específicos; o Web e seus smokes não acessam diretamente a base.
 
-O workspace contém dois repositórios Git independentes e uma área de contexto operacional:
+## Engenharia, autonomia e conclusão
 
-- `VianaHub.Global.Gerit.Api`: backend, contratos REST implementados, regras de negócio, persistência, autorização e integrações do servidor.
-- `VianaHub.Global.Gerit.Web`: aplicação Web, experiência de utilização, integração com a API e Design System Gerit Web.
-- `Playwright`: contexto operacional dedicado à homologação funcional e visual através do Playwright canónico do Web.
+- Analisar código vigente, contratos, modelo de dados, regras de negócio, autorização, dependências, logs e evidências pertinentes antes de propor ou implementar. Referenciar arquivos, símbolos, refs Git, comandos e resultados. Distinguir `FACT`, `HYPOTHESIS`, `GAP` e `NOT_VERIFIED`; não inventar endpoints, campos, regras, requisitos ou resultados. Código local não prova a versão efetivamente publicada.
+- A API é a fonte de evidências dos contratos REST implementados e regras de negócio; o Web usa os contratos verificados. Regras de negócio pertencem à API/domínio; preservar integridade e segurança da persistência. Verificar arquitetura e escopo antes de mudar contratos. Em alterações transversais, analisar separadamente dependências, impacto e gates de cada repositório e coordenar a homologação Web se a jornada for afetada. Não duplicar runners, contratos ou configurações específicas entre repositórios.
+- Prompts devem ser objetivos, com fase atual/próxima, objetivo, baseline/referências, escopo, restrições específicas, critérios e resultado esperado. Referenciar regras permanentes em vez de as repetir. Não inventar decisões funcionais/arquiteturais materiais; esclarecer somente as que não podem ser resolvidas nas fontes existentes. Reutilizar decisões e evidências válidas; não reabrir análise certificada sem mudança relevante.
+- Diagnosticar causa raiz com evidência reproduzível antes de corrigir; não trabalhar por tentativa e erro nem repetir operações bloqueadas sem mudança nas condições. Não ampliar escopo por suposição.
+- Executar autonomamente análise, implementação, testes, revisão técnica e de segurança, smoke, correções, commit, push, PR e acompanhamento de CI quando autorizados. Reservar a intervenção humana normal para decisões materiais não autorizadas, aprovações exigidas pela plataforma e revisão/merge. Não pedir autorização novamente para atividades já autorizadas.
+- Corrigir, complementar ou recriar mecanismos existentes (opt-ins, runners, preflights, testes) quando indispensável à entrega e autorizado, preservando o objetivo de segurança de cada controle. Não criar infraestrutura paralela, alterar configuração por tentativa e erro ou eliminar controles. Fazer autorrevisão do diff, invariantes, autorização, tenant, dados, dependências e cleanup; após correção reexecutar gates afetados.
+- Planejamento, inventário ou relatório parcial não são execução completa. Continuar enquanto existirem atividades pendentes tecnicamente viáveis dentro do escopo autorizado. Um critério pendente não é por si só bloqueio técnico. Resolver falhas recuperáveis; limitar impedimentos à parte afetada. Declarar conclusão somente com critérios de aceitação comprovados. Não inventar PASS nem reprovação; distinguir falha, pendência, não executado e não aplicável com fundamento.
+- Bloqueio definitivo exige ação pendente específica, causa comprovada, evidência, alternativas autorizadas consideradas e intervenção mínima necessária. Em interrupção inevitável (contexto, quota, runtime, permissão), preservar o progresso, branch/diff, evidências e ponto exato de retomada. Não prometer execução ilimitada, contornar segurança, inventar reset de quota ou fazer sondagem contínua.
 
-Os históricos Git, branches, worktrees, CI, quality gates e releases da API e da Web são independentes. Não tratar o diretório pai como repositório agregado nem combinar commits, PRs ou releases dos dois projetos.
+## Processo operacional Gerit — nove fases
 
-## Precedência e leitura obrigatória
+Executar na ordem e no ponto de continuidade aplicáveis; tarefas isoladas realizam somente as fases necessárias ao escopo. Não criar processos adicionais de desenvolvimento/certificação nem repetir fases comprovadas sem necessidade. Lotes de capabilities só quando compatibilidade de contratos, dependências, escopo, critérios e capacidade de homologação estiver comprovada; manter rastreabilidade individual e gates próprios.
 
-Antes de atuar num repositório, ler integralmente o respetivo `AGENTS.md` e identificar a versão/hash usado no relatório. Em tarefas que envolvam API e Web, ler ambos integralmente antes de propor ou implementar alterações. Para trabalho operacional no contexto `Playwright`, ler também `Playwright/AGENTS.md`.
+1. **Análise técnica e funcional** — capability, contratos REST, modelo de dados, regras de negócio, autorização, dependências, implementação Web relacionada e evidências da versão servida quando relevante.
+2. **Definição da implementação** — requisitos, componentes oficiais do Design System quando houver Web, reutilização, impacto, dependências e critérios de aceitação; eliminar ambiguidades materiais.
+3. **Desenvolvimento** — branch isolada autorizada, arquitetura existente, AGENTS.md e Playbook aplicável; preservar contratos, segurança e trabalho alheio.
+4. **Quality Gates** — testes, análise estática, build, segurança, lint/typecheck e validações aplicáveis por repositório; registrar evidências do SHA avaliado.
+5. **Homologação funcional e visual** — homologar contratos e jornadas afetadas pelos mecanismos existentes, conforme a seção abaixo e os requisitos específicos.
+6. **Integração em develop** — revisar diff e escopo, executar gates, stage explícito, commit, push da branch de trabalho, PR para develop, acompanhar CI obrigatório e disponibilizar para merge humano.
+7. **Release em main** — após merge humano em develop, validar estado e diff, abrir PR develop → main, acompanhar checks e aguardar merge humano; confirmar workflow oficial, publicação, SHA/digest quando disponíveis e comportamento em QA/HML.
+8. **Encerramento** — sincronizar main → develop pelo processo protegido, confirmar ancestralidade, merge-base, árvores e diff; verificar integridade e consolidar evidências/pendências. Encerrar capability somente com critérios obrigatórios comprovados e atualizar roadmap pelo mecanismo existente.
+9. **Cleanup** — executar a política Git abaixo; não declarar encerramento integral enquanto cleanup obrigatório estiver parcial.
 
-Este ficheiro complementa os `AGENTS.md` específicos e não os substitui nem enfraquece. A tarefa delimita o objetivo e o escopo; autorizações explícitas aplicam-se apenas às operações e aos ambientes que identificam. Respeitar sempre as permissões efetivas da plataforma. Se persistir conflito material, reportar a divergência e impedir somente a operação incompatível, mantendo o progresso independente autorizado.
+## Git, GitHub, quality gates e release
 
-O perímetro autorizado é `C:\git\Gerit`. Não procurar, enumerar, ler ou modificar ficheiros externos sem autorização humana explícita. Não expor credenciais, tokens, cookies, connection strings ou dados pessoais desnecessários.
+- Preflight conforme escopo: confirmar repositório físico, branch, HEAD, working tree, worktrees, contexto autorizado, acesso Git/GitHub e runners aplicáveis. Antes de criar branch ou integração remota, confirmar `gh auth status` e `git fetch origin` quando necessários e autorizados. Em análise read-only não executar fetch ou Git mutável não autorizado. Preservar trabalho alheio, não descartar nem sobrescrever alterações.
+- Usar git, GitHub CLI (`gh`) ou API/conectores autorizados, nunca automação browser para GitHub. Executar no contexto autenticado autorizado; se escrita GitHub MCP for recusada por permissão, usar uma única vez a operação equivalente via gh autorizado, se permitido, e confirmar resultado. Não repetir chamadas sem mudança de condições. Se autenticação falhar, verificar identidade/contexto/executável do gh/configuração e diferenças entre ambientes sem exibir credenciais; acesso a arquivos externos exige autorização. O incidente histórico PR #530 (HTTP 401 no contexto isolado com LOCALAPPDATA diferente; autenticação válida no perfil Windows) é referência diagnóstica, não autorização para contornar controles.
+- Features, correções e melhorias partem de origin/develop atualizado; branches feature/*, fix/* ou nome de trabalho autorizado (ex.: chore/* para governança). PR para develop. Hotfix real de ambiente publicado somente com autorização explícita: base main, hotfix/*, PR para main. Nunca commit/push direto para develop/main, force push, reset --hard, clean -fd, merge automático ou alteração de proteção. Git mutável somente na branch autorizada, fast-forward local seguro e cleanup autorizado.
+- Executar gates próprios do repositório conforme impacto, workflows e políticas oficiais. Em mudança documental/estrutural, verificar critérios e gates aplicáveis; não desativar checks obrigatórios. Registrar comando, código de saída, resultado, SHA e evidência sanitizada. Reutilizar evidência somente se equivalência de conteúdo, ambiente e configuração estiver comprovada e a política oficial permitir; distinguir reutilização, reexecução e CI. Falha, skip obrigatório, pendência ou evidência de outro SHA não é PASS.
+- Antes de disponibilizar PR: confirmar repositório, base, head, SHA exato, working tree, diff base...head, arquivos e escopo real. Revisar código/segurança e todos os checks obrigatórios aplicáveis ao SHA atual. Identificar workflows não acionados pelas regras de evento sem contorná-los. Rever findings relevantes, comentários e threads (inclusive resolvidas/obsoletas); não resolver artificialmente, ocultar findings nem confundir comentário com aprovação. Verificar remotamente URL/número, head/base, mergeabilidade e estado efetivo REST/GraphQL quando disponível, `reviewDecision`, aprovação exigida e proteção da branch. Mergeable isolado não certifica prontidão: exigir estado limpo CLEAN/clean e ausência de checks/reviews bloqueantes para declarar pronto para merge (aprovação humana pendente deve ser reportada como tal). Não duplicar PR. Entrega com integração termina com PR aberto e checks obrigatórios aprovados, aguardando revisão/merge humano; sem diff/integração, não criar PR artificial.
+- Release e sincronização sempre por PR e merge humano, quando necessários. Confirmar main ancestral de develop e igualdade das árvores após sincronização esperada; não criar commits artificiais para forçar PR. Confirmar publicação oficial e versão servida (HTTP 200 isolado não comprova SHA). Merge/publicação não prova homologação não realizada.
+- Cleanup obrigatório: após entrega, inventariar branches, HEADs, worktrees, alterações e PRs abertos; atualizar main/develop locais por fast-forward somente quando seguro e posicionar develop; manter apenas main/develop sincronizadas quando seguro. Autorização permanente para eliminar branches locais comprovadamente integradas, HEAD ancestral de origin/develop, sem commits exclusivos, sem necessidade para PR aberto e sem worktree ativa. Usar somente git branch -d, nunca -D. Não eliminar branches remotas, worktrees, dados, manifests ou evidências por inferência; remoção de worktree exige autorização específica e ausência comprovada de trabalho a perder. Preservar alterações e reportar cleanup parcial com causa quando necessário. Confirmar inventário final, HEADs local/remoto, working tree e integridade dos documentos. Não impor limpeza destrutiva.
 
-## Responsabilidades e evidências
+## Homologação, roadmap e ferramentas
 
-A API é a fonte de evidências do código backend, dos contratos implementados e das regras de negócio presentes no repositório. O código local não prova que a versão publicada corresponda ao mesmo estado. Afirmações sobre comportamento publicado exigem evidência da versão efetivamente servida.
+- Selecionar mecanismos e jornadas existentes conforme impacto. Não executar regressão visual integral sem impacto transversal comprovado. A API não duplica Playwright: coordena smoke Web quando afeta jornada visual. O Web aplica obrigatoriamente o Design System e as regras de suas próprias fixtures/contratos. O procedimento visual específico está no AGENTS.md do Playwright; consultar junto ao do Web antes de executar.
+- CodeGraph é ferramenta auxiliar de navegação/análise; manter índices independentes API/Web e telemetria desativada. Não tratar como fonte normativa de contratos, regras de negócio ou publicação; não alterar sua infraestrutura sem autorização.
+- Atualizar roadmap apenas no documento/mecanismo existente identificado; distinguir entregas publicadas de capabilities encerradas, conjunto prioritário de escopo completo. Até existir roadmap único aprovado, usar matriz/fila API e documentos de capabilities Web como evidências, sem lhes atribuir estado unificado. Interagir com board multi-repositório GitHub Project indicado pela API apenas quando solicitado e autorizado.
 
-A Web implementa a experiência do utilizador e deve aderir obrigatoriamente ao Design System oficial, aos seus tokens, componentes, padrões de interação, acessibilidade, temas e idiomas. Não criar soluções paralelas quando existe uma solução oficial aplicável.
+## Integridade e relatórios
 
-Basear decisões em ficheiros, referências Git, contratos, comandos e resultados verificáveis. Distinguir factos confirmados, hipóteses, lacunas e verificações não executadas. Não inferir endpoints, regras de negócio, resultados de testes ou estado de publicação. Investigar a causa raiz antes de corrigir defeitos; não trabalhar por tentativa e erro.
+A cópia operacional `C:\git\Gerit\AGENTS.md` e a cópia canônica versionada `VianaHub.Global.Gerit.Web/docs/governance/workspace/AGENTS.md` devem ser byte a byte idênticas (SHA-256). A atualização é manual, autorizada e sujeita a revisão; não criar sincronização automática. Comparar hashes antes de considerar as cópias equivalentes; se divergirem, reportar e corrigir somente com autorização. O diretório pai não possui histórico Git.
 
-## Trabalho transversal API e Web
-
-Uma alteração transversal requer:
-
-1. leitura dos dois `AGENTS.md` específicos;
-2. identificação do contrato, da regra de negócio, do modelo de dados e da autorização relevantes no backend;
-3. confirmação de que o cliente Web corresponde ao contrato verificado, sem presumir que o código local corresponde ao que está publicado;
-4. análise separada do impacto e dos quality gates de cada repositório;
-5. coordenação da homologação Web pelo runner canónico da Web quando uma jornada visual for afetada.
-
-Não copiar nem duplicar configurações, runners, contratos ou autorizações de um repositório para o outro. Não tratar CodeGraph como fonte normativa de contratos REST ou regras de negócio.
-
-## Desenvolvimento, autonomia e qualidade
-
-Use o ambiente restrito do Codex para análise, desenvolvimento, documentação, testes compatíveis, build, lint, typecheck, análise estática e operações Git autorizadas. A homologação funcional e visual que exige Chromium headed deve usar o Windows Host autenticado e autorizado e o Playwright Test canónico do Web. O mesmo se aplica a outras operações cuja necessidade de execução direta no host esteja comprovada. Não solicitar Full Access, elevação administrativa ou alterações de ACL; não utilizar Computer Control.
-
-Resolver autonomamente impedimentos técnicos cuja causa esteja identificada e cuja resolução pertença ao escopo autorizado. Corrigir limitações de runners, preflights e testes dentro da infraestrutura existente quando necessário, sem contornar gates ou iniciar infraestrutura paralela. Não interromper trabalho independente autorizado por uma ambiguidade localizada.
-
-Executar quality gates próprios e independentes em cada repositório, de acordo com o seu `AGENTS.md`, o impacto real e os workflows existentes. Para a API, considerar build Release, testes .NET, contratos HTTP, testes relacionais, análise e segurança aplicáveis. Para a Web, considerar instalação reproduzível, lint, typecheck, build e testes existentes aplicáveis. Não enfraquecer gates nem declarar PASS sem evidência válida para o HEAD avaliado.
-
-Capabilities podem ser desenvolvidas em lotes quando a compatibilidade for comprovada por contratos, dependências, escopo, critérios de aceitação e capacidade de homologação. Manter rastreabilidade individual e quality gates próprios por repositório e capability; não agrupar alterações incompatíveis para reduzir validação.
-
-## Homologação funcional e visual
-
-Usar os mecanismos de homologação existentes e selecionar jornadas conforme o impacto comprovado. A homologação visual Web usa exclusivamente o Playwright Test e os runners canónicos existentes no repositório Web, Chromium headed no Windows Host, autenticação real pela UI, fluxos funcionais e verificação do Design System. Não duplicar infraestrutura E2E, usar Playwright MCP ou substituir evidências reais por artificiais.
-
-As mutações funcionais de teste em QA/HML têm autorização permanente da governança vigente e não exigem nova autorização humana por capability. Essa autorização não elimina os opt-ins técnicos por execução, preflight, validação do destino, identidade/grants, isolamento, manifests, cleanup determinístico ou demais guardrails do `AGENTS.md` Web. Nunca executar mutações em produção. Uma tarefa que restrinja expressamente mutações prevalece para essa tarefa.
-
-## Processo operacional Gerit — nove fases preservadas
-
-Executar as nove fases na ordem e no ponto de continuidade aplicáveis à tarefa. Não criar processos adicionais de desenvolvimento ou certificação de capabilities.
-
-1. **Análise técnica e funcional** — analisar a capability existente, contratos REST, modelo de dados, regras de negócio, autorização, dependências e implementação Web relacionada. Distinguir código local de comportamento publicado e obter evidência da versão servida quando relevante.
-2. **Definição da implementação** — identificar requisitos, componentes oficiais do Design System quando houver trabalho Web, padrões reutilizáveis, impacto, dependências e critérios de aceitação. Eliminar ambiguidades materiais antes de implementar e não inventar decisões funcionais ou arquiteturais.
-3. **Desenvolvimento** — implementar numa branch de trabalho isolada, respeitando o `AGENTS.md` específico, o Playbook Gerit aplicável, a Regra Zero da tarefa e a arquitetura existente. Preservar contratos, segurança e trabalho alheio; não alterar infraestrutura funcional fora do escopo autorizado.
-4. **Quality Gates** — executar testes automatizados, análise estática, build, verificações de segurança e validações aplicáveis ao impacto real, separadamente por repositório. Na API, usar os gates .NET e validação relacional quando necessária. Na Web, aplicar lint, typecheck, build e suites existentes pertinentes. Registar comandos, resultados e SHA; falhas, pendências ou evidências de outro SHA não são PASS.
-5. **Homologação funcional e visual** — homologar contratos e fluxos afetados com os mecanismos existentes. Para smoke visual Web, usar Playwright Test canónico no Windows Host autorizado, Chromium headed iniciado pelo Playwright, interação de utilizador, janela maximizada, login real pela UI e confirmação HTTP 200, navegação/menu, pesquisa/filtros e fluxos funcionais relevantes. Validar formulários, mensagens, confirmações, estados, Design System, cursor visível e slow motion quando previstos, e guardar screenshots/traces/relatórios aplicáveis. Executar preflight, opt-ins, isolamento e cleanup definidos pelo Web; não duplicar Playwright na API nem executar regressão visual integral sem impacto transversal comprovado.
-6. **Integração em develop** — rever o diff efetivo, ficheiros e escopo autorizado; executar gates; criar commit e push na branch de trabalho; abrir PR para a base correta e acompanhar CI/CodeQL e demais checks. Executar estas operações autonomamente quando autorizadas e permitidas pelo contexto e pelo `AGENTS.md` específico. Disponibilizar o PR para revisão; o merge é humano.
-7. **Release em main** — após merge humano em `develop`, validar o estado pós-merge e o diff da release, preparar PR `develop → main`, acompanhar os checks e aguardar merge humano. Depois do merge, confirmar publicação oficial, SHA/digest quando disponíveis e validação funcional em QA/HML. Não fazer merge ou deploy manual.
-8. **Encerramento** — sincronizar `main → develop` pelo processo protegido aplicável, validar ancestralidade/árvores e estado final, consolidar evidências e pendências, encerrar a capability apenas quando os critérios estiverem satisfeitos e atualizar o roadmap pelo documento ou mecanismo existente. Não tratar merge/publicação como prova de homologação não realizada.
-9. **Cleanup** — cumprir a política do repositório no fim da entrega. Inventariar branches, HEADs, worktrees e alterações; manter `main` e `develop` quando os critérios de cleanup as exigem; remover apenas branches locais comprovadamente integradas, sem commits exclusivos e sem worktree ativa. Não eliminar branches remotas, worktrees, dados, manifests ou evidências por inferência. Preservar e reportar qualquer branch/estado não elegível; declarar cleanup parcial quando aplicável.
-
-Cada relatório indica obrigatoriamente o processo atual e o próximo processo, mesmo quando a tarefa não avança uma fase. A configuração deste workspace é independente das nove fases.
-
-## Git, revisão e merge
-
-Manter independência de Git e CI. Preservar branches, worktrees, alterações e históricos existentes. Seguir o fluxo de branches, certificação de PR, cleanup e autenticação definido por cada repositório e pelo contexto autorizado. Não fazer merge automaticamente. Não criar PR artificial em tarefas de análise ou documentação sem diff que exija integração.
-
-## CodeGraph
-
-A integração futura deve manter dois índices independentes: um para a API e outro para a Web. Manter a telemetria CodeGraph desativada. CodeGraph é ferramenta de navegação e análise, não fonte normativa de contratos REST, regras de negócio ou estado publicado. A instalação e configuração pertencem ao processo 9/10 e não são realizadas nesta etapa.
-
-## Roadmap e capabilities
-
-Atualizar o progresso de capabilities e roadmap apenas através dos documentos ou mecanismos existentes e identificados. Não inventar estado de conclusão nem criar um processo de certificação. Até existir uma localização canónica aprovada, usar como evidências disponíveis a matriz/fila da API e os documentos de capabilities da Web, sem os tratar como um roadmap único.
-
-## Versionamento e integridade deste documento
-
-O diretório pai não tem histórico Git. A cópia canónica versionada deste documento está em `VianaHub.Global.Gerit.Web/docs/governance/workspace/AGENTS.md`, dentro do repositório Web. A cópia operacional no diretório pai e a cópia canónica devem manter igualdade SHA-256; a atualização é manual e sujeita a revisão.
-
-Comparar os SHA-256 da cópia operacional `C:\git\Gerit\AGENTS.md` e da cópia canónica com PowerShell:
-
-```powershell
-$operationalHash = (Get-FileHash -Algorithm SHA256 'C:\git\Gerit\AGENTS.md').Hash
-$canonicalHash = (Get-FileHash -Algorithm SHA256 'C:\git\Gerit\VianaHub.Global.Gerit.Web\docs\governance\workspace\AGENTS.md').Hash
-if ($operationalHash -ne $canonicalHash) { throw 'Workspace governance copies differ.' }
-```
-
-Qualquer divergência exige revisão e sincronização manual autorizada. Não criar sincronização automática nem considerar cópias diferentes equivalentes sem comparação.
-
-## Relatórios e preservação
-
-Relatórios registam objetivo, escopo efetivo, processo atual/próximo, factos, hipóteses, lacunas, comandos e resultados, gates, evidências, estado Git e ficheiros alterados. Confirmar a preservação dos `AGENTS.md` específicos, das configurações locais do mantenedor e de todo o trabalho preexistente. Não declarar conformidade, homologação, release ou encerramento sem evidência verificável.
+Cada relatório registra objetivo, escopo efetivo, processo atual/próximo, fatos, hipóteses, lacunas, comandos/exit codes/resultados, gates/evidências, estado Git e arquivos alterados, PR/CI/finding/threads/review/mergeability quando aplicável, riscos, impedimentos e cleanup. Confirmar preservação de AGENTS.md, configuração do mantenedor e trabalho preexistente, salvo alteração expressamente autorizada. Não declarar conformidade, homologação, release ou encerramento sem evidência. Manter estados transitórios e resultados no contexto da tarefa, não nestes arquivos permanentes.
